@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.112.6 · **Date:** 2026-11-29 · **Branch:** `main`
+**Version:** 0.112.11 · **Date:** 2026-11-30 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -38,7 +38,6 @@ Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decision
 | ID     | Status  | Item                              | Notes / acceptance                                                                                                                                                                                                                |
 | ------ | ------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | RM-004 | planned | **OpenCode attach-mode auth**     | Investigate and fix LAN attach-mode auth: `OPENCODE_PASSWORD`/server password from `~/.config/opencode/service.json` is rejected by the v2 CLI client. Replace the current Ollama workaround for SHIP/SCALE once verified.        |
-| RM-013 | planned | **Remove legacy Jinja templates** | After the Flutter cutover has been monitored with no P1 regressions, delete the retired Jinja templates/routes and related assets to end dual maintenance.                                                                        |
 | RM-051 | planned | **Live Stripe billing loop**      | Operational setup: configure real Stripe plans mapped to entitlement keys and verify the test/staging grant → gate → revoke loop. Primarily admin/configuration work; track any small code fixes discovered as separate RM items. |
 
 ## R5 — Agentic-ready code (OpenCode + Ollama)
@@ -209,7 +208,7 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **RM-010** — Roadmap updated: RM-010 completed (cutover flip) and replaced by RM-013 for template removal after monitoring. *(v0.89.0)*
 - **RM-011** — Roadmap reset to outstanding-only work with unique IDs and phased releases; added `ReleaseNotes.md`. Removed RM-011 (Tests tab) as already shipped in earlier releases (e.g. v0.77.0). *(v0.88.2)*
 - **RM-012** — Roadmap cleanup: removed RM-012 (forgotten password flow) and RM-020 (multi-instance membership/switching) as already shipped in earlier releases. *(v0.89.0)*
-- **RM-013** — **Flutter/legacy web cutover:** legacy Jinja web routes are now retired by default (`LEGACY_WEB_ENABLED=False`, returning 410). Set `LEGACY_WEB_ENABLED=True` to temporarily re-enable them while completing migration; Jinja template removal is tracked as follow-up work (RM-013). *(v0.89.0)*
+- **RM-013** — **Flutter/legacy web cutover:** legacy Jinja web routes were retired by default (`LEGACY_WEB_ENABLED=False`, returning 410) in v0.89.0, then fully removed in v0.112.11: page routes, admin HTML pages, templates and legacy static assets are deleted, and `LEGACY_WEB_ENABLED` is gone. User-management APIs moved to `/api/v1/admin/users/...`; old `/jinja/*` URLs now open the Flutter app. *(v0.112.11)*
 - **RM-020** — Roadmap cleanup: removed RM-012 (forgotten password flow) and RM-020 (multi-instance membership/switching) as already shipped in earlier releases. *(v0.89.0)*
 - **RM-040.1** — HOLD<br>Site Administrator should be able to configure default Guides for each phase, and this will apply across all instances.  On first configuration, this should be copied to all instances.  Instance administrator should be able to Guides should be. *(outstanding)*
 - **RM-051** — Bookkeeping: the live Stripe roadmap item is now RM-051, avoiding a clash with the shipped Guides request, and the old System settings tile wording request is recorded as BUG.070. *(v0.101.0)*

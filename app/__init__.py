@@ -63,7 +63,7 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
         User,
         Vote,
     )
-    from .routes.admin import admin_api_bp, admin_pages_bp
+    from .routes.admin import admin_api_bp
     from .routes.auth import bp as auth_bp
     from .routes.backup import bp as backup_bp
     from .routes.billing import bp as billing_bp
@@ -75,21 +75,16 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
     from .routes.ollama import bp as ollama_bp
 
     # Register blueprints
-    from .routes.pages import bp as pages_bp
     from .routes.prompts import bp as prompts_bp
     from .routes.releases import bp as releases_bp
 
     flutter_root = (app.config.get("FLUTTER_WEB_ROOT") or "").strip()
-    jinia_prefix = "/jinja" if flutter_root else None
-    # Deployment wiring: Flutter replaces the root app; Jinja remains under /jinja as emergency fallback.
-    app.register_blueprint(pages_bp, url_prefix=jinia_prefix)
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp, url_prefix="/api/v1")
     app.register_blueprint(ollama_bp, url_prefix="/api/v1")
     app.register_blueprint(prompts_bp, url_prefix="/api/v1")
     app.register_blueprint(ideas_bp, url_prefix="/api/v1")
     app.register_blueprint(messages_bp, url_prefix="/api/v1")
-    app.register_blueprint(admin_pages_bp, url_prefix=jinia_prefix)
     app.register_blueprint(admin_api_bp, url_prefix="/api/v1")
     app.register_blueprint(instances_bp, url_prefix="/api/v1")
     app.register_blueprint(backup_bp, url_prefix="/api/v1")
@@ -188,10 +183,10 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
 
     @app.after_request
     def _no_cache_pages(response):
-        """HTML pages must never be served stale from browser cache.
+        """The Flutter HTML shell must never be served stale from browser cache.
 
-        <meta http-equiv> tags are ignored by most browsers; only real
-        headers work. (Stale pages hid new UI for days with no errors.)
+        A cached index.html pins an old Flutter build and can show a blank
+        page; only real Cache-Control headers prevent that.
         """
         ctype = response.headers.get("Content-Type", "")
         if ctype.startswith("text/html"):
@@ -199,44 +194,5 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
             response.headers["Pragma"] = "no-cache"
             response.headers["Expires"] = "0"
         return response
-
-    @app.context_processor
-    def _nav_links():
-        """Single source of truth for nav links (PRD §8.2).
-
-        Sidebar, header and user dropdown all loop over this — add or
-        remove a link once here and it changes everywhere.
-        """
-        return {
-            "nav_links": [
-                {
-                    "label": "Home",
-                    "endpoint": "pages.home",
-                    "icon": (
-                        "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10"
-                        "a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4"
-                        "a1 1 0 001 1m-6 0h6"
-                    ),
-                },
-                {
-                    "label": "Ideas",
-                    "endpoint": "pages.ideas",
-                    "icon": (
-                        "M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3"
-                        "m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547"
-                        "A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386"
-                        "l-.548-.547z"
-                    ),
-                },
-                {
-                    "label": "Prompts",
-                    "endpoint": "pages.prompts",
-                    "icon": (
-                        "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"
-                        "M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012-2"
-                    ),
-                },
-            ]
-        }
 
     return app

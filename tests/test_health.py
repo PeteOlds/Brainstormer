@@ -27,20 +27,3 @@ def test_health_degraded_without_redis(client):
 def test_unknown_route_404(client):
     res = client.get("/api/nonexistent")
     assert res.status_code == 404
-
-
-def test_html_pages_not_cached(client):
-    res = client.get("/ideas")
-    assert res.status_code == 200
-    assert res.headers["Cache-Control"] == "no-cache, no-store, must-revalidate"
-
-
-def test_legacy_web_gate_410(app, client):
-    app.config["LEGACY_WEB_ENABLED"] = False
-    try:
-        assert client.get("/ideas").status_code == 410
-        assert client.get("/admin").status_code == 410
-        # API is unaffected by the web gate.
-        assert client.get("/api/health").status_code in (200, 503)
-    finally:
-        app.config["LEGACY_WEB_ENABLED"] = True

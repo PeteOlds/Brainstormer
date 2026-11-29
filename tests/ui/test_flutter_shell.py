@@ -88,7 +88,6 @@ def _make_flutter_app(token_seconds=None):
         }
         RATELIMIT_ENABLED = False
         FLUTTER_WEB_ROOT = FLUTTER_BUILD
-        LEGACY_WEB_ENABLED = True
         FORCE_HTTPS = False
         TLS_CERT_FILE = ""
         TLS_KEY_FILE = ""

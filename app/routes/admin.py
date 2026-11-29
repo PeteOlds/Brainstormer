@@ -1,44 +1,14 @@
 import structlog
-from flask import (
-    Blueprint,
-    current_app,
-    jsonify,
-    render_template,
-    render_template_string,
-    request,
-)
+from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy import func, or_
 
 from app.extensions import db
 from app.models import Idea, PromptConfig, User, UserRole
-from app.templates.admin_settings_template import SETTINGS_TEMPLATE
 from app.utils.decorators import admin_required, site_admin_required
 from app.utils.responses import api_created, api_error, api_ok
 from app.utils.tenancy import apply_scope, current_instance_id
 
 logger = structlog.get_logger()
-
-# Blueprint for admin HTML pages (no URL prefix)
-admin_pages_bp = Blueprint("admin_pages", __name__)
-
-
-@admin_pages_bp.before_request
-def _legacy_web_gate():
-    """Same Phase 7 gate as pages: 410 when LEGACY_WEB_ENABLED is False."""
-    from flask import current_app, jsonify
-
-    if not current_app.config.get("LEGACY_WEB_ENABLED", True):
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "message": "This web UI is retired; use the Flutter client.",
-                }
-            ),
-            410,
-        )
-    return None
-
 
 # Blueprint for admin API routes (with /api/v1 prefix)
 admin_api_bp = Blueprint("admin_api", __name__)
@@ -87,47 +57,7 @@ def _iid_filters(*columns):
     return [c == iid for c in columns]
 
 
-@admin_pages_bp.route("/admin", methods=["GET"])
-@admin_required
-def admin_dashboard(user):
-    """Admin dashboard page."""
-    return render_template("admin/dashboard.html", user=user, current_user=user)
-
-
-@admin_pages_bp.route("/admin/users", methods=["GET"])
-@admin_required
-def admin_users(user):
-    """User management page."""
-    page = request.args.get("page", 1, type=int)
-    limit = request.args.get("limit", 20, type=int)
-    search = request.args.get("search", "", type=str)
-
-    query = User.query
-
-    if search:
-        conditions = [
-            User.email.ilike(f"%{search}%"),
-            User.name.ilike(f"%{search}%"),
-        ]
-        try:
-            conditions.append(User.role == UserRole[search.upper()])
-        except KeyError:
-            pass
-        query = query.filter(or_(*conditions))
-
-    query = query.order_by(User.created_at.desc())
-    pagination = query.paginate(page=page, per_page=limit, error_out=False)
-
-    return render_template(
-        "admin/users.html",
-        user=user,
-        current_user=user,
-        pagination=pagination,
-        search=search,
-    )
-
-
-@admin_pages_bp.route("/admin/users/<uuid:user_id>", methods=["PATCH"])
+@admin_api_bp.route("/admin/users/<uuid:user_id>", methods=["PATCH"])
 @admin_required
 def admin_update_user(user, user_id):
     """Update user (promote/demote, activate/deactivate)."""
@@ -147,7 +77,7 @@ def admin_update_user(user, user_id):
     return api_ok(target_user.to_dict())
 
 
-@admin_pages_bp.route("/admin/users/<uuid:user_id>", methods=["DELETE"])
+@admin_api_bp.route("/admin/users/<uuid:user_id>", methods=["DELETE"])
 @admin_required
 def admin_delete_user(user, user_id):
     """Delete a user (soft delete - deactivate)."""
@@ -159,7 +89,7 @@ def admin_delete_user(user, user_id):
     return api_ok({"message": "User deactivated successfully"})
 
 
-@admin_pages_bp.route("/admin/users/create", methods=["POST"])
+@admin_api_bp.route("/admin/users/create", methods=["POST"])
 @admin_required
 def admin_create_user(user):
     """Create a new user."""
@@ -548,52 +478,6 @@ def prompt_stats(user, prompt_id):
             "flags": (health or {}).get("flags", []),
         }
     )
-
-
-@admin_pages_bp.route("/admin/prompts", methods=["GET"])
-@admin_required
-def admin_prompts(user):
-    """Prompt management page.
-
-    Reuses the main prompts list component (single source of truth)
-    instead of the old static stub, which always rendered empty.
-    """
-    return render_template("prompts/list.html", user=user, current_user=user)
-
-
-@admin_pages_bp.route("/admin/activity", methods=["GET"])
-@admin_required
-def activity_page(user):
-    """Activity & performance dashboard page (Admin only)."""
-    return render_template("admin/activity.html", user=user, current_user=user)
-
-
-@admin_pages_bp.route("/admin/jobs", methods=["GET"])
-@admin_required
-def jobs_page(user):
-    """Jobs dashboard page (Admin only)."""
-    return render_template("admin/activity.html", user=user, current_user=user)
-
-
-@admin_pages_bp.route("/admin/instance-details", methods=["GET"])
-@admin_required
-def admin_instance_details(user):
-    """Instance details page (site/instance admins)."""
-    return render_template("admin/instance_details.html", user=user, current_user=user)
-
-
-@admin_pages_bp.route("/admin/ai", methods=["GET"])
-@admin_required
-def ai_settings_page(user):
-    """Instance AI provider configs (keys, allowlists, budgets)."""
-    return render_template("admin/ai_configs.html", user=user, current_user=user)
-
-
-@admin_pages_bp.route("/admin/backup", methods=["GET"])
-@admin_required
-def backup_page(user):
-    """Backup & Restore: site-wide (site admins) and per-instance."""
-    return render_template("admin/backup.html", user=user, current_user=user)
 
 
 @admin_api_bp.route("/admin/activity/stats", methods=["GET"])
@@ -1110,17 +994,6 @@ def get_stats(user):
             },
             "prompts": {"total": total_prompts, "active": active_prompts},
         }
-    )
-
-
-@admin_pages_bp.route("/admin/settings", methods=["GET"])
-@admin_required
-def admin_settings(user):
-    from app.models import SystemSettings
-
-    settings = SystemSettings.get_instance()
-    return render_template_string(
-        SETTINGS_TEMPLATE, user=user, current_user=user, settings=settings
     )
 
 

@@ -1,7 +1,8 @@
 # Flutter ↔ Jinja parity matrix
 
-Gate for RM-013 (delete legacy Jinja). Every row must be `done` with a
-Playwright test in `tests/ui/` before Jinja removal.
+Historical gate for RM-013. The gate closed in v0.112.11: Jinja was removed
+and the Flutter shell browser tests now live in `tests/ui/test_flutter_shell.py`.
+The rows below are kept as a record of the cutover, not outstanding work.
 
 | Area | Jinja control (`app/templates/ideas/dashboard.html`) | Flutter location | Status |
 |---|---|---|---|

@@ -1873,21 +1873,29 @@ class TestAdminEndpoints:
         )
         assert resp.status_code == 403
 
-    def test_admin_settings_page_admin(self, admin_client):
-        """Admin HTML settings page must render (UI regression: 404)."""
-        resp = admin_client.get("/admin/settings")
+    def test_admin_settings_api_admin(self, admin_client):
+        """Settings remain available to admins after the Jinja page removal."""
+        resp = admin_client.get("/api/v1/admin/settings")
         assert resp.status_code == 200
-        assert "System Settings" in resp.get_data(as_text=True)
+        data = resp.get_json()["data"]
+        assert {
+            "platform",
+            "location",
+            "ai_connections",
+            "builds",
+            "account",
+        } <= set(data)
 
-    def test_admin_settings_page_user_forbidden(self, client, auth_user):
+    def test_admin_settings_api_user_forbidden(self, client, auth_user):
         _email, token = auth_user
         resp = client.get(
-            "/admin/settings", headers={"Authorization": f"Bearer {token}"}
+            "/api/v1/admin/settings",
+            headers={"Authorization": f"Bearer {token}"},
         )
         assert resp.status_code == 403
 
-    def test_admin_settings_page_anonymous(self, client):
-        resp = client.get("/admin/settings")
+    def test_admin_settings_api_anonymous(self, client):
+        resp = client.get("/api/v1/admin/settings")
         assert resp.status_code == 401
 
     def test_discovery_endpoint(self, admin_client, client, auth_user):
@@ -2549,16 +2557,3 @@ class TestIdeaEditEndpoints:
         assert resp.status_code == 200
         refs = [i["reference_code"] for i in resp.get_json()["data"]["ideas"]]
         assert "IDEA-ALL1" in refs
-
-
-def test_admin_ai_settings_page_renders_for_admin(admin_client):
-    res = admin_client.get("/admin/ai")
-    assert res.status_code == 200
-    html = res.get_data(as_text=True)
-    assert "AI Settings" in html
-    assert "aiSettingsApp()" in html
-
-
-def test_admin_ai_settings_page_rejects_anonymous(client):
-    res = client.get("/admin/ai")
-    assert res.status_code in (401, 302)

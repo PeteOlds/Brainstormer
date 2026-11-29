@@ -54,9 +54,11 @@ flowchart TD
   Feature-first layout `lib/features/<auth|ideas|prompts|admin|chat|settings>/`
   plus `lib/core/<network|theme|tokens>/`. The Flask app is **not**
   restructured — it stays layer-based (`app/models|routes|services|utils`).
-- **Backend:** Flask becomes API-only. All Jinja/Alpine routes removed
-  (old UI routes return 410 with a pointer to Flutter); `index.html` deleted.
-  Response envelope `{success, data|message}` unchanged.
+- **Backend:** Flask is API-only. All Jinja/Alpine routes, templates and
+  static assets were removed in v0.112.11 (RM-013); `index.html` is served
+  from the Flutter build, not a Jinja template. Old `/jinja/*` URLs fall
+  through to the Flutter SPA. Response envelope `{success, data|message}`
+  is unchanged.
 - **LLM plane (LiteLLM, decided):** every generation, embedding, model-list
   and chat call routes via the provider interface to a LiteLLM proxy, which
   standardises shapes and applies per-instance routing by virtual key.
@@ -241,8 +243,8 @@ Rate limits (extends Guardrail §5): login/social-start 5/min/IP, run-now
 
 ## 6a. Backup & Restore (UI) (2026-10-24, implemented 2026-10-25)
 
-- Page: `/admin/backup` (`app/templates/admin/backup.html`, Alpine
-  `backupApp()`), linked from the Admin dashboard.
+- UI: the Flutter Admin → Backup & Restore screen, linked from the Admin
+  dashboard. The former Jinja/Alpine page was removed in v0.112.11 (RM-013).
 - API (`app/routes/backup.py`, all admin-gated):
   - `GET  /api/v1/admin/backup` — instances you can admin, stored files
     (site admins), automation flag.
@@ -298,9 +300,10 @@ Rate limits (extends Guardrail §5): login/social-start 5/min/IP, run-now
 
 ## 6d. Flutter cutover (2026-10-24)
 
-- Hard flip: set `LEGACY_WEB_ENABLED=False` after Flutter parity verified.
-- Monitor 2 weeks with zero P1s, then delete Jinja templates a release later.
-- 410 path remains coded and tested.
+- Completed: Flutter became the root app; legacy Jinja routes were retired by
+  default and then deleted in v0.112.11 (RM-013) with no P1 regressions.
+- `LEGACY_WEB_ENABLED` and the 410 retirement path were removed with them;
+  old `/jinja/*` bookmarks now fall through to the Flutter SPA.
 
 Order riskiest-first (mirrors `PRD_V2.md` §15):
 
