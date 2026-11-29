@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.112.9 — 2026-11-29
+
+### Features
+- BUG.081 (#84): pipeline status now includes the current phase, so the banner reads "Full pipeline running — IDEA-4794: Design".
+- BUG.083 (#86): managed-app logs show a state-aware "Starting the app…" message instead of "No output yet".
+
+---
+
 ## v0.112.8 — 2026-11-29
 
 ### Bug fixes

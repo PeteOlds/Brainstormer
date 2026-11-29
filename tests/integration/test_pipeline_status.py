@@ -130,6 +130,35 @@ def test_pipeline_status_keeps_recent_completed_run(app, admin_client):
     assert data["idea_runs"][0]["status"] == "SUCCESS"
 
 
+def test_pipeline_status_reports_current_phase(app, admin_client):
+    from app.models import SecondaryActionResult
+
+    with app.app_context():
+        idea = _idea()
+        db.session.add(
+            SecondaryActionResult(
+                idea_id=idea.id,
+                action_type="DESIGN_DOC",
+                model_used="llama3:8b",
+                provider_used="ollama",
+                result_data={"architecture": "x" * 30},
+                is_current=True,
+                version=1,
+            )
+        )
+        db.session.add(
+            PromptRun(
+                idea_id=idea.id,
+                action_type="FULL_PIPELINE",
+                status=PromptRunStatus.RUNNING,
+            )
+        )
+        db.session.commit()
+
+    data = admin_client.get("/api/v1/pipeline/status").get_json()["data"]
+    assert data["idea_runs"][0]["phase"] == "Design"
+
+
 def test_full_pipeline_task_marks_its_tracking_run_complete(celery_app):
     from app.tasks.ollama_tasks import run_full_pipeline
 

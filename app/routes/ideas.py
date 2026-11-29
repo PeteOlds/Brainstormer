@@ -1052,7 +1052,23 @@ def pipeline_status(user):
     terminal runs finished in the last 60 seconds, are returned so the
     outcome remains visible. Older runs live on Admin → Activity.
     """
-    from app.models import Release
+    from app.models import Release, SecondaryActionResult
+
+    def _pipeline_phase(idea):
+        """Latest finished step, so the banner can name what is running."""
+        types = {
+            row.action_type
+            for row in SecondaryActionResult.query.filter_by(
+                idea_id=idea.id, is_current=True
+            ).all()
+        }
+        if "BUILD_CODE" in types:
+            return "Build"
+        if "DESIGN_DOC" in types:
+            return "Design"
+        if "PRD_DOC" in types:
+            return "Brief"
+        return "Spark"
 
     # Keep a completed run visible briefly so the user sees the outcome and
     # cannot accidentally start a second pipeline before reading it.
@@ -1084,6 +1100,7 @@ def pipeline_status(user):
             "reference_code": idea.reference_code,
             "prompt_title": idea.prompt_title,
             "status": run.status.value,
+            "phase": _pipeline_phase(idea),
             "created_at": run.created_at.isoformat() if run.created_at else None,
         }
         for run, idea in idea_rows

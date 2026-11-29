@@ -8,5 +8,9 @@ String logsFromPayload(dynamic data) {
   }
   final logs = payload?['logs'];
   if (logs is String && logs.isNotEmpty) return logs;
+  final state = payload?['state']?.toString().toLowerCase() ?? '';
+  if (state == 'starting' || state == 'running') {
+    return 'Starting the app… logs will appear here shortly.';
+  }
   return 'No output yet.';
 }
