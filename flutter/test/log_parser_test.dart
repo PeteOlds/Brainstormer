@@ -17,4 +17,11 @@ void main() {
     expect(logsFromPayload({'data': {'lines': []}}), 'No output yet.');
     expect(logsFromPayload(null), 'No output yet.');
   });
+
+  test('explains that a starting app has no logs yet', () {
+    expect(
+      logsFromPayload({'data': {'lines': [], 'state': 'starting'}}),
+      contains('Starting the app'),
+    );
+  });
 }

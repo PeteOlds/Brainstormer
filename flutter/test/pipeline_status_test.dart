@@ -30,6 +30,22 @@ void main() {
     expect(snapshot.releaseRuns.single.total, 4);
   });
 
+  test('includes the current phase in running labels', () {
+    expect(
+      ideaPipelineStatusLabel(
+        const IdeaPipelineRun(
+          runId: 'r',
+          ideaId: 'i',
+          referenceCode: 'IDEA-4794',
+          promptTitle: 'Idea',
+          status: 'RUNNING',
+          phase: 'Design',
+        ),
+      ),
+      'Full pipeline running — IDEA-4794: Design',
+    );
+  });
+
   test('formats terminal pipeline labels', () {
     for (final entry in {'SUCCESS': 'finished', 'FAILED': 'failed'}.entries) {
       expect(

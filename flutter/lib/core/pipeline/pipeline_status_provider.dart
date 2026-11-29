@@ -11,6 +11,7 @@ class IdeaPipelineRun {
     required this.referenceCode,
     required this.promptTitle,
     required this.status,
+    this.phase,
     this.createdAt,
   });
 
@@ -19,6 +20,7 @@ class IdeaPipelineRun {
   final String referenceCode;
   final String promptTitle;
   final String status;
+  final String? phase;
   final String? createdAt;
 
   factory IdeaPipelineRun.fromJson(Map<String, dynamic> json) => IdeaPipelineRun(
@@ -27,6 +29,7 @@ class IdeaPipelineRun {
         referenceCode: json['reference_code']?.toString() ?? '',
         promptTitle: json['prompt_title']?.toString() ?? '',
         status: json['status']?.toString() ?? 'PENDING',
+        phase: json['phase']?.toString(),
         createdAt: json['created_at']?.toString(),
       );
 }
@@ -130,7 +133,10 @@ String ideaPipelineStatusLabel(IdeaPipelineRun run) {
   final reference = run.referenceCode.isNotEmpty
       ? run.referenceCode
       : run.promptTitle;
-  return 'Full pipeline $state — $reference';
+  final phase = run.phase?.trim();
+  return phase != null && phase.isNotEmpty
+      ? 'Full pipeline $state — $reference: $phase'
+      : 'Full pipeline $state — $reference';
 }
 
 /// Short label for the shell banner, including the current phase and the
