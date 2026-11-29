@@ -6,8 +6,6 @@ plain sentence, never a dropped connection or an HTML error page.
 
 import structlog
 
-from app.services.ollama_client import OllamaClient, OllamaError
-
 logger = structlog.get_logger()
 
 
@@ -15,6 +13,9 @@ def diagnose_with_ollama(
     prompt: str, model: str = "llama3:8b", timeout: float = 60.0
 ) -> str:
     """Return a diagnosis string, retrying once on a typed Ollama failure."""
+    # Import lazily so tests and providers can patch the client module.
+    from app.services.ollama_client import OllamaClient, OllamaError
+
     client = OllamaClient(timeout=timeout)
     for attempt in range(2):
         try:

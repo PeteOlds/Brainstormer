@@ -7,7 +7,7 @@ from app.services.ollama_client import OllamaError
 
 
 def test_retry_then_success():
-    with patch("app.services.diagnosis.OllamaClient") as client_cls:
+    with patch("app.services.ollama_client.OllamaClient") as client_cls:
         client_cls.return_value.generate_sync.side_effect = [
             OllamaError("Ollama did not respond"),
             {"response": "Likely a missing dependency."},
@@ -18,7 +18,7 @@ def test_retry_then_success():
 
 
 def test_two_failures_are_friendly():
-    with patch("app.services.diagnosis.OllamaClient") as client_cls:
+    with patch("app.services.ollama_client.OllamaClient") as client_cls:
         client_cls.return_value.generate_sync.side_effect = [
             OllamaError("timeout"),
             OllamaError("timeout"),
