@@ -149,10 +149,6 @@ class Config:
     STRIPE_WEBHOOK_SECRET = get_env("STRIPE_WEBHOOK_SECRET", "")
     STRIPE_SECRET_KEY = get_env("STRIPE_SECRET_KEY", "")
 
-    # Phase 7 (Flutter replatform): legacy Jinja routes are retired by
-    # default. Set LEGACY_WEB_ENABLED=True to temporarily re-enable them
-    # (410s when False). Jinja templates remain for a following removal.
-    LEGACY_WEB_ENABLED = get_env("LEGACY_WEB_ENABLED", "False") == "True"
     # Flutter web root (served at /). Empty disables the Flutter SPA mount.
     FLUTTER_WEB_ROOT = get_env("FLUTTER_WEB_ROOT", "").strip()
 
@@ -240,8 +236,6 @@ class TestingConfig(Config):
     # (Talisman redirects, login fixtures get a 302 instead of JSON).
     TLS_CERT_FILE = ""
     TLS_KEY_FILE = ""
-    # Keep legacy Jinja pages available in tests; production/default is off.
-    LEGACY_WEB_ENABLED = True
     FLUTTER_WEB_ROOT = ""
 
 

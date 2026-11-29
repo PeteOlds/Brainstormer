@@ -46,7 +46,9 @@ def test_admin_can_grant_idea_creation(app, client, admin_client):
         db.session.commit()
         user_id = str(user.id)
 
-    res = admin_client.patch(f"/admin/users/{user_id}", json={"can_create_ideas": True})
+    res = admin_client.patch(
+        f"/api/v1/admin/users/{user_id}", json={"can_create_ideas": True}
+    )
     assert res.status_code == 200, res.get_json()
 
     with app.app_context():

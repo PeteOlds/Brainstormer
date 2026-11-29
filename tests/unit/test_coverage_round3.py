@@ -198,22 +198,23 @@ def test_admin_user_and_settings_paths(admin_client, app, admin_user):
         db.session.commit()
         uid = str(target.id)
 
-    res = admin_client.patch(f"/admin/users/{uid}", json={"is_active": False})
+    res = admin_client.patch(f"/api/v1/admin/users/{uid}", json={"is_active": False})
     assert res.status_code == 200
-    res = admin_client.patch(f"/admin/users/{uid}", json={"role": "ADMIN"})
+    res = admin_client.patch(f"/api/v1/admin/users/{uid}", json={"role": "ADMIN"})
     assert res.status_code == 200
     res = admin_client.patch(
-        "/admin/users/00000000-0000-0000-0000-000000000000", json={"role": "ADMIN"}
+        "/api/v1/admin/users/00000000-0000-0000-0000-000000000000",
+        json={"role": "ADMIN"},
     )
     assert res.status_code == 404
     res = admin_client.post(
-        "/admin/users/create",
+        "/api/v1/admin/users/create",
         json={"email": "managed@t.test", "password": "password123"},
     )
     assert res.status_code == 409
-    res = admin_client.post("/admin/users/create", json={"email": "new2@t.test"})
+    res = admin_client.post("/api/v1/admin/users/create", json={"email": "new2@t.test"})
     assert res.status_code == 400
-    res = admin_client.delete(f"/admin/users/{uid}")
+    res = admin_client.delete(f"/api/v1/admin/users/{uid}")
     assert res.status_code == 200
 
     res = admin_client.get("/api/v1/admin/settings")

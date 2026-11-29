@@ -4,8 +4,8 @@ AI-driven business idea generator and evaluator. Ideas move through a V2
 lifecycle (SPARK → SCOPE → MAP → SHIP → SCALE, plus DROP/FREEZE/ARCHIVE), with
 AI-generated Briefs, Designs, code builds and reviews at the later stages.
 
-The browser client is a Flutter web bundle served at `/` by Flask. The legacy
-Jinja pages are retained under `/jinja` as a temporary fallback (RM-013).
+The browser client is a Flutter web bundle served at `/` by Flask. Flask is
+API-only; the retired Jinja pages, templates and assets have been removed.
 
 ## Quickstart (local development)
 

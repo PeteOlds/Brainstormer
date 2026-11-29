@@ -50,11 +50,12 @@ flowchart TD
 
 ## Frontend
 
-The Flutter web bundle in `flutter/build/web` is served by Flask at `/`.
-Rebuild with `./scripts/build_web.sh`; the script passes
-`--no-web-resources-cdn` so CanvasKit is served same-origin under the app's CSP.
-Legacy Jinja pages remain under `/jinja` as a temporary fallback until RM-013
-removes them.
+The Flutter web bundle in `flutter/build/web` is served by Flask at `/`, with
+an SPA fallback for client-side routes. Rebuild with `./scripts/build_web.sh`;
+the script passes `--no-web-resources-cdn` so CanvasKit is served same-origin
+under the app's CSP. Flask exposes only JSON APIs under `/api/v1` — the former
+Jinja pages, templates and static assets were removed in v0.112.11, so old
+`/jinja/*` bookmarks now open the Flutter app.
 
 ## Configuration and deployment
 

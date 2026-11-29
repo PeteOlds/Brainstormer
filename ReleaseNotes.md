@@ -13,6 +13,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.112.11 — 2026-11-30
+
+### Features
+- RM-013 (#93): the retired Jinja UI is fully removed — page routes, admin HTML pages, templates and legacy static assets are gone. Flask now serves only JSON APIs plus the Flutter shell; old `/jinja/*` bookmarks open the Flutter app.
+
+### Breaking changes
+- `LEGACY_WEB_ENABLED` is removed; there is no Jinja fallback to re-enable.
+- User-management APIs moved from the legacy `/jinja/admin/users/...` routes to `/api/v1/admin/users/...` (`PATCH`, `DELETE`, `POST /create`). These remain the only routes that can change `can_create_ideas`, toggle `is_active` and create users. Instance membership APIs under `/api/v1/instances/<id>/members` are unchanged and are what the Flutter UI uses.
+
+---
+
 ## v0.112.10 — 2026-11-29
 
 ### Bug fixes
