@@ -1,17 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
 // ignore: avoid_web_libraries_in_flutter, deprecated_member_use
 import 'dart:html' as html;
-import 'dart:typed_data';
+
+import 'upload_picker_stub.dart' show PickedUpload, decodeTextFileResult;
 
 /// Browser-native picker: file_picker cannot always supply bytes on web.
-class PickedUpload {
-  const PickedUpload(this.name, this.bytes);
-
-  final String name;
-  final List<int> bytes;
-}
-
 Future<PickedUpload?> pickTextFile() async {
   final input = html.FileUploadInputElement()
     ..accept = '.md,.txt,text/markdown,text/plain';
@@ -30,14 +23,7 @@ Future<PickedUpload?> pickTextFile() async {
     final reader = html.FileReader();
     final bytesDone = Completer<List<int>?>();
     reader.onLoadEnd.listen((_) {
-      final result = reader.result;
-      if (result is ByteBuffer) {
-        bytesDone.complete(result.asUint8List().toList());
-      } else if (result is String) {
-        bytesDone.complete(utf8.encode(result));
-      } else {
-        bytesDone.complete(null);
-      }
+      bytesDone.complete(decodeTextFileResult(reader.result));
     });
     reader.readAsArrayBuffer(file);
     bytesDone.future.then((bytes) {

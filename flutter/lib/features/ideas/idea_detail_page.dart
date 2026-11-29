@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth_helpers.dart';
+import '../../core/widgets/markdown_body.dart';
 import '../../core/widgets/pipeline_status_banner.dart';
 import '../../core/widgets/site_header.dart';
 import '../chat/chat_models.dart';
@@ -1704,7 +1705,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('${_actionLabelMap[action.actionType] ?? action.actionType} v${action.version}'),
-        content: SizedBox(width: 600, child: SingleChildScrollView(child: SelectableText(md))),
+        content: SizedBox(width: 600, child: SingleChildScrollView(child: MarkdownBody(text: md))),
         actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))],
       ),
     );
