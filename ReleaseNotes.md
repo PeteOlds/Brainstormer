@@ -13,6 +13,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.112.10 — 2026-11-29
+
+### Bug fixes
+- BUG.084 (#87): checks the runner cannot automate are marked `skipped` with a plain-language reason, including on early failures. Run summaries now report passed/failed/skipped counts rather than implying every check ran.
+
+---
+
 ## v0.112.9 — 2026-11-29
 
 ### Features

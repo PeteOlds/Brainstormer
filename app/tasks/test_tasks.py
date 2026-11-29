@@ -38,6 +38,14 @@ def _build_env(venv_python):
     return env
 
 
+def _skip_unrun(idea, message):
+    """Mark generated checks that were not automated as skipped, not pending."""
+    for row in IdeaTest.query.filter_by(
+        idea_id=idea.id, source="build", status=TestStatus.NOT_RUN
+    ).all():
+        _update_row(row, TestStatus.SKIPPED, message)
+
+
 def _find_row(idea, predicate):
     for row in IdeaTest.query.filter_by(idea_id=idea.id, source="build").all():
         if predicate((row.name or "").lower()):
@@ -189,6 +197,10 @@ def run_idea_tests(
     db.session.commit()
 
     def _finish(status, progress, message, output=None):
+        _skip_unrun(
+            idea,
+            "Not run automatically. Open the built app to verify this check.",
+        )
         run.status = status
         run.progress = progress
         run.message = message
@@ -770,8 +782,16 @@ def run_idea_tests(
         )
     db.session.commit()
 
+    all_rows = IdeaTest.query.filter_by(idea_id=idea.id, source="build").all()
+    counts = {
+        state.value: sum(1 for r in all_rows if r.status == state)
+        for state in (TestStatus.PASSED, TestStatus.FAILED, TestStatus.SKIPPED)
+    }
     run.progress = 100
-    run.message = "Completed"
+    run.message = (
+        f"Completed — {counts['passed']} passed, {counts['failed']} failed, "
+        f"{counts['skipped']} skipped"
+    )
     run.status = TestRunStatus.COMPLETED
     run.finished_at = _now()
     db.session.commit()
