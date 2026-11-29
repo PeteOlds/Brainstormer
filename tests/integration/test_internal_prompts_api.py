@@ -3,6 +3,7 @@
 from app.extensions import db
 from app.models import SitePrompt
 from app.services.internal_prompts import default_body, get_internal_prompt
+from tests.integration.test_build import login
 
 
 def test_list_prompts_defaults(app, admin_client):
@@ -53,6 +54,22 @@ def test_validation_rejects_token_pattern(app, admin_client):
     )
     assert res.status_code == 400
     assert "token" in res.get_json()["message"]
+
+
+def test_instance_admin_cannot_manage_site_prompts(app, client):
+    from app.models import ROLE_INSTANCE_ADMIN
+    from tests.integration.test_tenancy import grant, make_instance, make_user
+
+    with app.app_context():
+        inst = make_instance(210, "PromptsSite")
+        user = make_user("iadmin-prompts@t.test")
+        grant(user, inst, ROLE_INSTANCE_ADMIN)
+        db.session.commit()
+        iid = str(inst.id)
+    headers = login(client, "iadmin-prompts@t.test", iid)
+    assert (
+        client.get("/api/v1/admin/internal-prompts", headers=headers).status_code == 403
+    )
 
 
 def test_non_admin_cannot_manage_prompts(app, client):

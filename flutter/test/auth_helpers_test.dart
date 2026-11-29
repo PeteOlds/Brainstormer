@@ -29,6 +29,24 @@ void main() {
     });
   });
 
+  group('site admin detection', () {
+    test('instance admin is not a site admin', () {
+      final user = <String, dynamic>{
+        'role': 'USER',
+        'admin_instance_ids': ['site-90'],
+      };
+      expect(currentUserIsSiteAdmin(user), isFalse);
+    });
+
+    test('legacy ADMIN and NULL-instance grant are site admins', () {
+      expect(currentUserIsSiteAdmin({'role': 'ADMIN'}), isTrue);
+      expect(
+        currentUserIsSiteAdmin({'role': 'USER', 'is_site_admin': true}),
+        isTrue,
+      );
+    });
+  });
+
   group('prompts visibility', () {
     test('standard user cannot see prompts', () {
       final user = <String, dynamic>{'role': 'USER'};

@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.112.5 — 2026-11-29
+
+### Bug fixes
+- BUG.075: closed out the roadmap row — the fix and its regression tests shipped in v0.112.1.
+- BUG.076 (#77): Internal AI Prompts is now Site Admin only. Instance admins no longer see the Admin-page tile, and the route is gated to site admins; the API already enforced this. Added helper, widget and API tests.
+
+---
+
 ## v0.112.4 — 2026-11-29
 
 ### Features

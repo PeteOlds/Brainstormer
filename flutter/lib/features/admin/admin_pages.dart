@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/auth_helpers.dart';
+import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/app_shell.dart';
 import 'admin_repository.dart';
@@ -12,6 +14,7 @@ class AdminPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stats = ref.watch(adminStatsProvider);
+    final isSiteAdmin = currentUserIsSiteAdmin(ref.watch(currentUserProvider));
     return AppShell(
       title: 'Admin',
       child: stats.when(
@@ -71,13 +74,14 @@ class AdminPage extends ConsumerWidget {
                 onTap: () =>
                     Navigator.of(context).pushNamed('/admin/activity'),
               ),
-              ListTile(
-                leading: const Icon(Icons.data_object),
-                title: const Text('Internal AI Prompts'),
-                subtitle: const Text('Shared prompt templates (site admin)'),
-                onTap: () => Navigator.of(context)
-                    .pushNamed('/admin/internal-prompts'),
-              ),
+              if (isSiteAdmin)
+                ListTile(
+                  leading: const Icon(Icons.data_object),
+                  title: const Text('Internal AI Prompts'),
+                  subtitle: const Text('Shared prompt templates (site admin)'),
+                  onTap: () => Navigator.of(context)
+                      .pushNamed('/admin/internal-prompts'),
+                ),
               ListTile(
                 leading: const Icon(Icons.settings),
                 title: const Text('Instance settings'),

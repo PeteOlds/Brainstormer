@@ -8,6 +8,14 @@ bool currentUserIsAdmin(Map<String, dynamic>? user) {
   return false;
 }
 
+/// Site-wide admin only: legacy ADMIN role or a NULL-instance SITE_ADMIN
+/// grant. Instance admins do not qualify for site-only features.
+bool currentUserIsSiteAdmin(Map<String, dynamic>? user) {
+  if (user == null) return false;
+  if (user['role']?.toString() == 'ADMIN') return true;
+  return user['is_site_admin'] == true;
+}
+
 bool _hasId(dynamic value, String instanceId) {
   if (value is! List) return false;
   return value.any((id) => id?.toString() == instanceId);
