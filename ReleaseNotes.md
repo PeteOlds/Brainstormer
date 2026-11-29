@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.112.7 — 2026-11-29
+
+### Bug fixes
+- BUG.069 (#81): idempotent GET requests retry once after a dropped connection.
+- BUG.082 (#85) / BUG.085 (#88): both diagnosis paths retry once on an Ollama timeout and always return a friendly JSON result instead of an HTML error page.
+
+---
+
 ## v0.112.6 — 2026-11-29
 
 ### Bug fixes

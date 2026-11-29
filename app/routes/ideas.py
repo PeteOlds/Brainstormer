@@ -2216,15 +2216,9 @@ def diagnose_idea_tests(user, idea_id):
             FAILED_TESTS=", ".join(str(n) for n in failed_names) or "none",
             LOG_TAIL=log_text or "n/a",
         )
-        from app.services.ollama_client import OllamaClient
+        from app.services.diagnosis import diagnose_with_ollama
 
-        client = OllamaClient(timeout=60.0)
-        r = client.generate_sync(
-            prompt=prompt, model="llama3:8b", format=None, options={"temperature": 0.2}
-        )
-        diagnosis = r.get("response", "") if isinstance(r, dict) else str(r)
-        if not diagnosis or diagnosis.strip() in ("{}", "{  }"):
-            diagnosis = "The AI could not produce a diagnosis. Check the app log and the failing test names above."
+        diagnosis = diagnose_with_ollama(prompt)
     except Exception as exc:
         # Diagnosis is advisory: a failure here must never become a 500.
         return api_ok({"diagnosis": f"Diagnosis failed: {exc}"})

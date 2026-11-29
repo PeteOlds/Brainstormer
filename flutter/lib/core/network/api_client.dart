@@ -76,10 +76,22 @@ class ApiClient {
     http.Response response;
     try {
       response = await _send(method, uri, token, body);
-    } on Exception catch (e) {
-      final stale = method == 'GET' ? _cache.getStale(cacheKey) : null;
-      if (stale != null) return stale;
-      throw ApiException('Network error: $e', statusCode: 0);
+    } on Exception catch (first) {
+      // Reads are idempotent: one retry covers a dropped TLS connection or a
+      // transient proxy reset. Writes are never retried automatically.
+      if (method.toUpperCase() == 'GET' && retryAuth) {
+        try {
+          response = await _send(method, uri, token, body);
+        } on Exception catch (e) {
+          final stale = _cache.getStale(cacheKey);
+          if (stale != null) return stale;
+          throw ApiException('Network error: $e', statusCode: 0);
+        }
+      } else {
+        final stale = method == 'GET' ? _cache.getStale(cacheKey) : null;
+        if (stale != null) return stale;
+        throw ApiException('Network error: $first', statusCode: 0);
+      }
     }
     // A stale session can be answered with the SPA's index.html and a 200
     // instead of a 401. Treat that like expiry and refresh once.
