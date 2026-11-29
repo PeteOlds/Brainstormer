@@ -13,6 +13,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.112.6 — 2026-11-29
+
+### Bug fixes
+- Documentation: refreshed `README.md` and `docs/architecture.md` to match the Flutter-first client, agentic build pipeline, internal prompt registry and current verification commands. Corrected the stale version/date in `docs/ROADMAP.md`.
+
+---
+
 ## v0.112.5 — 2026-11-29
 
 ### Bug fixes

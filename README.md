@@ -1,92 +1,81 @@
 # Brainstormer
 
-AI-Driven Business Idea Generator & Evaluator
+AI-driven business idea generator and evaluator. Ideas move through a V2
+lifecycle (SPARK → SCOPE → MAP → SHIP → SCALE, plus DROP/FREEZE/ARCHIVE), with
+AI-generated Briefs, Designs, code builds and reviews at the later stages.
 
-A Flask + SQLite web application with local Ollama LLM integration for automated business idea generation, evaluation, and tracking. Includes Scale-phase collaboration (child ideas, releases, builds), GitHub integration, in-app messaging, and a user homepage.
+The browser client is a Flutter web bundle served at `/` by Flask. The legacy
+Jinja pages are retained under `/jinja` as a temporary fallback (RM-013).
 
-## Quickstart
+## Quickstart (local development)
 
-Prerequisites: Python 3.10+, Redis, Ollama (local).
+Prerequisites: Python 3.12+, Redis, and Ollama on `127.0.0.1:11434`.
 
 ```bash
-# 1. Create and activate a virtual environment
 python3 -m venv venv
 source venv/bin/activate
-
-# 2. Install dependencies
 pip install --upgrade pip
 pip install -r requirements-dev.txt
 
-# 3. Configure
-cp .env.example .env   # then edit SECRET_KEY, JWT_SECRET_KEY, FERNET_KEY
-
-# 4. Start Redis (required for Celery)
-redis-server
-
-# 5. Start Ollama (required for LLM)
+cp .env.example .env       # set SECRET_KEY, JWT_SECRET_KEY, FERNET_KEY
+redis-server               # or use the provided compose stack
 ollama serve
-
-# 6. Run database migrations
 flask db upgrade
+python run.py              # http://127.0.0.1:8000
+```
 
-# 7. Run the dev server
-python run.py
+In separate terminals, start the workers (they are not auto-started):
 
-# 8. In separate terminals, start workers:
+```bash
 celery -A app.tasks worker -Q ollama -c 1 --loglevel=info
 celery -A app.tasks worker -Q opencode -c 1 --loglevel=info
 celery -A app.tasks worker -Q default -c 4 --loglevel=info
 celery -A app.tasks beat --loglevel=info
 ```
 
-Open http://127.0.0.1:5000
+If you change Dart code, rebuild the web bundle with
+`./scripts/build_web.sh`. Never run plain `flutter build web` — the script
+passes `--no-web-resources-cdn` so CanvasKit is served same-origin.
 
-## What's New
+### Docker deployment
 
-### Scale-Phase Collaboration (Idea → Release → Build)
+`docker compose up -d --force-recreate web` serves HTTPS on port 8000. Generate
+local TLS material with `./scripts/gen_certs.sh` (`certs/` is gitignored).
+PostgreSQL and Redis run as containers; workers and beat must be started with
+the queues listed above. Check `/api/ready` before restarting.
 
-Once an idea reaches **SCALE** status, users can:
+## What it does
 
-- **Add child ideas** — enhancements or bug fixes linked to the parent app
-- **Group into releases** — batch children together for coordinated builds
-- **Run actions per child** — PRD, Design, and Build Code on individual ideas
-- **Write builds** — write confirmed code manifests directly to the app's repo
-- **Mark release done** — bulk-complete all children (SHIP/DROP), auto-generates release notes
-- **Publish to GitHub** — push build output to a per-instance GitHub repo
+- **Ideas and evaluations** — idea generation, secondary analyses, voting, comments and discussion threads.
+- **V2 lifecycle** — Brief after SPARK, Design after MAP, Build after SHIP/SCALE plus a current Design doc.
+- **Scale collaboration** — child ideas (enhancements/bug fixes), releases, bulk actions, release notes and GitHub push.
+- **Agentic builds** — typed design contract, manifest lint, server-authored `AGENTS.md`, three checkpoints, and an automatic post-build release review shown on the Build tab.
+- **Chat and diagnosis** — per-idea chat, test-failure and app-startup diagnosis, log tail/copy/clear.
+- **AI providers** — local Ollama by default; LiteLLM-hosted providers and OpenCode are per-instance options with budgets and DLP.
+- **Internal prompts** — shared prompts are listed and maintained by Site Administrators under Admin → Internal AI Prompts. Per-instance idea prompts stay per-instance.
 
-### In-App Messaging (Phase 4: Talk)
-
-Users and admins can exchange messages within the app:
-
-- Users → Instance Admins: feedback, suggestions, questions
-- Admins → Users: announcements, responses, forwarded feedback
-- Read receipts and unread badges on the homepage
-- Share links to ideas and comments within messages
-- Two-way Slack bridging (where configured)
-
-### User Homepage
-
-New users land on `/home` with:
-
-- **My ideas** — ideas you created, voted on, or commented on
-- **Most popular** — highest-voted ideas
-- **Most discussed** — highest-commented ideas
-- **Messages** — in-app messaging with admin
-- **Ideas in each phase** — admin-only analytics dashboard
-
-## Testing
+## Testing and checks
 
 ```bash
 source venv/bin/activate
-pytest
+pytest                                  # full suite; coverage gate is 75%
+pytest tests/unit/ -q --no-cov           # fast subset
+python scripts/check_no_external_calls.py
+python scripts/check_no_credentials_in_config.py
+python scripts/check_no_secrets.py
+python scripts/check_api_contract.py
+python scripts/check_dependencies.py     # pip-audit gate
+python scripts/check_types.py            # mypy baseline ratchet
+python scripts/check_version_sync.py     # Flutter/backend version match
+
+(cd flutter && flutter test && flutter analyze)
+pytest -m ui tests/ui/ --no-cov          # browser UI tests
 ```
 
-Coverage must stay at or above 80%.
-
-```bash
-# E2E tests (requires running instance at http://localhost:8000)
-python tests/ui/test_scale_e2e.py
-```
+`fast-checks` (black, isort, mypy ratchet), `guardrails` and `drill` are
+required status checks on `main`. Work happens on short-lived branches in
+worktrees and lands via squash-merged PRs — see
+[docs/opencode-workflow.md](docs/opencode-workflow.md).
 
 ## Documentation
 
@@ -94,112 +83,27 @@ python tests/ui/test_scale_e2e.py
 - [ERD](docs/erd.md)
 - [Install & configuration](docs/install-config.md)
 - [User guide](docs/user-guide.md)
-- [Security & Privacy Guardrails](Guardrail.md)
-- [Product Requirements](PRD.md)
-- [Roadmap](docs/ROADMAP.md)
+- [OpenCode workflow](docs/opencode-workflow.md)
+- [Security & privacy guardrails](Guardrail.md)
+- [Product requirements (V2)](PRD_V2.md)
+- [Roadmap](docs/ROADMAP.md) · [Release notes](ReleaseNotes.md)
 
-## API Reference
+## API reference (selected)
 
-### Authentication
+- **Auth**: `POST /api/v1/register`, `POST /api/v1/login`, `POST /api/v1/refresh`, `GET /api/v1/me`
+- **Ideas**: `GET/POST /api/v1/ideas`, `GET/PATCH /api/v1/ideas/{id}`, `POST /api/v1/ideas/{id}/vote`, `POST /api/v1/ideas/{id}/actions`, `POST /api/v1/ideas/{id}/run-full`, `GET /api/v1/pipeline/status`
+- **Scale**: `GET /api/v1/ideas/{id}/children`, `/api/v1/releases/...`, `/api/v1/instances/{id}/managed-apps/...`
+- **Admin**: `/api/v1/admin/stats`, `/api/v1/admin/activity/stats`, `/api/v1/admin/internal-prompts` (site admin)
+- **Health**: `GET /api/health` (liveness), `GET /api/ready` (readiness and queue depth)
 
-- `POST /api/v1/auth/register` — `{email,password,name}` → `{user, access_token, refresh_token}`
-- `POST /api/v1/auth/login` — `{email,password}` → `{user, access_token, refresh_token}`
-- `POST /api/v1/auth/refresh` — `refresh_token` → new `access_token`
-- `GET /api/v1/auth/me` — `Authorization: Bearer <token>`
+All API responses use the `{success, data}` envelope; errors add `message`.
 
-### Prompt Configuration (Admin)
+## Security and privacy
 
-- `GET /api/v1/prompts` — list all prompts
-- `POST /api/v1/prompts` — create prompt
-- `PATCH /api/v1/prompts/{id}` — update prompt
-- `POST /api/v1/prompts/{id}/run-now` — trigger immediate generation
+Local by default; hosted providers are per-instance opt-ins. Prompt configs and
+GitHub PATs are Fernet-encrypted at rest. Internal prompts are site-admin only,
+and instance data is scoped to members of that instance (D-01/D-11). Logging
+carries hashes and IDs, never prompt bodies or secrets.
 
-### Ideas & Dashboard
-
-- `GET /api/v1/ideas` — paginated, filterable list (`?mine=true` for user's ideas)
-- `GET /api/v1/ideas/{id}` — full detail with family context (parent/children)
-- `PATCH /api/v1/ideas/{id}/status` — update status (Admin)
-- `POST /api/v1/ideas/{id}/vote` — `{direction: 1|-1}`
-- `POST /api/v1/ideas/{id}/actions` — `{action_type}` (Admin: PRD_DOC, DESIGN_DOC, BUILD_CODE, etc.)
-- `GET /api/v1/ideas/{id}/actions` — action results history
-- `GET /api/v1/ideas/{id}/children` — child ideas (enhancements/bugfixes)
-- `POST /api/v1/ideas` — create idea (optionally `parent_id` + `child_kind` for Scale children)
-- `GET /api/v1/ideas/phase-counts` — ideas per lifecycle stage (admin analytics)
-
-### Child Ideas & Releases (Scale Phase)
-
-- `GET /api/v1/ideas/{parent_id}/children` — paginated child list
-- `GET /api/v1/ideas/{parent_id}/releases` — release list (newest first)
-- `POST /api/v1/ideas/{parent_id}/releases` — create release
-- `PATCH /api/v1/releases/{id}` — update release (name, status, target_date, notes, build_target_id)
-- `PATCH /api/v1/releases/{id}/assign` — move child ideas into release
-- `PATCH /api/v1/releases/{id}/unassign` — move children back to "No release"
-- `POST /api/v1/releases/{id}/complete` — bulk-complete children (SHIP/DROP), auto-notes
-- `POST /api/v1/releases/{id}/notes` — regenerate release notes
-- `DELETE /api/v1/releases/{id}` — delete empty release
-- `POST /api/v1/releases/{id}/run-action` — run action on all children (PRD_DOC, DESIGN_DOC, BUILD_CODE)
-- `POST /api/v1/releases/{id}/github-push` — push build output to GitHub (admin)
-
-### Build Targets & GitHub
-
-Builds resolve their repo in this order: an explicit choice (Build tab or a
-release's stored repo), a repo named after the release, the child's reference
-code, the parent idea's reference code, the last repo used, then the
-instance's only repo. If none match, a repo named after the root idea is
-created under the first build root when the build starts. A release checks
-every child's repo before it spends PRD/Design calls.
-
-- `GET /api/v1/instances/{id}/build-targets` — registered build repos
-- `POST /api/v1/instances/{id}/build-targets` — register a build repo
-- `DELETE /api/v1/instances/{id}/build-targets/{id}` — delete build repo
-- `GET /api/v1/instances/{id}/github-config` — GitHub push settings (admin)
-- `PUT /api/v1/instances/{id}/github-config` — set GitHub repo + PAT (admin)
-- `DELETE /api/v1/instances/{id}/github-config` — remove GitHub settings
-
-### In-App Messaging (Phase 4)
-
-- `GET /api/v1/messages` — inbox/sent messages (paginated)
-- `GET /api/v1/messages/unread-count` — unread badge count
-- `POST /api/v1/messages` — send message (users→admins, admins→members)
-- `GET /api/v1/messages/admins` — messageable admins (picker)
-- `PATCH /api/v1/messages/{id}/read` — mark as read
-- `DELETE /api/v1/messages/{id}` — delete own message (admin: any)
-
-### Ollama Models
-
-- `GET /api/v1/ollama/models` — list installed models (Admin)
-
-### Health
-
-- `GET /api/health` — liveness (DB + Redis + Ollama)
-- `GET /api/ready` — readiness (queue depth, worker status)
-
-## Versioning
-
-This project uses [Semantic Versioning](https://semver.org/). See
-[CHANGELOG.md](CHANGELOG.md) and [VERSION](VERSION).
-
-## Architecture Overview
-
-```
-Client (Web/PWA) → API Gateway (Flask) → Redis Queue → Celery Workers → Local Ollama
-                                     ↓
-                               PostgreSQL/SQLite
-```
-
-Key components:
-- **API Layer**: Flask blueprints, JWT auth, rate limiting
-- **Task Queue**: Celery + Redis (separate queues for Ollama, OpenCode vs default)
-- **Ollama Workers**: Dedicated concurrency=1 to prevent GPU contention
-- **OpenCode Provider**: CLI-backed agentic generation on its own serial queue (shared server identity; sandbox by default)
-- **Prompt Templates**: File-based, version-controlled, JSON-enforced outputs
-- **Response Validation**: Pydantic schemas for all LLM responses
-
-## Security & Privacy
-
-- **Zero external calls** — Ollama runs locally, no telemetry
-- **Encrypted prompt configs** — Fernet at rest
-- **Encrypted GitHub PATs** — Fernet at rest (per-instance)
-- **Structured logging** — No PII, prompt hashes only
-- **Rate limiting** — Per-endpoint, per-user/IP
-- **CSP + Talisman** — Secure headers, no inline scripts
+Versioning follows [Semantic Versioning](https://semver.org/); the current
+build is in [VERSION](VERSION).
