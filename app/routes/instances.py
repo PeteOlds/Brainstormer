@@ -915,19 +915,12 @@ def diagnose_managed_app(user, instance_id, app_id):
 
         result = generate_for_prompt(p, prompt, json_mode=False, timeout=20.0)
         diagnosis = result.text
-    except Exception as exc:
-        # Fall back to local Ollama
+    except Exception:
+        # Fall back to local Ollama with one retry and a friendly JSON result.
         try:
-            from app.services.ollama_client import OllamaClient
+            from app.services.diagnosis import diagnose_with_ollama
 
-            client = OllamaClient(timeout=20.0)
-            r = client.generate_sync(
-                prompt=prompt,
-                model="llama3:8b",
-                format=None,
-                options={"temperature": 0.2},
-            )
-            diagnosis = r.get("response", "") if isinstance(r, dict) else str(r)
+            diagnosis = diagnose_with_ollama(prompt, timeout=20.0)
         except Exception as exc2:
             return api_ok({"diagnosis": f"Diagnosis failed: {exc2}"})
     return api_ok({"diagnosis": diagnosis})

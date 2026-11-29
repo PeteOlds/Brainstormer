@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:brainstormer/core/network/api_client.dart';
 import 'package:brainstormer/core/network/auth_store.dart';
@@ -152,6 +153,24 @@ void main() {
       final data = await client.get('/api/v1/admin/activity/stats');
       expect((data as Map)['recent_runs'], isEmpty);
       expect(await store.readAccessToken(), 'new-a');
+    });
+
+    test('GET retries once after a network failure', () async {
+      final store = FakeAuthStore();
+      await store.saveTokens('a', 'r');
+      var calls = 0;
+      final client = ApiClient(
+        baseUrl: 'http://x',
+        store: store,
+        httpClient: MockClient((_) async {
+          calls++;
+          if (calls == 1) throw SocketException('reset');
+          return _ok({'ideas': []});
+        }),
+      );
+      final data = await client.get('/api/v1/ideas');
+      expect((data as Map)['ideas'], isEmpty);
+      expect(calls, 2);
     });
 
     test('401 refreshes once and retries', () async {
