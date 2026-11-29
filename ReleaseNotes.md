@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.112.8 — 2026-11-29
+
+### Bug fixes
+- BUG.079 (#82): the web file picker now normalises all `FileReader` result shapes and reports unreadable files clearly instead of leaving Title/content empty.
+- BUG.080 (#83): analysis text renders `##` headings, bullets and `**bold**` spans as formatted widgets, with no visible Markdown markers.
+
+---
+
 ## v0.112.7 — 2026-11-29
 
 ### Bug fixes

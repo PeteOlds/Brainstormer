@@ -69,7 +69,16 @@ class _CreateIdeaPageState extends ConsumerState<CreateIdeaPage> {
       bytes = file?.bytes;
       name = file?.name;
     }
-    if (bytes == null) return;
+    if (bytes == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not read that file. Choose a plain .md or .txt file.'),
+          ),
+        );
+      }
+      return;
+    }
     if (bytes.length > 10 * 1024 * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
