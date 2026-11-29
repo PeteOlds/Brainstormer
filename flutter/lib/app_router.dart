@@ -69,7 +69,7 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
         ),
       );
     case '/admin/internal-prompts':
-      page = const _AdminGate(child: InternalPromptsPage());
+      page = const _SiteAdminGate(child: InternalPromptsPage());
     case '/admin/prompts/detail':
       page = _AdminGate(
         child: PromptDashboardPage(
@@ -118,6 +118,20 @@ class _AdminGate extends ConsumerWidget {
       // stacked two nav rails (the "menu appears twice" bug).
       return const IdeasPage();
     }
+    return child;
+  }
+}
+
+class _SiteAdminGate extends ConsumerWidget {
+  const _SiteAdminGate({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(currentUserProvider);
+    if (user == null) return const LoginPage();
+    if (!currentUserIsSiteAdmin(user)) return const IdeasPage();
     return child;
   }
 }
