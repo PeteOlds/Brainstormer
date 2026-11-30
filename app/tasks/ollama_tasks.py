@@ -50,6 +50,21 @@ class _AbortAction(Exception):
     """Run already marked failed inside; unwind without Celery retry."""
 
 
+class _PipelineStepFailed(Exception):
+    """A child step aborted before storing its result (full pipeline only)."""
+
+
+def _raise_if_pipeline(run_id: str | None, message: str) -> None:
+    """A child called with no run of its own must not fail in silence.
+
+    UI-triggered actions pass their own ``run_id`` and record the failure
+    there. The full pipeline calls children with ``run_id=None``, so without
+    this the parent would mark the whole run SUCCESS after a skipped step.
+    """
+    if not run_id:
+        raise _PipelineStepFailed(str(message))
+
+
 def _record_failure(run_id: str | None, error) -> None:
     """Mark a run FAILED even if the session was poisoned by a failed flush.
 
@@ -72,6 +87,10 @@ def _record_failure(run_id: str | None, error) -> None:
             text += f" | Body: {error.response_body[:500]}"
     else:
         text = str(error) if error else "Unknown error"
+    if not run_id:
+        # A full-pipeline child has no run row of its own. Log the reason so
+        # the failure is diagnosable even before the parent run is marked.
+        logger.warning("action_failure_without_run", error=text)
     db.session.rollback()
     run = None
     if run_id:
@@ -695,6 +714,14 @@ def run_full_pipeline(
                 is not None
             )
 
+        def _require_result(atype: str) -> None:
+            """A step that stores no result must fail the whole run."""
+            if not _has_current(atype):
+                raise _PipelineStepFailed(
+                    f"{atype} step finished without a stored result; "
+                    "the full run cannot be marked successful."
+                )
+
         # Advance to SCOPE and run Brief (skip if a current Brief exists).
         if not _has_current(ActionType.PRD_DOC):
             if idea.status != IdeaStatus.SCOPE and can_transition(
@@ -710,6 +737,7 @@ def run_full_pipeline(
                 extra_context={},
                 provider_override=None,
             )
+            _require_result(ActionType.PRD_DOC)
         # Advance to MAP and run Design (skip if a current Design exists).
         if not _has_current(ActionType.DESIGN_DOC):
             if can_transition(idea.status, IdeaStatus.MAP):
@@ -727,6 +755,7 @@ def run_full_pipeline(
                     extra_context={},
                     provider_override=None,
                 )
+                _require_result(ActionType.DESIGN_DOC)
         # Advance to SHIP and run Build preview (skip if a current Build exists).
         if not _has_current(ActionType.BUILD_CODE):
             has_design = _has_current(ActionType.DESIGN_DOC)
@@ -756,6 +785,7 @@ def run_full_pipeline(
                     ),
                     provider_override=None,
                 )
+                _require_result(ActionType.BUILD_CODE)
         db.session.commit()
     except Exception as exc:
         # Keep the run RUNNING while Celery still has retries left; a failed
@@ -897,6 +927,7 @@ def run_secondary_action(
         if run is not None:
             run.mark_failed(f"Ollama unreachable at {client.base_url}: {exc}")
             db.session.commit()
+        _raise_if_pipeline(run_id, f"Ollama unreachable at {client.base_url}: {exc}")
         return
     if not _model_available:
         err_msg = f"Model '{model}' not installed at {client.base_url}"
@@ -919,6 +950,7 @@ def run_secondary_action(
         if run is not None:
             run.mark_failed(err_msg)
             db.session.commit()
+        _raise_if_pipeline(run_id, err_msg)
         return
 
     def _retries_so_far():
@@ -1037,17 +1069,19 @@ def run_secondary_action(
                     build_target = candidates[0]
                 else:
                     names = ", ".join(sorted(t.name for t in candidates)) or "none"
-                    _record_failure(
-                        run_id,
+                    reason = (
                         "No build repo selected. Registered repos for this "
                         f"instance: {names}. Pick one on the Build tab or add "
-                        "one in Admin → AI Settings.",
+                        "one in Admin → AI Settings."
                     )
+                    _record_failure(run_id, reason)
+                    _raise_if_pipeline(run_id, reason)
                     return
             try:
                 build_root = resolve_target(build_target)
             except BuildError as exc:
                 _record_failure(run_id, str(exc))
+                _raise_if_pipeline(run_id, str(exc))
                 return
             if build_confirm:
                 _write_confirmed_build(idea, build_target, build_root, run_id)
@@ -1299,7 +1333,9 @@ def run_secondary_action(
                     require_agents_md=True,
                 )
             except BuildManifestError as exc:
-                _record_failure(run_id, f"Build preview rejected: {exc}")
+                reason = f"Build preview rejected: {exc}"
+                _record_failure(run_id, reason)
+                _raise_if_pipeline(run_id, reason)
                 return
 
         # Drop re-asked questions: anything already answered on a prior
@@ -1389,9 +1425,14 @@ def run_secondary_action(
     except Retry:
         # Budget-queue self.retry(): not a failure, hand back to Celery.
         raise
-    except _AbortAction:
+    except _AbortAction as e:
         # Budget/config failures already recorded on the run; just stop.
+        # A full-pipeline child has no run to record against, so propagate.
+        _raise_if_pipeline(run_id, str(e))
         return
+    except _PipelineStepFailed:
+        # Already carries the child's reason; do not record it twice.
+        raise
     except Exception as e:
         logger.error(
             "secondary_action_error",

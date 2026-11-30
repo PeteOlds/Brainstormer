@@ -1,10 +1,19 @@
 """Full pipeline must continue through Design to a Build preview."""
 
 import json
+import uuid
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from app.extensions import db
-from app.models import IdeaStatus, InstanceBuildTarget, SecondaryActionResult
+from app.models import (
+    IdeaStatus,
+    InstanceBuildTarget,
+    PromptRun,
+    PromptRunStatus,
+    SecondaryActionResult,
+)
 from tests.integration.test_build import MANIFEST, make_instance, seed_idea, seed_target
 
 PRD = {
@@ -54,3 +63,80 @@ def test_full_pipeline_reaches_build_preview(celery_app, tmp_path):
         assert "DESIGN_DOC" in types
         assert "BUILD_CODE" in types, "pipeline stopped before the Build preview"
         assert InstanceBuildTarget.query.filter_by(instance_id=inst.id).count() == 1
+
+
+def _tracking_run(celery_app, inst, email):
+    idea = seed_idea(db, inst.id, email=email, status="SPARK")
+    run = PromptRun(
+        idea_id=idea.id,
+        action_type="FULL_PIPELINE",
+        status=PromptRunStatus.PENDING,
+    )
+    db.session.add(run)
+    db.session.commit()
+    return str(idea.id), str(run.id)
+
+
+def test_full_run_fails_when_a_step_stores_no_result(celery_app):
+    """A silent child must not leave a SUCCESS run with no artefacts."""
+    with celery_app.app_context():
+        inst = make_instance(92, "FPF")
+        idea_id, run_id = _tracking_run(celery_app, inst, "fpf@t.test")
+    from app.tasks.ollama_tasks import run_full_pipeline
+
+    with celery_app.app_context():
+        with (
+            patch("app.tasks.ollama_tasks.run_secondary_action"),
+            patch.object(run_full_pipeline, "max_retries", 0),
+            pytest.raises(Exception, match="PRD_DOC"),
+        ):
+            run_full_pipeline.run(idea_id, run_id=run_id)
+    with celery_app.app_context():
+        tracked = db.session.get(PromptRun, uuid.UUID(run_id))
+        assert tracked.status == PromptRunStatus.FAILED
+        assert "PRD_DOC" in tracked.error
+
+
+def test_full_run_records_the_child_failure_reason(celery_app):
+    """The reason for a Build abort reaches the parent tracking run."""
+    from app.tasks.ollama_tasks import _PipelineStepFailed, run_full_pipeline
+
+    with celery_app.app_context():
+        inst = make_instance(93, "FPB")
+        idea = seed_idea(db, inst.id, email="fpb@t.test", status="MAP")
+        for atype in ("PRD_DOC", "DESIGN_DOC"):
+            db.session.add(
+                SecondaryActionResult(
+                    idea_id=idea.id,
+                    action_type=atype,
+                    model_used="test",
+                    provider_used="ollama",
+                    result_data={"summary": "ok"},
+                    is_current=True,
+                    version=1,
+                )
+            )
+        run = PromptRun(
+            idea_id=idea.id,
+            action_type="FULL_PIPELINE",
+            status=PromptRunStatus.PENDING,
+        )
+        db.session.add(run)
+        db.session.commit()
+        run_id = str(run.id)
+        idea_id = str(idea.id)
+
+    with celery_app.app_context():
+        with (
+            patch(
+                "app.tasks.ollama_tasks.run_secondary_action",
+                side_effect=_PipelineStepFailed("No build repo selected"),
+            ),
+            patch.object(run_full_pipeline, "max_retries", 0),
+            pytest.raises(Exception, match="No build repo selected"),
+        ):
+            run_full_pipeline.run(idea_id, run_id=run_id)
+    with celery_app.app_context():
+        tracked = db.session.get(PromptRun, uuid.UUID(run_id))
+        assert tracked.status == PromptRunStatus.FAILED
+        assert "No build repo selected" in tracked.error

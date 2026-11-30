@@ -15,6 +15,7 @@ from app.models import (
     PromptRun,
     PromptRunStatus,
     Release,
+    SecondaryActionResult,
 )
 
 
@@ -174,8 +175,24 @@ def test_full_pipeline_task_marks_its_tracking_run_complete(celery_app):
         idea_id = str(idea.id)
         run_id = str(run.id)
 
+    def _store_result(idea_id, action_type, **kwargs):
+        db.session.add(
+            SecondaryActionResult(
+                idea_id=uuid.UUID(str(idea_id)),
+                action_type=action_type,
+                model_used="test",
+                provider_used="ollama",
+                result_data={"summary": "ok"},
+                is_current=True,
+                version=1,
+            )
+        )
+        db.session.commit()
+
     with celery_app.app_context():
-        with patch("app.tasks.ollama_tasks.run_secondary_action") as secondary:
+        with patch(
+            "app.tasks.ollama_tasks.run_secondary_action", side_effect=_store_result
+        ) as secondary:
             run_full_pipeline.run(idea_id, run_id=run_id)
         assert secondary.called
     with celery_app.app_context():
