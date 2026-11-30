@@ -775,6 +775,12 @@ def run_full_pipeline(
                         idea_id=idea_id,
                         reason=reason,
                     )
+                else:
+                    # The child runs in its own app context and therefore its
+                    # own DB session. On Postgres a target flushed but not
+                    # committed here is invisible there, producing a false
+                    # "No build repo selected" with a list of other repos.
+                    db.session.commit()
                 run_secondary_action(
                     idea_id,
                     "BUILD_CODE",
@@ -1070,9 +1076,9 @@ def run_secondary_action(
                 else:
                     names = ", ".join(sorted(t.name for t in candidates)) or "none"
                     reason = (
-                        "No build repo selected. Registered repos for this "
-                        f"instance: {names}. Pick one on the Build tab or add "
-                        "one in Admin → AI Settings."
+                        "No build repo matched this run's target. Registered "
+                        f"repos for this instance: {names}. Pick one on the "
+                        "Build tab or add one in Admin → AI Settings."
                     )
                     _record_failure(run_id, reason)
                     _raise_if_pipeline(run_id, reason)

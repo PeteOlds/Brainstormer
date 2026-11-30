@@ -97,6 +97,60 @@ def test_full_run_fails_when_a_step_stores_no_result(celery_app):
         assert "PRD_DOC" in tracked.error
 
 
+def test_full_pipeline_commits_build_target_before_the_child(celery_app):
+    """The Build child runs in a fresh session and must see the new repo."""
+    from unittest.mock import patch
+
+    from app.tasks.ollama_tasks import run_full_pipeline
+
+    with celery_app.app_context():
+        inst = make_instance(94, "FPC")
+        idea = seed_idea(db, inst.id, email="fpc@t.test", status="MAP")
+        for atype in ("PRD_DOC", "DESIGN_DOC"):
+            db.session.add(
+                SecondaryActionResult(
+                    idea_id=idea.id,
+                    action_type=atype,
+                    model_used="test",
+                    provider_used="ollama",
+                    result_data={"summary": "ok"},
+                    is_current=True,
+                    version=1,
+                )
+            )
+        run = PromptRun(
+            idea_id=idea.id,
+            action_type="FULL_PIPELINE",
+            status=PromptRunStatus.PENDING,
+        )
+        db.session.add(run)
+        db.session.commit()
+        idea_id = str(idea.id)
+
+    seen = []
+
+    def _child(idea_id, action_type, **kwargs):
+        # A fresh session cannot see uncommitted rows. Removing the session
+        # before the query mirrors the child task's own app context.
+        db.session.remove()
+        target_id = (kwargs.get("extra_context") or {}).get("target_id")
+        seen.append(
+            db.session.get(InstanceBuildTarget, uuid.UUID(str(target_id)))
+            if target_id
+            else None
+        )
+
+    with celery_app.app_context():
+        with (
+            patch("app.tasks.ollama_tasks.run_secondary_action", side_effect=_child),
+            patch.object(run_full_pipeline, "max_retries", 0),
+            pytest.raises(Exception),
+        ):
+            run_full_pipeline.run(idea_id, run_id=None)
+    assert len(seen) == 1
+    assert seen[0] is not None, "build target was not committed before the child ran"
+
+
 def test_full_run_records_the_child_failure_reason(celery_app):
     """The reason for a Build abort reaches the parent tracking run."""
     from app.tasks.ollama_tasks import _PipelineStepFailed, run_full_pipeline

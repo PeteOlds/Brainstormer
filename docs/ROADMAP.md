@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.112.13 · **Date:** 2026-11-30 · **Branch:** `main`
+**Version:** 0.112.14 · **Date:** 2026-11-30 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -172,6 +172,7 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **BUG.086** — Full pipeline runs no longer report SUCCESS when a child step aborts without storing its artefact; the reason reaches the tracking run and the log. Issue: #95 *(v0.112.12)*
 - **BUG.087** — Active pipeline runs will show the stage being attempted rather than the newest stored artefact. *(outstanding)*
 - **BUG.088** — Embedding generation must use Ollama `/api/embeddings` for `nomic-embed-text`, with one retry and a retry path for ideas with no embedding. *(outstanding)*
+- **BUG.089** — Full pipeline no longer reports "No build repo selected" when repos exist: the auto-created build target is committed before the Build child starts, and the message now says the target did not match. Issue: #99 *(v0.112.14)*
 - **BUG.079** — Web file picker normalises all FileReader result shapes and reports unreadable files clearly. Issue: #82 *(v0.112.8)*
 - **BUG.080** — Analysis text renders headings, bullets and bold spans instead of visible Markdown markers. Issue: #83 *(v0.112.8)*
 - **BUG.081** — Pipeline status includes the current phase (Brief/Design/Build) in the banner label. Issue: #84 *(v0.112.9)*
