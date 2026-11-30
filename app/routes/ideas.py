@@ -537,6 +537,30 @@ def check_build_overwrite(user, idea_id):
     return api_ok({"existing": existing})
 
 
+@bp.route("/ideas/<uuid:idea_id>/build-verification", methods=["GET"])
+@token_required
+def build_verification(user, idea_id):
+    """Verification state for the currently written build preview."""
+    from app.models import ManagedApp, SecondaryActionResult
+
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    row = SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type="BUILD_CODE", is_current=True
+    ).first()
+    if row is None or not (row.result_data or {}).get("written"):
+        return api_ok({"state": "none"})
+    payload = dict((row.result_data or {}).get("verification") or {})
+    payload.setdefault("state", "queued")
+    payload["version"] = row.version
+    app_row = ManagedApp.query.filter_by(idea_id=idea.id).first()
+    payload["app_id"] = str(app_row.id) if app_row is not None else None
+    payload["open_url"] = app_row.open_url if app_row is not None else None
+    return api_ok(payload)
+
+
 @bp.route("/ideas/similar", methods=["POST"])
 @token_required
 def find_similar_to_text(user):

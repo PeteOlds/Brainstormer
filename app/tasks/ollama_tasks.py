@@ -639,6 +639,17 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
         logger.info("build_review_queued", idea_id=str(idea.id))
     except Exception:
         logger.exception("build_review_enqueue_failed", idea_id=str(idea.id))
+    # Verify the written app: boot it, check health and record the outcome
+    # on this exact build version. Never block a successful write.
+    try:
+        from app.tasks.supervision_tasks import verify_build
+
+        verify_build.apply_async(
+            args=[str(idea.id), str(build_target.id)], queue="default"
+        )
+        logger.info("build_verification_queued", idea_id=str(idea.id))
+    except Exception:
+        logger.exception("build_verification_enqueue_failed", idea_id=str(idea.id))
     run = None
     if run_id:
         from app.models import PromptRun

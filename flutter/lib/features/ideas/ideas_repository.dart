@@ -66,6 +66,12 @@ class IdeasRepository {
     ];
   }
 
+  /// Boot/smoke result for the currently written build version.
+  Future<Map<String, dynamic>> buildVerification(String id) async {
+    final data = await api.get('/api/v1/ideas/$id/build-verification');
+    return Map<String, dynamic>.from(data as Map<String, dynamic>);
+  }
+
   Future<void> reembed(String id) async {
     await api.post('/api/v1/ideas/$id/embed');
   }

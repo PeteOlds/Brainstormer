@@ -11,6 +11,7 @@ import os
 import re
 import uuid
 from datetime import datetime, timezone
+from typing import Any
 
 import structlog
 
@@ -266,3 +267,128 @@ def stop_managed_app(self, app_id: str, run_id: str | None = None):
             run.mark_success()
     db.session.commit()
     logger.info("supervise_stopped", app_id=str(app_row.id), state=app_row.state)
+
+
+@celery.task(
+    base=BaseTask,
+    bind=True,
+    name="app.tasks.supervision_tasks.verify_build",
+    max_retries=1,
+    default_retry_delay=30,
+    acks_late=True,
+)
+def verify_build(self: Any, idea_id: str, target_id: str) -> str:
+    """Boot a written build, check its health, record the outcome.
+
+    The verification result lives on the written BUILD_CODE version so it
+    survives navigation and is tied to the exact files that were written.
+    """
+    from app.models import Idea, InstanceBuildTarget, SecondaryActionResult
+    from app.services.instance_helpers import _spec_from_build_version
+    from app.services.runner import poll_health
+
+    try:
+        idea = db.session.get(Idea, uuid.UUID(str(idea_id)))
+        target = db.session.get(InstanceBuildTarget, uuid.UUID(str(target_id)))
+    except (ValueError, TypeError, AttributeError):
+        return "invalid"
+    version_row = (
+        SecondaryActionResult.query.filter_by(
+            idea_id=idea.id if idea else None,
+            action_type="BUILD_CODE",
+            is_current=True,
+        ).first()
+        if idea is not None
+        else None
+    )
+    if (
+        idea is None
+        or target is None
+        or version_row is None
+        or not (version_row.result_data or {}).get("written")
+    ):
+        logger.warning("verify_build_no_version", idea_id=str(idea_id)[:40])
+        return "no-version"
+
+    verification = {
+        "state": "starting",
+        "message": "Starting the app for verification…",
+        "log_tail": None,
+        "checked_at": _now().isoformat(),
+    }
+    version_row.result_data = {
+        **(version_row.result_data or {}),
+        "verification": verification,
+    }
+    db.session.commit()
+
+    spec, display, spec_err = _spec_from_build_version(
+        version_row, target, idea.reference_code
+    )
+    if spec_err:
+        verification = {
+            "state": "failed",
+            "message": spec_err,
+            "log_tail": None,
+            "checked_at": _now().isoformat(),
+        }
+        version_row.result_data = {
+            **(version_row.result_data or {}),
+            "verification": verification,
+        }
+        db.session.commit()
+        return "failed"
+
+    app_row = ManagedApp.query.filter_by(idea_id=idea.id, target_id=target.id).first()
+    created = app_row is None
+    if created:
+        app_row = ManagedApp(
+            instance_id=idea.instance_id,
+            idea_id=idea.id,
+            target_id=target.id,
+            state="stopped",
+        )
+        db.session.add(app_row)
+    app_row.target_name = target.name
+    app_row.build_version = version_row.version
+    app_row.port = int((version_row.result_data or {}).get("port") or 0) or None
+    app_row.workdir = spec["workdir"]
+    app_row.command = display
+    app_row.health_url = spec["health_url"]
+    app_row.open_url = spec.get("open_url") or spec["health_url"]
+    app_row.log_path = spec["log_path"]
+    app_row.spec = spec
+    db.session.commit()
+
+    try:
+        start_managed_app.run(str(app_row.id), None)
+    except Exception as exc:  # never leave the build marked as starting
+        logger.warning("verify_build_start_error", error=str(exc)[:200])
+    db.session.refresh(app_row)
+
+    healthy = poll_health(app_row.health_url)
+    state = "healthy" if healthy is True else "failed"
+    message = (
+        "App started and answered its health check."
+        if healthy is True
+        else (app_row.last_error or "The app did not answer its health check.")
+    )
+    log_tail = ""
+    try:
+        with open(app_row.log_path, encoding="utf-8", errors="replace") as fh:
+            log_tail = fh.read()[-2000:]
+    except OSError:
+        pass
+    verification = {
+        "state": state,
+        "message": message,
+        "log_tail": log_tail,
+        "checked_at": _now().isoformat(),
+    }
+    version_row.result_data = {
+        **(version_row.result_data or {}),
+        "verification": verification,
+    }
+    db.session.commit()
+    logger.info("build_verified", idea_id=str(idea.id), state=state)
+    return state
