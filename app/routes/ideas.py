@@ -537,6 +537,57 @@ def check_build_overwrite(user, idea_id):
     return api_ok({"existing": existing})
 
 
+@bp.route("/ideas/similar", methods=["POST"])
+@token_required
+def find_similar_to_text(user):
+    """Near-duplicate check for text before an idea is created."""
+    from app.services.embedding_service import get_embedding_service
+    from app.utils.tenancy import current_instance_id
+
+    data = request.get_json(silent=True) or {}
+    text = str(data.get("text") or "").strip()
+    if not text:
+        return api_error("text is required.", status_code=400)
+    limit = request.args.get("limit", 5, type=int)
+    instance_id = current_instance_id()
+    svc = get_embedding_service()
+    embedding = svc.generate_embedding_sync(text, instance_id=instance_id)
+    matches = svc.find_similar_to_embedding(
+        embedding, threshold=0.85, limit=limit, instance_id=instance_id
+    )
+    return api_ok(
+        {
+            "ideas": [
+                {
+                    "idea_id": str(idea.id),
+                    "reference_code": idea.reference_code,
+                    "title": idea.prompt_title,
+                    "similarity_score": round(float(score), 3),
+                }
+                for idea, score in matches
+            ]
+        }
+    )
+
+
+@bp.route("/ideas/<uuid:idea_id>/embed", methods=["POST"])
+@token_required
+def reembed_idea(user, idea_id):
+    """Regenerate a missing embedding for one idea."""
+    from app.services.embedding_service import embedding_text, get_embedding_service
+
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    svc = get_embedding_service()
+    embedding = svc.generate_embedding_sync(
+        embedding_text(idea), instance_id=idea.instance_id
+    )
+    svc.store_embedding(idea.id, embedding)
+    return api_ok({"stored": True})
+
+
 @token_required
 def find_similar_ideas(user, idea_id):
     """Find ideas similar to the given idea using embedding similarity."""

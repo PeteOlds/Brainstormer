@@ -324,7 +324,9 @@ def test_embedding_service_mocked(app, admin_user, admin_prompt):
 
         svc = EmbeddingService()
         with patch.object(
-            svc.ollama_client, "generate_sync", return_value={"embedding": [0.1] * 768}
+            svc.ollama_client,
+            "embeddings_sync",
+            return_value={"embedding": [0.1] * 768},
         ):
             vec = svc.generate_embedding_sync("hello")
             assert len(vec) == 768

@@ -129,6 +129,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   final _newTestName = TextEditingController();
   String _newTestType = 'unit';
   String? _appLogs;
+  List<Map<String, dynamic>> _similar = const [];
+  bool _similarLoading = false;
+  String? _similarError;
 
   @override
   void initState() {
@@ -171,10 +174,36 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           _rebuildTabs(detail);
           _managePoll(detail);
           _manageScalePoll(detail);
+          _loadSimilar(detail.idea.id);
         });
       }
     } catch (e) {
       if (mounted) setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+
+  Future<void> _loadSimilar(String id) async {
+    if (!mounted) return;
+    setState(() {
+      _similarLoading = true;
+      _similarError = null;
+    });
+    try {
+      final rows = await ref.read(ideasRepositoryProvider).similar(id);
+      if (mounted) setState(() => _similar = rows);
+    } catch (e) {
+      if (mounted) setState(() => _similarError = e.toString());
+    } finally {
+      if (mounted) setState(() => _similarLoading = false);
+    }
+  }
+
+  Future<void> _retryEmbedding(String id) async {
+    try {
+      await ref.read(ideasRepositoryProvider).reembed(id);
+      await _loadSimilar(id);
+    } catch (e) {
+      if (mounted) setState(() => _similarError = e.toString());
     }
   }
 
@@ -385,6 +414,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           ),
         const SizedBox(height: AppSpacing.md),
         _actionsSection(context),
+        const SizedBox(height: AppSpacing.md),
+        _similarIdeasSection(context),
         const SizedBox(height: AppSpacing.md),
         Text('Comments', style: Theme.of(context).textTheme.titleMedium),
         _commentsList(),
@@ -1507,6 +1538,65 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           FilledButton(onPressed: _sendingChat ? null : _sendChat, child: const Text('Send')),
         ],
       ),
+    );
+  }
+
+  // ---------- Similar ideas ----------
+
+  Widget _similarIdeasSection(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('Similar ideas', style: Theme.of(context).textTheme.titleMedium),
+            const Spacer(),
+            if (_similarLoading)
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else if (_similarError != null)
+              TextButton.icon(
+                key: const Key('retry_embedding'),
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('Retry embedding'),
+                onPressed: () => _retryEmbedding(widget.ideaId),
+              ),
+          ],
+        ),
+        if (_similarError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Similar ideas unavailable: $_similarError',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          )
+        else if (_similar.isEmpty && !_similarLoading)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'No close matches found.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          )
+        else
+          for (final row in _similar)
+            ListTile(
+              dense: true,
+              key: ValueKey('similar_${row['idea_id']}'),
+              title: Text('${row['reference_code'] ?? ''} ${row['title'] ?? ''}'),
+              subtitle: Text(
+                'match ${((row['similarity_score'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}',
+              ),
+              onTap: () => Navigator.of(context).pushNamed(
+                '/ideas/detail',
+                arguments: row['idea_id']?.toString() ?? '',
+              ),
+            ),
+      ],
     );
   }
 

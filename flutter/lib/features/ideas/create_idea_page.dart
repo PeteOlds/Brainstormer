@@ -40,6 +40,26 @@ class _CreateIdeaPageState extends ConsumerState<CreateIdeaPage> {
       await ref.read(ideasRepositoryProvider).create(title, content);
       if (!mounted) return;
       ref.read(ideasControllerProvider.notifier).load(fresh: true);
+      // Best-effort duplicate warning: the idea is already saved, so a
+      // similarity failure must never block navigation.
+      try {
+        final matches = await ref
+            .read(ideasRepositoryProvider)
+            .similarToText('$title\n\n$content');
+        if (matches.isNotEmpty && mounted) {
+          final first = matches.first;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Similar idea exists: ${first['reference_code'] ?? ''} '
+                '${first['title'] ?? ''}',
+              ),
+            ),
+          );
+        }
+      } catch (_) {
+        // Similarity is advisory; ignore failures here.
+      }
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {

@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.113.0 · **Date:** 2026-11-30 · **Branch:** `main`
+**Version:** 0.114.0 · **Date:** 2026-11-30 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -25,7 +25,6 @@ Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decision
 
 | ID      | Status  | Item                                     | Notes / acceptance                                                                                                                                                                                                             |
 | ------- | ------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BUG.088 | planned | **Embedding generation uses generate**   | `EmbeddingService.generate_embedding_sync()` calls Ollama `/api/generate` for `nomic-embed-text`; embedding models require `/api/embeddings`. Retry once, log clearly, and expose a retry path for ideas with no embedding. |
 
 ## R3 — Features
 
@@ -33,7 +32,6 @@ Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decision
 | ------- | ------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | REQ.022 | planned | **Vote on comments**                         | Allow voting on comments                                                                                                                                                                                                                  |
 | REQ.023 | planned | **Comment votes on Dashboard for all roles** | Include voting on comments on the Dashboard shown for all roles                                                                                                                                                                           |
-| REQ.044 | planned | **Similar ideas in the client**              | Expose `/api/v1/ideas/<id>/similar` in Flutter as a Similar ideas card, add a text-based duplicate check before creation, and let users retry a missing embedding. Server-side dedupe threshold stays configurable.                   |
 
 ## R4 — Platform follow-through
 
@@ -169,14 +167,14 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **BUG.085** — Test diagnosis retries once and returns a friendly JSON result instead of an HTML error. Issue: #88 *(v0.112.7)*
 - **BUG.086** — Full pipeline runs no longer report SUCCESS when a child step aborts without storing its artefact; the reason reaches the tracking run and the log. Issue: #95 *(v0.112.12)*
 - **BUG.087** — Active full runs now name the stage being attempted rather than the newest stored artefact; the API derives it from the first missing Brief/Design/Build result. Issue: #101 *(v0.113.0)*
-- **BUG.088** — Embedding generation must use Ollama `/api/embeddings` for `nomic-embed-text`, with one retry and a retry path for ideas with no embedding. *(outstanding)*
+- **BUG.088** — Sync embedding generation now uses Ollama `/api/embeddings` for `nomic-embed-text` with one retry; ideas with no embedding get a retry button. Issue: #103 *(v0.114.0)*
 - **BUG.089** — Full pipeline no longer reports "No build repo selected" when repos exist: the auto-created build target is committed before the Build child starts, and the message now says the target did not match. Issue: #99 *(v0.112.14)*
 - **BUG.079** — Web file picker normalises all FileReader result shapes and reports unreadable files clearly. Issue: #82 *(v0.112.8)*
 - **BUG.080** — Analysis text renders headings, bullets and bold spans instead of visible Markdown markers. Issue: #83 *(v0.112.8)*
 - **BUG.081** — Pipeline status includes the current phase (Brief/Design/Build) in the banner label. Issue: #84 *(v0.112.9)*
 - **REQ.042** — Every idea tab now shows a shared `IDEA-number: Title` heading. Issue: #72 *(v0.112.4)*
 - **REQ.043** — Pipeline run timeline: per-child PromptRun rows linked by `parent_run_id` (migration pp4b6c7d8e9f), per-step status/duration/error in `/api/v1/pipeline/status`, and an expandable Flutter banner with retry. Issue: #101 *(v0.113.0)*
-- **REQ.044** — Similar ideas card in Flutter, text-based duplicate check at creation, and retry for missing embeddings. *(outstanding)*
+- **REQ.044** — Similar ideas card in Flutter, `POST /ideas/similar` text duplicate check at creation, and `POST /ideas/<id>/embed` retry endpoint. Issue: #103 *(v0.114.0)*
 - **REQ.045** — Verified build preview: automatic managed-app boot and smoke checks with a status badge, log tail and rollback to a previous build version. *(outstanding)*
 - **REQ.001** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*
 - **REQ.002** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*

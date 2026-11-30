@@ -83,41 +83,49 @@ class EmbeddingService:
             except Exception as e:
                 logger.error("hosted_embedding_failed", error=str(e))
                 raise
-        try:
-            response = self.ollama_client.generate_sync(
-                model=self.EMBEDDING_MODEL,
-                prompt=text,
-                format="json",
-                options={"temperature": 0.0},
-            )
-            # nomic-embed-text returns embedding in response["embedding"]
-            embedding = response.get("embedding")
-            if not embedding or len(embedding) != self.EMBEDDING_DIM:
-                raise ValueError(
-                    f"Invalid embedding dimension: {len(embedding) if embedding else 0}"
+        last_error: Exception | None = None
+        for attempt in range(2):
+            try:
+                # Embedding models must use /api/embeddings; /api/generate
+                # returns 400 for nomic-embed-text.
+                response = self.ollama_client.embeddings_sync(
+                    model=self.EMBEDDING_MODEL,
+                    prompt=text,
                 )
-            return embedding
-        except OllamaError as e:
-            logger.error(
-                "embedding_generation_failed",
-                base_url=self.ollama_client.base_url,
-                model=self.EMBEDDING_MODEL,
-                status=e.status_code,
-                body=e.response_body,
-            )
-            raise
-        except Exception as e:
-            logger.error("embedding_generation_failed", error=str(e))
-            raise
-            embedding = data.get("embedding")
-            if not embedding or len(embedding) != self.EMBEDDING_DIM:
-                raise ValueError(
-                    f"Invalid embedding dimension: {len(embedding) if embedding else 0}"
+                embedding = response.get("embedding")
+                if not embedding or len(embedding) != self.EMBEDDING_DIM:
+                    raise ValueError(
+                        "Invalid embedding dimension: "
+                        f"{len(embedding) if embedding else 0}"
+                    )
+                return embedding
+            except OllamaError as e:
+                last_error = e
+                logger.warning(
+                    "embedding_attempt_failed",
+                    attempt=attempt,
+                    base_url=self.ollama_client.base_url,
+                    model=self.EMBEDDING_MODEL,
+                    status=e.status_code,
+                    body=e.response_body,
                 )
-            return embedding
-        except Exception as e:
-            logger.error("embedding_generation_failed", error=str(e))
-            raise
+                if attempt == 0:
+                    continue
+            except Exception as e:
+                last_error = e
+                logger.warning(
+                    "embedding_attempt_failed", attempt=attempt, error=str(e)
+                )
+                if attempt == 0:
+                    continue
+        logger.error(
+            "embedding_generation_failed",
+            model=self.EMBEDDING_MODEL,
+            error=str(last_error),
+        )
+        if last_error is not None:
+            raise last_error
+        raise RuntimeError("Embedding generation failed")
 
     def store_embedding(self, idea_id: uuid.UUID, embedding: List[float]) -> bool:
         """Store embedding for an idea."""
