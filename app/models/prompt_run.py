@@ -31,6 +31,11 @@ class PromptRun(db.Model):
     triggered_by = db.Column(db.String(20), default="manual", nullable=False)
     job_id = db.Column(db.String(100), nullable=True)
     idea_id = db.Column(GUID(), db.ForeignKey("ideas.id"), nullable=True)
+    # Child steps of a full pipeline point at their tracking run so the UI
+    # can show per-step status, duration and errors.
+    parent_run_id = db.Column(
+        GUID(), db.ForeignKey("prompt_runs.id"), nullable=True, index=True
+    )
     status = db.Column(
         db.Enum(PromptRunStatus),
         default=PromptRunStatus.PENDING,

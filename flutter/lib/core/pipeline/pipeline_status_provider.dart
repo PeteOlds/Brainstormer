@@ -4,6 +4,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers.dart';
 
+class PipelineStep {
+  const PipelineStep({
+    required this.runId,
+    required this.actionType,
+    required this.status,
+    this.error,
+    this.durationSeconds,
+  });
+
+  final String runId;
+  final String actionType;
+  final String status;
+  final String? error;
+  final double? durationSeconds;
+
+  factory PipelineStep.fromJson(Map<String, dynamic> json) => PipelineStep(
+        runId: json['run_id']?.toString() ?? '',
+        actionType: json['action_type']?.toString() ?? '',
+        status: json['status']?.toString() ?? 'PENDING',
+        error: json['error']?.toString(),
+        durationSeconds: (json['duration_seconds'] as num?)?.toDouble(),
+      );
+
+  String get label => switch (actionType) {
+        'PRD_DOC' => 'Brief',
+        'DESIGN_DOC' => 'Design',
+        'BUILD_CODE' => 'Build',
+        _ => actionType,
+      };
+}
+
 class IdeaPipelineRun {
   const IdeaPipelineRun({
     required this.runId,
@@ -12,6 +43,8 @@ class IdeaPipelineRun {
     required this.promptTitle,
     required this.status,
     this.phase,
+    this.error,
+    this.steps = const [],
     this.createdAt,
   });
 
@@ -21,6 +54,8 @@ class IdeaPipelineRun {
   final String promptTitle;
   final String status;
   final String? phase;
+  final String? error;
+  final List<PipelineStep> steps;
   final String? createdAt;
 
   factory IdeaPipelineRun.fromJson(Map<String, dynamic> json) => IdeaPipelineRun(
@@ -30,6 +65,14 @@ class IdeaPipelineRun {
         promptTitle: json['prompt_title']?.toString() ?? '',
         status: json['status']?.toString() ?? 'PENDING',
         phase: json['phase']?.toString(),
+        error: json['error']?.toString(),
+        steps: (json['steps'] is List)
+            ? [
+                for (final e in json['steps'] as List)
+                  if (e is Map)
+                    PipelineStep.fromJson(Map<String, dynamic>.from(e)),
+              ]
+            : const [],
         createdAt: json['created_at']?.toString(),
       );
 }

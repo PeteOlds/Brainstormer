@@ -680,6 +680,7 @@ def run_full_pipeline(
         Idea,
         IdeaStatus,
         PromptRun,
+        PromptRunStatus,
         SecondaryActionResult,
     )
     from app.models.lifecycle import can_transition
@@ -722,6 +723,23 @@ def run_full_pipeline(
                     "the full run cannot be marked successful."
                 )
 
+        def _child_run_id(atype: str) -> str | None:
+            """Track a pipeline child so its status and errors are visible."""
+            if run is None:
+                return None
+            child = PromptRun(
+                instance_id=idea.instance_id,
+                idea_id=idea.id,
+                action_type=atype,
+                parent_run_id=run.id,
+                triggered_by="full_pipeline",
+                status=PromptRunStatus.PENDING,
+                job_type="ai",
+            )
+            db.session.add(child)
+            db.session.commit()
+            return str(child.id)
+
         # Advance to SCOPE and run Brief (skip if a current Brief exists).
         if not _has_current(ActionType.PRD_DOC):
             if idea.status != IdeaStatus.SCOPE and can_transition(
@@ -733,7 +751,7 @@ def run_full_pipeline(
                 idea_id,
                 "PRD_DOC",
                 model_override=model_override,
-                run_id=None,
+                run_id=_child_run_id("PRD_DOC"),
                 extra_context={},
                 provider_override=None,
             )
@@ -751,7 +769,7 @@ def run_full_pipeline(
                     idea_id,
                     "DESIGN_DOC",
                     model_override=model_override,
-                    run_id=None,
+                    run_id=_child_run_id("DESIGN_DOC"),
                     extra_context={},
                     provider_override=None,
                 )
@@ -785,7 +803,7 @@ def run_full_pipeline(
                     idea_id,
                     "BUILD_CODE",
                     model_override=model_override,
-                    run_id=None,
+                    run_id=_child_run_id("BUILD_CODE"),
                     extra_context=(
                         {"target_id": str(target.id)} if target is not None else {}
                     ),

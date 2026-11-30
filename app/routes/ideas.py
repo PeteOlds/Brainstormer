@@ -1054,14 +1054,23 @@ def pipeline_status(user):
     """
     from app.models import Release, SecondaryActionResult
 
-    def _pipeline_phase(idea):
-        """Latest finished step, so the banner can name what is running."""
+    def _pipeline_phase(idea, active=False):
+        """Step being attempted for an active run, last artefact otherwise."""
         types = {
             row.action_type
             for row in SecondaryActionResult.query.filter_by(
                 idea_id=idea.id, is_current=True
             ).all()
         }
+        if active:
+            # The stage currently running is the first artefact still missing.
+            if "PRD_DOC" not in types:
+                return "Brief"
+            if "DESIGN_DOC" not in types:
+                return "Design"
+            if "BUILD_CODE" not in types:
+                return "Build"
+            return "Build"
         if "BUILD_CODE" in types:
             return "Build"
         if "DESIGN_DOC" in types:
@@ -1069,6 +1078,30 @@ def pipeline_status(user):
         if "PRD_DOC" in types:
             return "Brief"
         return "Spark"
+
+    def _steps(run):
+        children = (
+            PromptRun.query.filter_by(parent_run_id=run.id)
+            .order_by(PromptRun.created_at.asc())
+            .all()
+        )
+        return [
+            {
+                "run_id": str(child.id),
+                "action_type": child.action_type,
+                "status": child.status.value,
+                "error": child.error,
+                "error_category": child.error_category,
+                "started_at": (
+                    child.started_at.isoformat() if child.started_at else None
+                ),
+                "finished_at": (
+                    child.finished_at.isoformat() if child.finished_at else None
+                ),
+                "duration_seconds": child.duration_seconds,
+            }
+            for child in children
+        ]
 
     # Keep a completed run visible briefly so the user sees the outcome and
     # cannot accidentally start a second pipeline before reading it.
@@ -1100,7 +1133,12 @@ def pipeline_status(user):
             "reference_code": idea.reference_code,
             "prompt_title": idea.prompt_title,
             "status": run.status.value,
-            "phase": _pipeline_phase(idea),
+            "phase": _pipeline_phase(
+                idea,
+                active=run.status in (PromptRunStatus.PENDING, PromptRunStatus.RUNNING),
+            ),
+            "error": run.error,
+            "steps": _steps(run),
             "created_at": run.created_at.isoformat() if run.created_at else None,
         }
         for run, idea in idea_rows

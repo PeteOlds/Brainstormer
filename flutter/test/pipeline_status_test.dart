@@ -30,6 +30,42 @@ void main() {
     expect(snapshot.releaseRuns.single.total, 4);
   });
 
+  test('parses per-step timeline and parent error', () {
+    final snapshot = PipelineStatusSnapshot.fromJson({
+      'idea_runs': [
+        {
+          'run_id': 'r1',
+          'idea_id': 'i1',
+          'reference_code': 'IDEA-10986',
+          'prompt_title': 'Idea',
+          'status': 'RUNNING',
+          'phase': 'Build',
+          'steps': [
+            {
+              'run_id': 's1',
+              'action_type': 'PRD_DOC',
+              'status': 'SUCCESS',
+              'duration_seconds': 12.5,
+            },
+            {
+              'run_id': 's2',
+              'action_type': 'BUILD_CODE',
+              'status': 'FAILED',
+              'error': 'No build repo matched this run\'s target',
+            },
+          ],
+        },
+      ],
+      'release_runs': [],
+    });
+    final run = snapshot.ideaRuns.single;
+    expect(run.steps.length, 2);
+    expect(run.steps.first.label, 'Brief');
+    expect(run.steps.last.label, 'Build');
+    expect(run.steps.last.status, 'FAILED');
+    expect(run.steps.first.durationSeconds, 12.5);
+  });
+
   test('includes the current phase in running labels', () {
     expect(
       ideaPipelineStatusLabel(

@@ -157,7 +157,104 @@ def test_pipeline_status_reports_current_phase(app, admin_client):
         db.session.commit()
 
     data = admin_client.get("/api/v1/pipeline/status").get_json()["data"]
-    assert data["idea_runs"][0]["phase"] == "Design"
+    # Active runs name the step being attempted; with only a Design stored,
+    # the pipeline still needs to run Brief.
+    assert data["idea_runs"][0]["phase"] == "Brief"
+
+
+def test_full_pipeline_creates_linked_child_runs(celery_app):
+    from app.tasks.ollama_tasks import run_full_pipeline
+
+    with celery_app.app_context():
+        idea = _idea()
+        run = PromptRun(
+            idea_id=idea.id,
+            action_type="FULL_PIPELINE",
+            status=PromptRunStatus.PENDING,
+        )
+        db.session.add(run)
+        db.session.commit()
+        idea_id, run_id = str(idea.id), str(run.id)
+
+    def _store_result(idea_id, action_type, **kwargs):
+        db.session.add(
+            SecondaryActionResult(
+                idea_id=uuid.UUID(str(idea_id)),
+                action_type=action_type,
+                model_used="test",
+                provider_used="ollama",
+                result_data={"summary": "ok"},
+                is_current=True,
+                version=1,
+            )
+        )
+        child_run_id = kwargs.get("run_id")
+        if child_run_id:
+            child = db.session.get(PromptRun, uuid.UUID(str(child_run_id)))
+            if child is not None:
+                child.mark_success()
+        db.session.commit()
+
+    with celery_app.app_context():
+        with patch(
+            "app.tasks.ollama_tasks.run_secondary_action", side_effect=_store_result
+        ):
+            run_full_pipeline.run(idea_id, run_id=run_id)
+
+    with celery_app.app_context():
+        children = (
+            PromptRun.query.filter_by(parent_run_id=uuid.UUID(run_id))
+            .order_by(PromptRun.created_at.asc())
+            .all()
+        )
+        assert [c.action_type for c in children] == [
+            "PRD_DOC",
+            "DESIGN_DOC",
+            "BUILD_CODE",
+        ]
+        assert all(c.status == PromptRunStatus.SUCCESS for c in children)
+
+
+def test_pipeline_status_reports_active_step_and_steps(app, admin_client):
+    with app.app_context():
+        idea = _idea()
+        for atype in ("PRD_DOC", "DESIGN_DOC"):
+            db.session.add(
+                SecondaryActionResult(
+                    idea_id=idea.id,
+                    action_type=atype,
+                    model_used="test",
+                    provider_used="ollama",
+                    result_data={"summary": "ok"},
+                    is_current=True,
+                    version=1,
+                )
+            )
+        run = PromptRun(
+            idea_id=idea.id,
+            action_type="FULL_PIPELINE",
+            status=PromptRunStatus.RUNNING,
+            error="parent failed",
+        )
+        db.session.add(run)
+        db.session.flush()
+        child = PromptRun(
+            idea_id=idea.id,
+            parent_run_id=run.id,
+            action_type="BUILD_CODE",
+            status=PromptRunStatus.FAILED,
+            error="No build repo matched this run's target",
+        )
+        db.session.add(child)
+        db.session.commit()
+        reference_code = idea.reference_code
+
+    data = admin_client.get("/api/v1/pipeline/status").get_json()["data"]
+    row = next(r for r in data["idea_runs"] if r["reference_code"] == reference_code)
+    assert row["phase"] == "Build"
+    assert row["error"] == "parent failed"
+    assert row["steps"][0]["action_type"] == "BUILD_CODE"
+    assert "No build repo matched" in row["steps"][0]["error"]
 
 
 def test_full_pipeline_task_marks_its_tracking_run_complete(celery_app):
