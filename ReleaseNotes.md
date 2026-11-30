@@ -13,6 +13,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.112.14 — 2026-11-30
+
+### Bug fixes
+- BUG.089 (#99): full pipeline no longer fails with "No build repo selected" while listing registered repos. The auto-created build target is committed before the Build child starts, so the child's own DB session can see it, and the failure message now says the run's target did not match.
+
+---
+
 ## v0.112.13 — 2026-11-30
 
 ### Documentation
