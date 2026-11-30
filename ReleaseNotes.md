@@ -13,6 +13,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.112.13 — 2026-11-30
+
+### Documentation
+- Refreshed `docs/ROADMAP.md`: header now matches the shipped version, BUG.086 is recorded in the ID index, and the follow-on work is tracked as BUG.087, BUG.088, REQ.043, REQ.044 and REQ.045 (pipeline run timeline, embedding/similarity and verified build preview).
+
+---
+
 ## v0.112.12 — 2026-11-30
 
 ### Bug fixes

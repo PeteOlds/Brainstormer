@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.112.11 · **Date:** 2026-11-30 · **Branch:** `main`
+**Version:** 0.112.13 · **Date:** 2026-11-30 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -23,8 +23,10 @@ Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decision
 
 ## R2 — User-visible bug sweep
 
-| ID | Status | Item | Notes / acceptance |
-| --- | --- | --- | --- |
+| ID      | Status  | Item                                     | Notes / acceptance                                                                                                                                                                                                             |
+| ------- | ------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BUG.087 | planned | **Active pipeline phase label**          | For a queued/running full run, show the stage being attempted (Brief/Design/Build), not the newest stored artefact. Completed runs keep showing the last artefact.                                                        |
+| BUG.088 | planned | **Embedding generation uses generate**   | `EmbeddingService.generate_embedding_sync()` calls Ollama `/api/generate` for `nomic-embed-text`; embedding models require `/api/embeddings`. Retry once, log clearly, and expose a retry path for ideas with no embedding. |
 
 ## R3 — Features
 
@@ -32,6 +34,8 @@ Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decision
 | ------- | ------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | REQ.022 | planned | **Vote on comments**                         | Allow voting on comments                                                                                                                                                                                                                  |
 | REQ.023 | planned | **Comment votes on Dashboard for all roles** | Include voting on comments on the Dashboard shown for all roles                                                                                                                                                                           |
+| REQ.043 | planned | **Pipeline run timeline**                    | One `PromptRun` row per pipeline child, linked to the parent; `/api/v1/pipeline/status` returns per-step status/duration/error. Flutter banner expands to a step list with retry for a failed step. Keep existing status keys.          |
+| REQ.044 | planned | **Similar ideas in the client**              | Expose `/api/v1/ideas/<id>/similar` in Flutter as a Similar ideas card, add a text-based duplicate check before creation, and let users retry a missing embedding. Server-side dedupe threshold stays configurable.                   |
 
 ## R4 — Platform follow-through
 
@@ -39,6 +43,7 @@ Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decision
 | ------ | ------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | RM-004 | planned | **OpenCode attach-mode auth**     | Investigate and fix LAN attach-mode auth: `OPENCODE_PASSWORD`/server password from `~/.config/opencode/service.json` is rejected by the v2 CLI client. Replace the current Ollama workaround for SHIP/SCALE once verified.        |
 | RM-051 | planned | **Live Stripe billing loop**      | Operational setup: configure real Stripe plans mapped to entitlement keys and verify the test/staging grant → gate → revoke loop. Primarily admin/configuration work; track any small code fixes discovered as separate RM items. |
+| REQ.045 | planned | **Verified build preview**        | After a confirmed build, boot the managed app, run the existing smoke checks and surface healthy/failed plus log tail on the Build tab. Add rollback to a previous stored BUILD_CODE version using the existing version selector.     |
 
 ## R5 — Agentic-ready code (OpenCode + Ollama)
 
@@ -164,10 +169,16 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **BUG.083** — Managed app logs show a state-aware "Starting" message instead of "No output yet". Issue: #86 *(v0.112.9)*
 - **BUG.084** — Generated checks not run automatically are marked skipped with a reason; run summaries show passed/failed/skipped counts. Issue: #87 *(v0.112.10)*
 - **BUG.085** — Test diagnosis retries once and returns a friendly JSON result instead of an HTML error. Issue: #88 *(v0.112.7)*
+- **BUG.086** — Full pipeline runs no longer report SUCCESS when a child step aborts without storing its artefact; the reason reaches the tracking run and the log. Issue: #95 *(v0.112.12)*
+- **BUG.087** — Active pipeline runs will show the stage being attempted rather than the newest stored artefact. *(outstanding)*
+- **BUG.088** — Embedding generation must use Ollama `/api/embeddings` for `nomic-embed-text`, with one retry and a retry path for ideas with no embedding. *(outstanding)*
 - **BUG.079** — Web file picker normalises all FileReader result shapes and reports unreadable files clearly. Issue: #82 *(v0.112.8)*
 - **BUG.080** — Analysis text renders headings, bullets and bold spans instead of visible Markdown markers. Issue: #83 *(v0.112.8)*
 - **BUG.081** — Pipeline status includes the current phase (Brief/Design/Build) in the banner label. Issue: #84 *(v0.112.9)*
 - **REQ.042** — Every idea tab now shows a shared `IDEA-number: Title` heading. Issue: #72 *(v0.112.4)*
+- **REQ.043** — Pipeline run timeline: per-child PromptRun rows, per-step status/duration/error in `/api/v1/pipeline/status`, and an expandable Flutter banner with retry. *(outstanding)*
+- **REQ.044** — Similar ideas card in Flutter, text-based duplicate check at creation, and retry for missing embeddings. *(outstanding)*
+- **REQ.045** — Verified build preview: automatic managed-app boot and smoke checks with a status badge, log tail and rollback to a previous build version. *(outstanding)*
 - **REQ.001** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*
 - **REQ.002** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*
 - **REQ.003** — REQ.003-REQ.008: Product Manager role, password reset, Prompts visibility gating, test user. *(v0.96.3)*
