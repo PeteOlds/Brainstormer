@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.114.0 — 2026-11-30
+
+### Features
+- BUG.088 / REQ.044 (#103): the idea detail page now shows similar ideas and lets you retry a missing embedding. Creating an idea checks for near-duplicates and surfaces a warning. Added `POST /api/v1/ideas/similar` (text check) and `POST /api/v1/ideas/<id>/embed` (retry).
+- Sync embedding generation now calls Ollama `/api/embeddings` for `nomic-embed-text` instead of `/api/generate`, retries once on a typed failure, and logs the reason when both attempts fail.
+
+---
+
 ## v0.113.0 — 2026-11-30
 
 ### Features

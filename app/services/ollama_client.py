@@ -1,5 +1,5 @@
 import os
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -98,6 +98,33 @@ class OllamaClient:
                 f"Ollama API error {e.response.status_code}: {e.response.reason_phrase}",
                 status_code=e.response.status_code,
                 response_body=body,
+            ) from e
+
+    def embeddings_sync(self, model: str, prompt: str) -> dict[str, Any]:
+        """Embedding lookup via /api/embeddings (synchronous worker path).
+
+        Embedding models do not support /api/generate — use this method
+        instead of generate_sync() for embedding models.
+        """
+        try:
+            with httpx.Client(timeout=self.timeout) as client:
+                response = client.post(
+                    f"{self.base_url}/api/embeddings",
+                    json={"model": model, "prompt": prompt},
+                )
+                response.raise_for_status()
+                return cast(dict[str, Any], response.json())
+        except httpx.HTTPStatusError as e:
+            body = e.response.text if e.response else None
+            raise OllamaError(
+                f"Ollama API error {e.response.status_code}: {e.response.reason_phrase}",
+                status_code=e.response.status_code,
+                response_body=body,
+            ) from e
+        except (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError) as e:
+            raise OllamaError(
+                f"Ollama did not respond for embedding model '{model}': "
+                f"{type(e).__name__}"
             ) from e
 
     async def generate(

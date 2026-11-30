@@ -46,6 +46,30 @@ class IdeasRepository {
     };
   }
 
+  /// Ideas similar to free text, used as a duplicate warning at creation.
+  Future<List<Map<String, dynamic>>> similarToText(String text) async {
+    final data = await api.post('/api/v1/ideas/similar', body: {'text': text});
+    final list = (data as Map<String, dynamic>)['ideas'] as List? ?? [];
+    return [
+      for (final e in list)
+        if (e is Map) Map<String, dynamic>.from(e),
+    ];
+  }
+
+  /// Existing similar ideas for a stored idea, plus a retry for its embedding.
+  Future<List<Map<String, dynamic>>> similar(String id) async {
+    final data = await api.get('/api/v1/ideas/$id/similar');
+    final list = (data as Map<String, dynamic>)['ideas'] as List? ?? [];
+    return [
+      for (final e in list)
+        if (e is Map) Map<String, dynamic>.from(e),
+    ];
+  }
+
+  Future<void> reembed(String id) async {
+    await api.post('/api/v1/ideas/$id/embed');
+  }
+
   Future<IdeaDetail> detail(String id) async {
     final data = await api.get('/api/v1/ideas/$id');
     return IdeaDetail.fromJson(data as Map<String, dynamic>);
