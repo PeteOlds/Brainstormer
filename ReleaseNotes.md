@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.113.0 — 2026-11-30
+
+### Features
+- BUG.087 / REQ.043 (#101): full runs now have one linked `PromptRun` row per Brief/Design/Build step. `/api/v1/pipeline/status` returns per-step status, duration and errors plus the parent error, and the bottom banner expands into a step timeline with a retry button for failed steps. While a run is active, the label names the stage being attempted rather than the newest stored artefact.
+- Added migration `pp4b6c7d8e9f` (`prompt_runs.parent_run_id`). Apply with `flask db upgrade` before deploying the new code.
+
+---
+
 ## v0.112.14 — 2026-11-30
 
 ### Bug fixes
