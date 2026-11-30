@@ -13,6 +13,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.116.0 — 2026-12-01
+
+### Features
+- REQ.046 (#107): the Build tab can compare two stored build versions (added/removed/changed files and a capped diff) and restore an older written version into its repo. Restoring creates a new current version, removes files added by later versions, and automatically re-runs verification.
+
+---
+
 ## v0.115.0 — 2026-11-30
 
 ### Features

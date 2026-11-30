@@ -537,6 +537,29 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 items: buildResults.map((r) => DropdownMenuItem(value: r.version.toString(), child: Text('v${r.version}${r.isCurrent ? ' (current)' : ''}'))).toList(),
                 onChanged: (v) => setState(() => _selectedBuildVersion = v),
               ),
+            if (selected != null && current != null && selected.version != current.version) ...[
+              const SizedBox(width: AppSpacing.xs),
+              TextButton(
+                key: const Key('compare_build_versions'),
+                onPressed: () => _showBuildDiff(
+                  context,
+                  detail.idea.id,
+                  selected.version,
+                  current.version,
+                ),
+                child: const Text('Compare'),
+              ),
+              if (selected.output?['written'] == true)
+                TextButton(
+                  key: const Key('restore_build_version'),
+                  onPressed: () => _promoteBuild(
+                    context,
+                    detail.idea.id,
+                    selected.version,
+                  ),
+                  child: const Text('Restore'),
+                ),
+            ],
           ],
         ),
         const SizedBox(height: AppSpacing.md),
@@ -1263,6 +1286,99 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+    }
+  }
+
+  // ---------- Build version tools ----------
+
+  Future<void> _showBuildDiff(
+    BuildContext context,
+    String ideaId,
+    int fromVersion,
+    int toVersion,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final data = await ref
+          .read(ideasRepositoryProvider)
+          .buildVersionDiff(ideaId, fromVersion, toVersion);
+      if (!context.mounted) return;
+      final lines = <String>[
+        'added: ${(data['added'] as List? ?? []).join(', ')}',
+        'removed: ${(data['removed'] as List? ?? []).join(', ')}',
+        'changed: ${(data['changed'] as List? ?? []).join(', ')}',
+        '',
+        for (final diff in (data['diffs'] as List? ?? const []))
+          ...((diff as Map)['lines'] as List? ?? const [])
+              .map((line) => line.toString()),
+      ];
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Build v$fromVersion → v$toVersion'),
+          content: SizedBox(
+            width: 620,
+            child: SingleChildScrollView(
+              child: SelectableText(lines.join('\n')),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('Compare failed: $e')));
+      }
+    }
+  }
+
+  Future<void> _promoteBuild(
+    BuildContext context,
+    String ideaId,
+    int version,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Restore build?'),
+        content: Text(
+          'This writes build v$version back into its repo, removes files added by later versions, and re-runs verification.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Restore'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref
+          .read(ideasRepositoryProvider)
+          .promoteBuildVersion(ideaId, version);
+      if (!mounted) return;
+      setState(() => _selectedBuildVersion = null);
+      await _loadDetail();
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Build restored; verification queued.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('Restore failed: $e')));
+      }
     }
   }
 

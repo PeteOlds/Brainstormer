@@ -66,6 +66,25 @@ class IdeasRepository {
     ];
   }
 
+  Future<Map<String, dynamic>> buildVersionDiff(
+    String id,
+    int fromVersion,
+    int toVersion,
+  ) async {
+    final data = await api.get(
+      '/api/v1/ideas/$id/build-versions/diff',
+      query: {'from': '$fromVersion', 'to': '$toVersion'},
+    );
+    return Map<String, dynamic>.from(data as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> promoteBuildVersion(String id, int version) async {
+    final data = await api.post(
+      '/api/v1/ideas/$id/build-versions/$version/promote',
+    );
+    return Map<String, dynamic>.from(data as Map<String, dynamic>);
+  }
+
   /// Boot/smoke result for the currently written build version.
   Future<Map<String, dynamic>> buildVerification(String id) async {
     final data = await api.get('/api/v1/ideas/$id/build-verification');
