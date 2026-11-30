@@ -599,6 +599,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           _copyableLine(context, 'Port', runbook['port']?.toString() ?? ''),
         ],
         const SizedBox(height: AppSpacing.md),
+        _verificationSection(context, detail.idea.id),
+        const SizedBox(height: AppSpacing.md),
         _managedAppSection(context, detail),
         const SizedBox(height: AppSpacing.md),
         _actionsSection(context),
@@ -1262,6 +1264,58 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
     }
+  }
+
+  // ---------- Build verification ----------
+
+  Widget _verificationSection(BuildContext context, String ideaId) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: ref.read(ideasRepositoryProvider).buildVerification(ideaId),
+      builder: (ctx, snap) {
+        final data = snap.data ?? const <String, dynamic>{};
+        final state = data['state']?.toString() ?? 'none';
+        if (state == 'none') return const SizedBox.shrink();
+        final icon = switch (state) {
+          'healthy' => Icons.check_circle_outline,
+          'failed' => Icons.error_outline,
+          _ => Icons.schedule,
+        };
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 16),
+                const SizedBox(width: AppSpacing.xs),
+                Text('Verification: $state',
+                    style: Theme.of(context).textTheme.titleSmall),
+                const Spacer(),
+                TextButton(
+                  key: const Key('refresh_verification'),
+                  onPressed: () => setState(() {}),
+                  child: const Text('Refresh'),
+                ),
+              ],
+            ),
+            if (data['message'] != null)
+              Text(data['message'].toString(),
+                  style: Theme.of(context).textTheme.bodySmall),
+            if (data['log_tail'] != null &&
+                data['log_tail'].toString().isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(top: AppSpacing.xs),
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: SelectableText(
+                  data['log_tail'].toString(),
+                  style: const TextStyle(
+                      fontFamily: 'monospace', fontSize: 11),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 
   // ---------- Managed app section (Build) ----------

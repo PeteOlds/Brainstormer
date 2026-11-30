@@ -13,6 +13,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.115.0 — 2026-11-30
+
+### Features
+- REQ.045 (#105): confirming a build now boots the generated app and checks its health automatically. The outcome and a log tail are stored on the written build version and shown as a Verification card in the Build tab, with a refresh control. `GET /api/v1/ideas/<id>/build-verification` exposes the state to API clients.
+
+---
+
 ## v0.114.0 — 2026-11-30
 
 ### Features
