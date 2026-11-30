@@ -29,6 +29,8 @@ class IdeasPage extends ConsumerStatefulWidget {
 class _IdeasPageState extends ConsumerState<IdeasPage> {
   final _search = TextEditingController();
   bool _selecting = false;
+  bool _semantic = false;
+  String _semanticQuery = '';
   final Set<String> _selected = {};
 
   @override
@@ -61,6 +63,74 @@ class _IdeasPageState extends ConsumerState<IdeasPage> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Widget _semanticResults(BuildContext context, String query) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: ref.read(ideasRepositoryProvider).semanticSearch(query),
+      builder: (ctx, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.all(AppSpacing.md),
+            child: LinearProgressIndicator(),
+          );
+        }
+        if (snap.hasError) {
+          return Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Text('Semantic search failed: ${snap.error}'),
+          );
+        }
+        final hits = snap.data ?? const [];
+        if (hits.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(AppSpacing.md),
+            child: Text('No semantic matches.'),
+          );
+        }
+        return Container(
+          margin: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            0,
+            AppSpacing.md,
+            AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            border: Border.all(color: Theme.of(ctx).colorScheme.outlineVariant),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                child: Text(
+                  'Semantic matches',
+                  style: Theme.of(ctx).textTheme.titleSmall,
+                ),
+              ),
+              for (final hit in hits)
+                ListTile(
+                  dense: true,
+                  key: ValueKey('semantic_${hit['idea_id']}_${hit['kind']}'),
+                  title: Text(
+                    '${hit['reference_code'] ?? ''} ${hit['title'] ?? ''}',
+                  ),
+                  subtitle: Text(
+                    '${hit['kind']} · ${hit['score']} · ${hit['snippet'] ?? ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => Navigator.of(ctx).pushNamed(
+                    '/ideas/detail',
+                    arguments: hit['idea_id']?.toString() ?? '',
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -176,14 +246,39 @@ class _IdeasPageState extends ConsumerState<IdeasPage> {
                             )
                           : null,
                     ),
-                    onSubmitted: (v) => ref
-                        .read(ideasControllerProvider.notifier)
-                        .setFilter(state.filter.copyWith(search: v)),
+                    onSubmitted: (v) {
+                      if (_semantic) {
+                        setState(() => _semanticQuery = v);
+                      } else {
+                        ref
+                            .read(ideasControllerProvider.notifier)
+                            .setFilter(state.filter.copyWith(search: v));
+                      }
+                    },
+                  ),
+                ),
+                Tooltip(
+                  message: _semantic ? 'Semantic search on' : 'Use semantic search',
+                  child: InkWell(
+                    key: const Key('ideas_semantic_toggle'),
+                    onTap: () => setState(() => _semantic = !_semantic),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        _semantic ? Icons.auto_awesome : Icons.search,
+                        size: 16,
+                        color: _semantic
+                            ? Theme.of(context).colorScheme.primary
+                            : null,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
+          if (_semantic && _semanticQuery.isNotEmpty)
+            _semanticResults(context, _semanticQuery),
           if (state.filter.promptConfigId != null || state.filter.model != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(

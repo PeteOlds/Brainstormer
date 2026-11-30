@@ -8,6 +8,16 @@ class IdeasRepository {
 
   final ApiClient api;
 
+  /// Meaning-based hits across ideas, Briefs, Designs and builds.
+  Future<List<Map<String, dynamic>>> semanticSearch(String query) async {
+    final data = await api.post('/api/v1/search/semantic', body: {'query': query});
+    final list = (data as Map<String, dynamic>)['hits'] as List? ?? [];
+    return [
+      for (final e in list)
+        if (e is Map) Map<String, dynamic>.from(e),
+    ];
+  }
+
   Future<Map<String, dynamic>> list({
     int page = 1,
     int limit = 20,

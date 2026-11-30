@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.118.0 — 2026-12-01
+
+### Features
+- REQ.048 (#111): semantic search now covers stored Brief, Design and Build results as well as idea pitches. `POST /api/v1/search/semantic` returns scored hits with snippets, scoped to the current instance; the Ideas search box has a semantic mode toggle.
+- Added migration `qq5f6a7b8c9d` (`artefact_embeddings`) and indexing of artefacts when results are stored. Existing results can be backfilled with the service helper.
+
+---
+
 ## v0.117.0 — 2026-12-01
 
 ### Features

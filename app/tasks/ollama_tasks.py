@@ -620,6 +620,20 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
         target=build_target.name,
         files=len(written),
     )
+    try:
+        from app.services.embedding_service import index_artefact
+
+        written_row = SecondaryActionResult.query.filter_by(
+            idea_id=idea.id, action_type="BUILD_CODE", is_current=True
+        ).first()
+        if written_row is not None:
+            index_artefact(
+                idea, "BUILD_CODE", written_row.version, written_row.result_data
+            )
+    except Exception:
+        logger.warning(
+            "artefact_index_failed", idea_id=str(idea.id), action_type="BUILD_CODE"
+        )
     # Every write triggers a release-wide review. Queue it as a normal
     # secondary action so it appears in Activity and uses the right queue.
     # A review failure must never roll back a successful write.
@@ -1434,6 +1448,17 @@ def run_secondary_action(
         logger.info(
             "secondary_action_completed", idea_id=idea_id, action_type=action_type
         )
+        if action_type in ("PRD_DOC", "DESIGN_DOC", "BUILD_CODE"):
+            try:
+                from app.services.embedding_service import index_artefact
+
+                index_artefact(idea, action_type, result.version, result.result_data)
+            except Exception:
+                logger.warning(
+                    "artefact_index_failed",
+                    idea_id=str(idea.id),
+                    action_type=action_type,
+                )
 
     except json.JSONDecodeError as e:
         if self.request.retries == 0:
