@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_client.dart';
@@ -18,6 +20,27 @@ class ChatRepository {
         ChatSessionModel.fromJson(
             (e as Map).map((k, v) => MapEntry(k.toString(), v)))
     ];
+  }
+
+  /// SSE stream of {type: delta|reset|done|error} events.
+  Stream<Map<String, dynamic>> stream(String ideaId, String message) async* {
+    final response = await api.streamPost(
+      '/api/v1/ideas/$ideaId/chat/stream',
+      body: {'message': message},
+    );
+    if (response.statusCode != 200) {
+      throw ApiException(
+        'Chat stream failed (${response.statusCode}).',
+        statusCode: response.statusCode,
+      );
+    }
+    await for (final line
+        in response.stream.transform(utf8.decoder).transform(const LineSplitter())) {
+      if (!line.startsWith('data: ')) continue;
+      yield Map<String, dynamic>.from(
+        jsonDecode(line.substring(6)) as Map<String, dynamic>,
+      );
+    }
   }
 
   Future<ChatTurnModel> send(String ideaId, String message) async {

@@ -115,6 +115,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   final _commentDraft = TextEditingController();
   final _chatDraft = TextEditingController();
   bool _sendingChat = false;
+  String _streamingChatText = '';
   bool _sendingVote = false;
   Timer? _pollTimer;
   Timer? _scalePollTimer;
@@ -1704,6 +1705,14 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           for (final s in list) ListTile(title: Text('Session ${s.id.substring(0, 8)} (${s.turns.length} turns)')),
           const SizedBox(height: AppSpacing.md),
           TextField(controller: _chatDraft, decoration: const InputDecoration(hintText: 'Message...')),
+          if (_streamingChatText.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: SelectableText(
+                key: const Key('chat_streaming_reply'),
+                _streamingChatText,
+              ),
+            ),
           const SizedBox(height: AppSpacing.sm),
           FilledButton(onPressed: _sendingChat ? null : _sendChat, child: const Text('Send')),
         ],
@@ -1947,15 +1956,38 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   Future<void> _sendChat() async {
     final text = _chatDraft.text.trim();
     if (text.isEmpty) return;
-    setState(() => _sendingChat = true);
+    setState(() {
+      _sendingChat = true;
+      _streamingChatText = '';
+    });
+    final buffer = StringBuffer();
+    final repo = ref.read(chatRepositoryProvider);
     try {
-      await ref.read(chatRepositoryProvider).send(widget.ideaId, text);
+      await for (final event in repo.stream(widget.ideaId, text)) {
+        final type = event['type']?.toString();
+        if (type == 'delta') {
+          buffer.write(event['text']?.toString() ?? '');
+        } else if (type == 'reset') {
+          buffer.clear();
+        } else if (type == 'error') {
+          throw ApiException(
+            event['message']?.toString() ?? 'Chat failed.',
+            statusCode: 0,
+          );
+        }
+        if (mounted) setState(() => _streamingChatText = buffer.toString());
+      }
       _chatDraft.clear();
       ref.invalidate(_chatSessionsProvider(widget.ideaId));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Chat failed: $e')));
     } finally {
-      if (mounted) setState(() => _sendingChat = false);
+      if (mounted) {
+        setState(() {
+          _sendingChat = false;
+          _streamingChatText = '';
+        });
+      }
     }
   }
 

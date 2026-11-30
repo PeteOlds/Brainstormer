@@ -13,6 +13,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.117.0 — 2026-12-01
+
+### Features
+- REQ.047 (#109): chat replies now stream token-by-token over SSE for local Ollama models and appear progressively in the Chat tab. Hosted providers return a single final event, so entitlements, budget gates and spend logging are unchanged. Access, rate-limit and entitlement failures still return normal JSON errors before the stream opens.
+
+---
+
 ## v0.116.0 — 2026-12-01
 
 ### Features

@@ -20,6 +20,7 @@ from app.services.llm_backends import (
     BudgetExhausted,
     ProviderError,
     generate_for_prompt,
+    generate_for_prompt_stream,
 )
 from app.services.ollama_client import OllamaError
 from app.services.prompt_templates import get_base_prompt
@@ -204,6 +205,69 @@ def chat_turn(idea: Any, user: Any, message: str, model_override: Any = None) ->
     )
     db.session.commit()
     return session, reply
+
+
+def chat_turn_stream(
+    idea: Any, user: Any, message: str, model_override: Any = None
+) -> Any:
+    """Streaming twin of chat_turn(); yields SSE-ready event dicts."""
+    from app.models import require_entitlement
+
+    route = resolve_route(idea, model_override)
+    if route.provider != "ollama":
+        require_entitlement(idea.instance_id, "hosted_ai")
+    session = get_or_create_session(idea, user, route.model_name)
+    system = get_base_prompt() + "\n" + get_internal_prompt("chat_system").body
+    supporting = build_idea_context(idea)
+    history = _history_text(session)
+    prompt_text = (
+        f"### IDEA CONTEXT\n{supporting}\n\n"
+        + (f"### CONVERSATION SO FAR\n{history}\n\n" if history else "")
+        + f"### USER\n{message}"
+    )
+    _record_turn(session, "user", "chat", message, route.model_name)
+
+    def _stream():
+        return generate_for_prompt_stream(
+            route,
+            prompt_text,
+            system=system,
+            options={"temperature": 0.7},
+            timeout=120.0,
+            user_id=user.id,
+        )
+
+    chunks: list[str] = []
+    for attempt in range(2):
+        try:
+            for delta in _stream():
+                chunks.append(delta)
+                yield {"type": "delta", "text": delta}
+            break
+        except OllamaError as exc:
+            logger.warning(
+                "chat_stream_retry",
+                idea_id=str(idea.id),
+                model=route.model_name,
+                attempt=attempt,
+                error=str(exc)[:200],
+            )
+            chunks.clear()
+            if attempt == 0:
+                yield {"type": "reset"}
+            if attempt == 1:
+                raise ChatError(
+                    f"The AI model '{route.model_name}' did not respond. "
+                    "Try again or choose another model."
+                ) from exc
+    content = "".join(chunks)
+    reply = _record_turn(session, "assistant", "chat", content, route.model_name)
+    db.session.commit()
+    yield {
+        "type": "done",
+        "reply_id": str(reply.id),
+        "content": reply.content,
+    }
 
 
 def _validate_content_updates(updates: dict) -> dict:
