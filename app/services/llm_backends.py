@@ -13,7 +13,7 @@ bodies — only the prompt hash, model, token counts and cost are logged.
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Iterator
 
 import httpx
 import structlog
@@ -51,6 +51,44 @@ class GenerationResult:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     cost_cents: int = 0
+
+
+def generate_for_prompt_stream(
+    prompt: Any,
+    prompt_text: str,
+    system: str | None = None,
+    options: dict | None = None,
+    timeout: float = 120.0,
+    user_id: Any = None,
+) -> Iterator[str]:
+    """Yield text deltas where supported, else the whole reply once.
+
+    Only local Ollama streams today. Hosted providers call the existing
+    non-streaming path, so budget gates and spend logging stay intact.
+    """
+    from app.services.ollama_client import OllamaClient
+
+    provider = (getattr(prompt, "provider", None) or "ollama").lower()
+    if provider == "ollama":
+        client = OllamaClient(timeout=timeout)
+        yield from client.generate_stream_sync(
+            model=prompt.model_name,
+            prompt=prompt_text,
+            system=system,
+            options=options,
+        )
+        return
+    result = generate_for_prompt(
+        prompt,
+        prompt_text,
+        system=system,
+        options=options,
+        timeout=timeout,
+        user_id=user_id,
+        json_mode=False,
+    )
+    if result.text:
+        yield result.text
 
 
 def get_provider_config(instance_id: Any, provider: Any) -> Any:

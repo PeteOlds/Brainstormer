@@ -5,7 +5,7 @@ import string
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, current_app, g, request
+from flask import Blueprint, Response, current_app, g, request, stream_with_context
 from flask_jwt_extended import get_jwt_identity
 from flask_limiter.util import get_remote_address
 from sqlalchemy import and_, asc, desc, func, or_
@@ -1889,6 +1889,67 @@ def chat_with_idea(user, idea_id):
         return api_error(_chat_provider_error(exc), status_code=500)
 
     return api_ok({"session_id": str(session.id), "reply": reply.to_dict()})
+
+
+@bp.route("/ideas/<uuid:idea_id>/chat/stream", methods=["POST"])
+@token_required
+def chat_with_idea_stream(user, idea_id):
+    """SSE chat turn; falls back to one event for hosted providers."""
+    import json as _json
+
+    from app.models import EntitlementError
+    from app.services.chat import ChatError, chat_turn_stream
+    from app.services.llm_backends import BudgetExhausted
+
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    if idea.instance_id is not None and not _chat_enabled_for(idea.instance_id):
+        return api_error(
+            "Chat is turned off for this instance. An admin can enable it in AI Settings.",
+            status_code=403,
+            error_code="CHAT_DISABLED",
+        )
+    allowed, err = _chat_gate(idea)
+    if not allowed:
+        return api_error(err, status_code=429)
+    data = request.get_json() or {}
+    body = (data.get("body") or data.get("message") or "").strip()
+    if not body:
+        return api_error("Message body is required.", status_code=400)
+    if len(body) > 4000:
+        return api_error("Message is too long (max 4000 characters).", status_code=400)
+    model_override = data.get("model_override")
+    if model_override and not _membership_allows_admin(user):
+        return api_error("Only admins can choose a chat model.", status_code=403)
+
+    # Validate entitlement/budget before opening the stream so failures
+    # remain normal JSON errors.
+    from app.models import require_entitlement
+
+    try:
+        require_entitlement(idea.instance_id, "chat")
+    except EntitlementError as exc:
+        return api_error(str(exc), status_code=403, error_code="NOT_ENTITLED")
+
+    def _events():
+        try:
+            for event in chat_turn_stream(
+                idea, user, body, model_override=model_override
+            ):
+                yield f"data: {_json.dumps(event)}\n\n"
+        except (ChatError, BudgetExhausted, EntitlementError) as exc:
+            yield f"data: {_json.dumps({'type': 'error', 'message': str(exc)})}\n\n"
+
+    return Response(
+        stream_with_context(_events()),
+        mimetype="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @bp.route("/ideas/<uuid:idea_id>/chat", methods=["GET"])

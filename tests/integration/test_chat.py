@@ -28,6 +28,35 @@ def mock_reply(text="Sounds like a plan.", model="llama3:8b"):
     )
 
 
+def test_chat_stream_emits_deltas(admin_client, app):
+    with app.app_context():
+        idea_id = make_idea(ref="IDEA-CSTREAM")
+
+    def _events(*args, **kwargs):
+        yield {"type": "delta", "text": "Hello "}
+        yield {"type": "delta", "text": "world"}
+        yield {"type": "done", "reply_id": "r1", "content": "Hello world"}
+
+    with patch("app.services.chat.chat_turn_stream", side_effect=_events):
+        res = admin_client.post(
+            f"/api/v1/ideas/{idea_id}/chat/stream", json={"message": "hi"}
+        )
+    assert res.status_code == 200
+    assert "text/event-stream" in res.content_type
+    body = res.get_data(as_text=True)
+    assert '"text": "Hello "' in body
+    assert '"type": "done"' in body
+
+
+def test_chat_stream_requires_message(admin_client, app):
+    with app.app_context():
+        idea_id = make_idea(ref="IDEA-CSTREAM2")
+    res = admin_client.post(
+        f"/api/v1/ideas/{idea_id}/chat/stream", json={"message": ""}
+    )
+    assert res.status_code == 400
+
+
 def test_chat_iterate_rollback_round_trip(admin_client, app):
     with app.app_context():
         idea_id = make_idea()

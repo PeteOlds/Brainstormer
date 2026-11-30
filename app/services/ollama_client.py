@@ -1,5 +1,6 @@
+import json
 import os
-from typing import Any, cast
+from typing import Any, Iterator, cast
 
 import httpx
 
@@ -125,6 +126,43 @@ class OllamaClient:
             raise OllamaError(
                 f"Ollama did not respond for embedding model '{model}': "
                 f"{type(e).__name__}"
+            ) from e
+
+    def generate_stream_sync(
+        self,
+        model: str,
+        prompt: str,
+        system: str | None = None,
+        options: dict | None = None,
+    ) -> Iterator[str]:
+        """Stream text deltas from Ollama's NDJSON /api/generate response."""
+        payload = self._build_payload(model, prompt, system, None, True, options, None)
+        try:
+            with httpx.Client(timeout=self.timeout) as client:
+                with client.stream(
+                    "POST", f"{self.base_url}/api/generate", json=payload
+                ) as response:
+                    response.raise_for_status()
+                    for line in response.iter_lines():
+                        if not line.strip():
+                            continue
+                        try:
+                            chunk = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        text = chunk.get("response")
+                        if text:
+                            yield str(text)
+        except httpx.HTTPStatusError as e:
+            body = e.response.text if e.response else None
+            raise OllamaError(
+                f"Ollama API error {e.response.status_code}: {e.response.reason_phrase}",
+                status_code=e.response.status_code,
+                response_body=body,
+            ) from e
+        except (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError) as e:
+            raise OllamaError(
+                f"Ollama did not respond for model '{model}': {type(e).__name__}"
             ) from e
 
     async def generate(

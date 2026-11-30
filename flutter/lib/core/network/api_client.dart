@@ -42,6 +42,19 @@ class ApiClient {
   /// refresh). See BUG.053/BUG.054.
   String? instanceId;
 
+  /// Raw streaming POST for SSE endpoints. Still goes through the shared
+  /// client and Bearer header; envelope handling is the caller's job.
+  Future<http.StreamedResponse> streamPost(
+    String path, {
+    required Map<String, dynamic> body,
+  }) async {
+    final token = await store.readAccessToken();
+    final request = http.Request('POST', Uri.parse('$baseUrl$path'))
+      ..headers.addAll(_headers(token))
+      ..body = jsonEncode(body);
+    return _http.send(request);
+  }
+
   Map<String, String> _headers(String? token) => {
         'Content-Type': 'application/json',
         if (token != null && token.isNotEmpty)
