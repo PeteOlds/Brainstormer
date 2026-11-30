@@ -13,6 +13,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.112.12 — 2026-11-30
+
+### Bug fixes
+- BUG.086 (#95): full pipeline runs no longer report SUCCESS when a child step aborts without storing its artefact. Missing Brief/Design/Build results now fail the run, and the reason from a silently aborted child (for example "No build repo selected") is recorded on the tracking run and logged, instead of being discarded.
+
+---
+
 ## v0.112.11 — 2026-11-30
 
 ### Features
