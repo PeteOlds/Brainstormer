@@ -7,7 +7,7 @@ Provides similarity search using cosine similarity in Python.
 
 import logging
 import uuid
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 import httpx
 import structlog
@@ -256,6 +256,85 @@ class EmbeddingService:
 
         logger.info("embedding_backfill_complete", **stats)
         return stats
+
+
+def artefact_text(action_type: str, result_data: dict) -> str:
+    """Bounded text used to embed a Brief/Design/Build result."""
+    keys = {
+        "PRD_DOC": (
+            "executive_summary",
+            "product_scope",
+            "functional_requirements",
+            "ux_guidelines",
+        ),
+        "DESIGN_DOC": ("architecture", "screens", "build_notes"),
+        "BUILD_CODE": ("summary", "build_notes"),
+    }
+    chosen = keys.get(action_type, ("summary",))
+    parts = []
+    for key in chosen:
+        value = (result_data or {}).get(key)
+        if isinstance(value, str) and value.strip():
+            parts.append(value.strip())
+        elif isinstance(value, list):
+            parts.extend(str(v) for v in value[:20] if v)
+        elif isinstance(value, dict):
+            parts.extend(str(v) for v in list(value.values())[:20] if v)
+    return "\n".join(parts)[:2000]
+
+
+def index_artefact(
+    idea: Any, action_type: str, version: int, result_data: dict
+) -> bool:
+    """Store an embedding for one stored result. Best-effort for callers."""
+    from datetime import datetime, timezone
+
+    from app.models import ArtefactEmbedding
+
+    text = artefact_text(action_type, result_data)
+    if not text:
+        return False
+    svc = get_embedding_service()
+    vector = svc.generate_embedding_sync(text, instance_id=idea.instance_id)
+    row = ArtefactEmbedding.query.filter_by(
+        idea_id=idea.id, action_type=action_type, version=version
+    ).first()
+    if row is None:
+        row = ArtefactEmbedding(
+            idea_id=idea.id, action_type=action_type, version=version
+        )
+        db.session.add(row)
+    row.embedding = vector
+    row.updated_at = datetime.now(timezone.utc)
+    db.session.commit()
+    return True
+
+
+def find_similar_artefacts(
+    embedding: List[float],
+    threshold: float = 0.75,
+    limit: int = 10,
+    instance_id: Any = None,
+    types: Optional[List[str]] = None,
+) -> List[tuple]:
+    """Cosine search over stored artefact vectors, scoped by instance."""
+    from app.models import ArtefactEmbedding, Idea
+
+    query = select(ArtefactEmbedding)
+    if types:
+        query = query.where(ArtefactEmbedding.action_type.in_(types))
+    rows = db.session.execute(query).scalars().all()
+    svc = get_embedding_service()
+    scored = []
+    for row in rows:
+        idea = db.session.get(Idea, row.idea_id)
+        if idea is None or (instance_id and idea.instance_id != instance_id):
+            continue
+        score = svc.cosine_similarity(embedding, row.embedding)
+        if score >= threshold:
+            scored.append((idea, row, score))
+    scored.sort(key=lambda item: item[2], reverse=True)
+    return scored[:limit]
 
 
 # Global instance

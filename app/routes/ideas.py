@@ -47,6 +47,63 @@ from app.services.idea_helpers import (  # noqa: F401
 )
 
 
+@bp.route("/search/semantic", methods=["POST"])
+@token_required
+def semantic_search(user):
+    """Search ideas and stored artefacts by meaning, scoped to the instance."""
+    from app.services.embedding_service import (
+        artefact_text,
+        find_similar_artefacts,
+        get_embedding_service,
+    )
+    from app.utils.tenancy import current_instance_id
+
+    data = request.get_json(silent=True) or {}
+    query = str(data.get("query") or "").strip()
+    if not query:
+        return api_error("query is required.", status_code=400)
+    try:
+        limit = max(1, min(int(data.get("limit") or 10), 30))
+    except (TypeError, ValueError):
+        limit = 10
+    types = data.get("types")
+    types = [str(t) for t in types] if isinstance(types, list) else None
+    instance_id = current_instance_id()
+    svc = get_embedding_service()
+    vector = svc.generate_embedding_sync(query, instance_id=instance_id)
+
+    hits = []
+    for idea, score in svc.find_similar_to_embedding(
+        vector, threshold=0.75, limit=limit, instance_id=instance_id
+    ):
+        hits.append(
+            {
+                "kind": "idea",
+                "idea_id": str(idea.id),
+                "reference_code": idea.reference_code,
+                "title": idea.prompt_title,
+                "snippet": (idea.excerpt(limit=200) or ""),
+                "score": round(float(score), 3),
+            }
+        )
+    for idea, row, score in find_similar_artefacts(
+        vector, threshold=0.75, limit=limit, instance_id=instance_id, types=types
+    ):
+        hits.append(
+            {
+                "kind": row.action_type,
+                "idea_id": str(idea.id),
+                "reference_code": idea.reference_code,
+                "title": idea.prompt_title,
+                "version": row.version,
+                "snippet": artefact_text(row.action_type, row.result_data)[:200],
+                "score": round(float(score), 3),
+            }
+        )
+    hits.sort(key=lambda hit: hit["score"], reverse=True)
+    return api_ok({"hits": hits[:limit]})
+
+
 @bp.route("/ideas", methods=["GET"])
 @token_required
 def list_ideas(user):
