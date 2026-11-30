@@ -5,7 +5,7 @@ import string
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, g, request
+from flask import Blueprint, current_app, g, request
 from flask_jwt_extended import get_jwt_identity
 from flask_limiter.util import get_remote_address
 from sqlalchemy import and_, asc, desc, func, or_
@@ -535,6 +535,135 @@ def check_build_overwrite(user, idea_id):
         except Exception:
             pass
     return api_ok({"existing": existing})
+
+
+@bp.route("/ideas/<uuid:idea_id>/build-versions/diff", methods=["GET"])
+@token_required
+def diff_build_versions(user, idea_id):
+    """Compare two stored build manifests."""
+    from app.models import SecondaryActionResult
+    from app.services.build_version_diff import compare_versions
+
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    from_version = request.args.get("from", type=int)
+    to_version = request.args.get("to", type=int)
+    rows = SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type="BUILD_CODE"
+    ).all()
+    by_version = {row.version: row for row in rows}
+    if (
+        from_version not in by_version
+        or to_version not in by_version
+        or from_version == to_version
+    ):
+        return api_error("Unknown or identical build versions.", status_code=404)
+    return api_ok(compare_versions(by_version[from_version], by_version[to_version]))
+
+
+@bp.route(
+    "/ideas/<uuid:idea_id>/build-versions/<int:version>/promote", methods=["POST"]
+)
+@token_required
+def promote_build_version(user, idea_id, version):
+    """Restore an older written build, then verify it again."""
+    import os
+
+    from app.models import SecondaryActionResult
+    from app.services.build_service import (
+        join_target_path,
+        resolve_target,
+        write_manifest,
+    )
+    from app.services.build_targets import resolve_build_target
+    from app.utils.decorators import _membership_allows_admin
+
+    if not _membership_allows_admin(user):
+        return api_error("Admin access required.", status_code=403)
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    row = SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type="BUILD_CODE", version=version
+    ).first()
+    if row is None or not (row.result_data or {}).get("written"):
+        return api_error("That build version is not runnable.", status_code=404)
+    target, reason = resolve_build_target(
+        idea, explicit_id=row.target_id, allow_create=False
+    )
+    if target is None:
+        return api_error(reason or "Build repo not found.", status_code=404)
+    build_root = resolve_target(target)
+    data = dict(row.result_data or {})
+    manifest = [
+        {"path": f["path"], "content": f.get("content", "")}
+        for f in data.get("files") or []
+        if isinstance(f, dict) and isinstance(f.get("path"), str)
+    ]
+    if not manifest:
+        return api_error("That version has no stored files.", status_code=400)
+    # Remove only files that some stored build version wrote and that the
+    # restored version no longer contains — never touch unrelated user files.
+    known_paths = set()
+    for other in SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type="BUILD_CODE"
+    ).all():
+        for entry in (other.result_data or {}).get("files") or []:
+            if isinstance(entry, dict) and isinstance(entry.get("path"), str):
+                known_paths.add(entry["path"])
+    wanted = {entry["path"] for entry in manifest}
+    removed = []
+    for path in sorted(known_paths - wanted):
+        full = join_target_path(build_root, path)
+        if os.path.isfile(full):
+            os.remove(full)
+            removed.append(path)
+    written, skipped = write_manifest(build_root, manifest)
+    current = SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type="BUILD_CODE", is_current=True
+    ).all()
+    for other in current:
+        other.is_current = False
+    restored = dict(data)
+    restored["rollback_from"] = version
+    restored["verification"] = {
+        "state": "queued",
+        "message": "Restored version is being verified.",
+        "log_tail": None,
+    }
+    restored["write_report"] = (
+        [f"restored v{version}"]
+        + [f"wrote {w['path']}" for w in written]
+        + [f"removed {path}" for path in removed]
+    )
+    new_version = max([r.version for r in current], default=0) + 1
+    db.session.add(
+        SecondaryActionResult(
+            idea_id=idea.id,
+            action_type="BUILD_CODE",
+            model_used=row.model_used,
+            provider_used=row.provider_used,
+            result_data=restored,
+            version=new_version,
+            is_current=True,
+            target_id=str(target.id),
+            target_name=target.name,
+            instance_id=idea.instance_id,
+        )
+    )
+    db.session.commit()
+    try:
+        from app.tasks.supervision_tasks import verify_build
+
+        verify_build.apply_async(args=[str(idea.id), str(target.id)], queue="default")
+    except Exception:
+        current_app.logger.exception(
+            "rollback_verify_enqueue_failed", extra={"idea_id": str(idea.id)}
+        )
+    return api_ok({"version": new_version, "written": len(written), "removed": removed})
 
 
 @bp.route("/ideas/<uuid:idea_id>/build-verification", methods=["GET"])
