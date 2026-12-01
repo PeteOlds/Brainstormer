@@ -1611,3 +1611,69 @@ def backfill_embeddings(self, batch_size: int = 10) -> dict:
 
     svc = get_embedding_service()
     return asyncio.run(svc.backfill_embeddings(batch_size=batch_size))
+
+
+@celery.task(
+    bind=True,
+    base=BaseTask,
+    name="app.tasks.ollama_tasks.backfill_artefact_embeddings",
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    retry_backoff_max=600,
+    max_retries=2,
+)
+def backfill_artefact_embeddings(self: Any, batch_size: int = 50) -> dict:
+    """Vectorise stored Brief/Design/Build results that have no embedding.
+
+    Idempotent: rows that already have an ArtefactEmbedding row for their
+    (idea, action_type, version) are skipped, so the task can be re-run
+    after a partial failure. Returns processed/succeeded/failed counts.
+    """
+    from sqlalchemy import and_
+
+    from app.models import ArtefactEmbedding, SecondaryActionResult
+    from app.services.embedding_service import index_artefact
+
+    stats = {"processed": 0, "succeeded": 0, "failed": 0}
+    rows = (
+        db.session.query(SecondaryActionResult)
+        .outerjoin(
+            ArtefactEmbedding,
+            and_(
+                ArtefactEmbedding.idea_id == SecondaryActionResult.idea_id,
+                ArtefactEmbedding.action_type == SecondaryActionResult.action_type,
+                ArtefactEmbedding.version == SecondaryActionResult.version,
+            ),
+        )
+        .filter(
+            ArtefactEmbedding.id.is_(None),
+            SecondaryActionResult.action_type.in_(
+                ("PRD_DOC", "DESIGN_DOC", "BUILD_CODE")
+            ),
+        )
+        .order_by(SecondaryActionResult.executed_at.desc())
+        .limit(batch_size)
+        .all()
+    )
+    for row in rows:
+        idea = db.session.get(Idea, row.idea_id)
+        if idea is None:
+            continue
+        stats["processed"] += 1
+        try:
+            if index_artefact(
+                idea, row.action_type, row.version, row.result_data or {}
+            ):
+                stats["succeeded"] += 1
+            else:
+                stats["failed"] += 1
+        except Exception as exc:
+            stats["failed"] += 1
+            logger.warning(
+                "artefact_backfill_failed",
+                idea_id=str(idea.id),
+                action_type=str(row.action_type),
+                error=str(exc)[:200],
+            )
+    logger.info("artefact_backfill_complete", **stats)
+    return stats
