@@ -485,6 +485,98 @@ def upload_guide(user, instance_id):
     return api_ok({"name": path.stem, "file": path.name, "size": size})
 
 
+@bp.route("/instances/<uuid:instance_id>/branding", methods=["GET", "POST"])
+@token_required
+def instance_branding(user, instance_id):
+    """Paid instances may upload a logo, icon and stylesheet."""
+    import os
+
+    from werkzeug.utils import secure_filename
+
+    from app.models import InstanceBranding
+
+    instance, err = _require_instance_admin(user, instance_id)
+    if err:
+        return err
+    row = InstanceBranding.query.filter_by(instance_id=instance.id).first()
+    if request.method == "GET":
+        return api_ok({"branding": row.to_dict() if row else {}})
+    if instance.is_free:
+        return api_error("Branding is only available for paid instances.", 403)
+
+    limits = {
+        "logo": (2 * 1024 * 1024, {".png", ".jpg", ".jpeg", ".webp"}),
+        "icon": (2 * 1024 * 1024, {".ico", ".png"}),
+        "stylesheet": (1024 * 1024, {".css"}),
+    }
+    if not any(field in request.files for field in limits):
+        return api_error("logo, icon or stylesheet file required.", 400)
+    if row is None:
+        row = InstanceBranding(instance_id=instance.id)
+        db.session.add(row)
+    upload_dir = os.path.join(
+        current_app.root_path, "static", "instances", str(instance.id)
+    )
+    os.makedirs(upload_dir, exist_ok=True)
+    for field, (max_size, extensions) in limits.items():
+        uploaded = request.files.get(field)
+        if uploaded is None or not uploaded.filename:
+            continue
+        ext = os.path.splitext(uploaded.filename.lower())[1]
+        if ext not in extensions:
+            return api_error(f"{field} has an unsupported file type.", 400)
+        uploaded.seek(0, 2)
+        size = uploaded.tell()
+        uploaded.seek(0)
+        if size > max_size:
+            return api_error(f"{field} is too large.", 400)
+        name = f"{field}_{secure_filename(uploaded.filename)}"
+        uploaded.save(os.path.join(upload_dir, name))
+        setattr(
+            row,
+            f"{field}_url",
+            f"/static/instances/{instance.id}/{name}",
+        )
+    db.session.commit()
+    return api_ok({"branding": row.to_dict()})
+
+
+@bp.route("/instances/<uuid:instance_id>/design-guide", methods=["GET", "POST"])
+@token_required
+def instance_design_guide(user, instance_id):
+    """Paid instances may upload a markdown design guide for generation."""
+    from app.models import InstanceBranding
+    from app.services.discovery import instance_guidelines_dir
+
+    instance, err = _require_instance_admin(user, instance_id)
+    if err:
+        return err
+    guide = instance_guidelines_dir(instance.id) / "DESIGN_GUIDE.md"
+    if request.method == "GET":
+        if not guide.exists():
+            return api_ok({"body": ""})
+        return api_ok({"body": guide.read_text(encoding="utf-8")})
+    if instance.is_free:
+        return api_error("Design guides are only available for paid instances.", 403)
+    f = request.files.get("file")
+    if f is None or not (f.filename or "").lower().endswith(".md"):
+        return api_error("only markdown (.md) files allowed", 400)
+    f.seek(0, 2)
+    size = f.tell()
+    f.seek(0)
+    if size > 10 * 1024 * 1024:
+        return api_error("file too large (max 10 MB)", 400)
+    guide.parent.mkdir(parents=True, exist_ok=True)
+    f.save(str(guide))
+    row = InstanceBranding.query.filter_by(instance_id=instance.id).first()
+    if row is None:
+        row = InstanceBranding(instance_id=instance.id)
+        db.session.add(row)
+    row.design_guide_url = f"/api/v1/instances/{instance.id}/design-guide"
+    db.session.commit()
+    return api_ok({"design_guide_url": row.design_guide_url})
+
+
 @bp.route("/instances/<uuid:instance_id>/guides/<name>", methods=["DELETE"])
 @token_required
 def delete_guide(user, instance_id, name):

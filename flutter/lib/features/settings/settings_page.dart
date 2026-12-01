@@ -81,6 +81,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       label: Text('Guides'),
                       icon: Icon(Icons.description_outlined),
                     ),
+                    ButtonSegment(
+                      value: 4,
+                      label: Text('Branding'),
+                      icon: Icon(Icons.palette_outlined),
+                    ),
                   ],
                   selected: {_tab},
                   onSelectionChanged: (v) => setState(() => _tab = v.first),
@@ -96,6 +101,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ),
                   2 => _SpendTab(spend: spend),
                   3 => _GuidesTab(instanceId: iid),
+                  4 => _BrandingTab(instanceId: iid),
                   _ => _ProvidersTab(
                     instanceId: iid,
                     configs: configs,
@@ -1153,6 +1159,119 @@ class _GuidesTabState extends ConsumerState<_GuidesTab> {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Branding (paid instances)
+// ---------------------------------------------------------------------------
+
+class _BrandingTab extends ConsumerStatefulWidget {
+  const _BrandingTab({required this.instanceId});
+
+  final String instanceId;
+
+  @override
+  ConsumerState<_BrandingTab> createState() => _BrandingTabState();
+}
+
+class _BrandingTabState extends ConsumerState<_BrandingTab> {
+  Map<String, dynamic> _branding = const {};
+  String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final data = await ref.read(apiClientProvider).get(
+          '/api/v1/instances/${widget.instanceId}/branding',
+        ) as Map<String, dynamic>;
+    if (mounted) setState(() => _branding = data['branding'] as Map<String, dynamic>? ?? {});
+  }
+
+  Future<void> _upload(String field, List<String> extensions) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: extensions,
+      withData: true,
+    );
+    final file = result?.files.single;
+    if (file == null || file.bytes == null) return;
+    try {
+      await ref.read(apiClientProvider).postMultipart(
+            '/api/v1/instances/${widget.instanceId}/branding',
+            bytes: file.bytes!,
+            filename: file.name,
+            field: field,
+          );
+      await _load();
+      if (mounted) setState(() => _message = '$field uploaded.');
+    } catch (e) {
+      if (mounted) setState(() => _message = 'Upload failed: $e');
+    }
+  }
+
+  Future<void> _uploadGuide() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['md'],
+      withData: true,
+    );
+    final file = result?.files.single;
+    if (file == null || file.bytes == null) return;
+    try {
+      await ref.read(apiClientProvider).postMultipart(
+            '/api/v1/instances/${widget.instanceId}/design-guide',
+            bytes: file.bytes!,
+            filename: file.name,
+          );
+      if (mounted) setState(() => _message = 'Design guide uploaded.');
+    } catch (e) {
+      if (mounted) setState(() => _message = 'Upload failed: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      children: [
+        Text('Branding', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: AppSpacing.sm),
+        Text('Paid instances only. Files are scoped to this instance.',
+            style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: AppSpacing.md),
+        for (final entry in {
+          'Logo': ('logo', ['png', 'jpg', 'jpeg', 'webp']),
+          'Icon': ('icon', ['ico', 'png']),
+          'Stylesheet': ('stylesheet', ['css']),
+        }.entries)
+          ListTile(
+            title: Text(entry.key),
+            subtitle: Text(_branding['${entry.value.$1}_url']?.toString() ?? 'Not uploaded'),
+            trailing: FilledButton.tonal(
+              onPressed: () => _upload(entry.value.$1, entry.value.$2),
+              child: const Text('Upload'),
+            ),
+          ),
+        ListTile(
+          title: const Text('Design guide'),
+          subtitle: Text(_branding['design_guide_url']?.toString() ?? 'Not uploaded'),
+          trailing: FilledButton.tonal(
+            onPressed: _uploadGuide,
+            child: const Text('Upload'),
+          ),
+        ),
+        if (_message != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Text(_message!),
+          ),
+      ],
     );
   }
 }
