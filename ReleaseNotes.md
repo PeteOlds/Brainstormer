@@ -13,6 +13,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.118.1 — 2026-12-01
+
+### Bug fixes
+- REQ.049 (#113): added an idempotent `backfill_artefact_embeddings` task so pre-existing Brief, Design and Build results can be indexed for semantic search. Re-running it only processes rows without an embedding for their exact (idea, action type, version).
+
+---
+
 ## v0.118.0 — 2026-12-01
 
 ### Features
