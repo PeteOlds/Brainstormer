@@ -21,6 +21,9 @@ class ActionType(str, Enum):
     GTM_STRATEGY = "GTM_STRATEGY"
     DESIGN_DOC = "DESIGN_DOC"
     BUILD_CODE = "BUILD_CODE"
+    PRE_MORTEM = "PRE_MORTEM"
+    INVERSION = "INVERSION"
+    MOM_TEST = "MOM_TEST"
 
 
 class SecondaryActionResult(db.Model):
