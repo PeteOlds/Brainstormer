@@ -13,6 +13,15 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.118.8 — 2026-12-01
+
+### Bug fixes
+- BUG.094 (#127): a signed-in user can re-select an instance from the account menu on any page. The login picker and `?instance=` deep link now share one entry helper.
+- BUG.095 (#127): instance-scoped SITE_ADMIN users see the Admin menu. Site-only pages such as Internal AI Prompts stay hidden, and a site-wide grant alone still does not unlock instance data.
+- Test isolation: `ARTEFACT_EMBEDDING_ENABLED` is off in `TestingConfig`, so secondary-action tests no longer make real Ollama embedding calls.
+
+---
+
 ## v0.118.7 — 2026-12-01
 
 ### Bug fixes

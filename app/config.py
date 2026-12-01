@@ -220,6 +220,8 @@ class TestingConfig(Config):
     # Auto post-build reviews would run inline in eager tests and need a
     # second model response; individual tests opt in when testing the trigger.
     AUTO_BUILD_REVIEW = False
+    # Artefact indexing calls the embedding model; tests opt in explicitly.
+    ARTEFACT_EMBEDDING_ENABLED = False
     WTF_CSRF_ENABLED = False
     JWT_COOKIE_SECURE = False
     SQLALCHEMY_ENGINE_OPTIONS = {}

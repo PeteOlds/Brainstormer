@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import 'auth_controller.dart';
 import 'auth_models.dart';
+import 'instance_entry.dart';
 import 'package:brainstormer/core/widgets/site_header.dart';
 
 class RegisterPage extends ConsumerStatefulWidget {
@@ -165,20 +165,8 @@ class _InstancePickerPageState extends ConsumerState<InstancePickerPage> {
   }
 
   Future<void> _enter(BuildContext context, InstanceSummary inst) async {
-    final store = ref.read(authStoreProvider);
-    final label = 'Site ${inst.number} · ${inst.name}';
-    final user = await ref.read(authRepositoryProvider).switchInstance(inst.id);
-    await store.saveSession(
-      accessToken: (await store.readAccessToken()) ?? '',
-      refreshToken: (await store.readRefreshToken()) ?? '',
-      user: user,
-      instanceId: inst.id,
-      instanceLabel: label,
-    );
+    await enterInstance(ref, inst);
     if (!mounted) return;
-    ref.read(currentUserProvider.notifier).state = user;
-    ref.read(currentInstanceProvider.notifier).state = inst.id;
-    ref.read(currentInstanceLabelProvider.notifier).state = label;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (context.mounted) {
         Navigator.of(context).pushReplacementNamed('/ideas');

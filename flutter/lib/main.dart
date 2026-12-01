@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app_router.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/auth_models.dart';
+import 'features/auth/instance_entry.dart';
 import 'core/providers.dart';
 import 'core/theme/tokens.dart';
 
@@ -119,20 +120,7 @@ class _BrainstormerAppState extends ConsumerState<BrainstormerApp> {
       }
     }
     if (match == null) return;
-    final label = 'Site ${match.number} · ${match.name}';
-    final user = await ref.read(authRepositoryProvider).switchInstance(match.id);
-    final store = ref.read(authStoreProvider);
-    await store.saveSession(
-      accessToken: (await store.readAccessToken()) ?? '',
-      refreshToken: (await store.readRefreshToken()) ?? '',
-      user: user,
-      instanceId: match.id,
-      instanceLabel: label,
-    );
-    if (!mounted) return;
-    ref.read(currentUserProvider.notifier).state = user;
-    ref.read(currentInstanceProvider.notifier).state = match.id;
-    ref.read(currentInstanceLabelProvider.notifier).state = label;
+    await enterInstance(ref, match);
   }
 
 

@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.118.7 · **Date:** 2026-12-01 · **Branch:** `main`
+**Version:** 0.118.8 · **Date:** 2026-12-01 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -188,6 +188,8 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **BUG.091** — Artefact text extraction includes typed screen/entity/endpoint specs so Design docs with empty prose still index. Issue: #117 *(v0.118.3)*
 - **BUG.092** — `pr_checks_report.py` falls back to HEAD with a clear message when the current branch has no PR, and reports unknown PR numbers plainly. Issue: #123 *(v0.118.6)*
 - **BUG.093** — The PR check report no longer lists Running or Queued jobs as failures. Issue: #125 *(v0.118.7)*
+- **BUG.094** — Instance switching is available from the account menu on every page, with one shared entry path for picker and deep links. Issue: #127 *(v0.118.8)*
+- **BUG.095** — Instance-scoped SITE_ADMIN users now see the Admin menu; site-only pages remain gated. Issue: #127 *(v0.118.8)*
 - **REQ.001** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*
 - **REQ.002** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*
 - **REQ.003** — REQ.003-REQ.008: Product Manager role, password reset, Prompts visibility gating, test user. *(v0.96.3)*

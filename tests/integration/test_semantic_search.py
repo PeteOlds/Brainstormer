@@ -45,6 +45,8 @@ def test_artefact_text_includes_typed_design_specs():
 def test_index_artefact_stores_vector(app):
     from app.services.embedding_service import index_artefact
 
+    app.config["ARTEFACT_EMBEDDING_ENABLED"] = True
+
     with app.app_context():
         idea = _idea()
         with patch("app.services.embedding_service.get_embedding_service") as factory:
@@ -120,6 +122,8 @@ def test_semantic_endpoint_requires_query(admin_client):
 def test_artefact_backfill_is_idempotent(app):
     from app.tasks.ollama_tasks import backfill_artefact_embeddings
 
+    app.config["ARTEFACT_EMBEDDING_ENABLED"] = True
+
     with app.app_context():
         idea = _idea()
         db.session.add(
@@ -167,6 +171,8 @@ def test_artefact_backfill_is_idempotent(app):
 
 def test_artefact_backfill_skips_empty_text(app):
     from app.tasks.ollama_tasks import backfill_artefact_embeddings
+
+    app.config["ARTEFACT_EMBEDDING_ENABLED"] = True
 
     with app.app_context():
         idea = _idea()

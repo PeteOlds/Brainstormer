@@ -23,6 +23,14 @@ void main() {
     expect(find.text('Ideas'), findsWidgets);
   });
 
+  testWidgets('account menu always offers Switch instance', (tester) async {
+    await tester.pumpWidget(_header({'id': 'u', 'role': 'USER'}));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Switch instance'), findsOneWidget);
+  });
+
   testWidgets('product manager account menu shows Prompts', (tester) async {
     await tester.pumpWidget(_header({
       'id': 'u',
