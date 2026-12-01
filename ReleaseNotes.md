@@ -13,6 +13,16 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.118.7 — 2026-12-01
+
+### Bug fixes
+- BUG.093 (#125): the PR check report no longer prints a "Failed jobs" section for Running or Queued jobs.
+
+### Documentation
+- Accepted the backup policy: `docs/backup-policy.md` records daily 7-day snapshots, monthly 12-month snapshots, pre-upgrade snapshots, quarterly restore drills, RPO 24 hours and RTO 1 hour. D-06 and `AGENTS.md` now point at it.
+
+---
+
 ## v0.118.6 — 2026-12-01
 
 ### Bug fixes

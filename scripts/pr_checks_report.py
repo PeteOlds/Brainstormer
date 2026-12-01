@@ -47,6 +47,11 @@ def status_of(run: dict) -> str:
     return "Queued"
 
 
+def is_failed(run: dict) -> bool:
+    conclusion = run.get("conclusion")
+    return conclusion not in (None, "success", "neutral", "skipped")
+
+
 def format_report(runs: list[dict], annotations: dict[int, list[dict]]) -> str:
     lines = ["Status\tJob\tAnnotations", "-\t-\t-"]
     failed = []
@@ -55,7 +60,7 @@ def format_report(runs: list[dict], annotations: dict[int, list[dict]]) -> str:
         lines.append(
             f"{status_of(run)}\t{run['name']}\t{len(notes)}"
         )
-        if status_of(run) != "Succeeded":
+        if is_failed(run):
             failed.append((run, notes))
     if not failed:
         return "\n".join(lines)
