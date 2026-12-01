@@ -13,6 +13,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.118.4 — 2026-12-01
+
+### Features
+- REQ.051 (#119): `python scripts/pr_checks_report.py` prints a PR's check status, duration and check-run annotations in the same style as the GitHub UI. Pass a PR number or `--sha` to target a specific run.
+
+### Documentation
+- Recorded the accepted deployment strategy: GitHub deploy hardening (REQ.049), Railway adapter (REQ.050), the live Stripe loop (RM-051), and standing decision D-12 for credential, data-volume, backup and spend safety.
+- Confirmed Railway's current cost model: Free is $0/month with $1 of monthly usage credit, sleeps after 5–10 minutes and is limited to one project, three services and 0.5 GB per service; Hobby is $5/month with $5 included usage, always-on and custom domains. Free with warm-up is suitable for smoke tests, not production.
+
+---
+
 ## v0.118.3 — 2026-12-01
 
 ### Bug fixes

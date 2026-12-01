@@ -52,7 +52,13 @@ gh pr create --base main --title "feat: typed design contract (RM-052)" \
 gh pr checks <number> --watch
 ```
 
-Required checks are `guardrails` and `drill`. Only squash-merge after they pass:
+For a UI-style review of job status, duration and annotations (including failures), use:
+
+```bash
+python scripts/pr_checks_report.py <number>
+```
+
+It uses the authenticated `gh` CLI and needs no extra dependencies. Required checks are `guardrails` and `drill`. Only squash-merge after they pass:
 
 ```bash
 gh pr merge <number> --squash --delete-branch
