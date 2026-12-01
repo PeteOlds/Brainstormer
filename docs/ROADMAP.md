@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.118.1 · **Date:** 2026-11-30 · **Branch:** `main`
+**Version:** 0.118.2 · **Date:** 2026-11-30 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -179,6 +179,7 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **REQ.047** — Chat replies stream token-by-token over SSE for local Ollama; hosted providers arrive as one event. Issue: #109 *(v0.117.0)*
 - **REQ.048** — Semantic search across idea pitches and stored Brief/Design/Build results via `POST /api/v1/search/semantic`, with a Flutter search-mode toggle. Issue: #111 *(v0.118.0)*
 - **REQ.049** — Idempotent `backfill_artefact_embeddings` task to vectorise existing Brief/Design/Build results. Issue: #113 *(v0.118.1)*
+- **BUG.090** — Backfill task casts the artefact/result action-type join to text so it works on Postgres, where one column is an enum and the other is a string. Issue: #115 *(v0.118.2)*
 - **REQ.001** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*
 - **REQ.002** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*
 - **REQ.003** — REQ.003-REQ.008: Product Manager role, password reset, Prompts visibility gating, test user. *(v0.96.3)*

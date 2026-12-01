@@ -13,6 +13,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.118.2 — 2026-12-01
+
+### Bug fixes
+- BUG.090 (#115): the artefact backfill task now casts both sides of the action-type join to text. On Postgres `artefact_embeddings.action_type` is a string while `secondary_action_results.action_type` is an enum, so the uncast join failed with `UndefinedFunction`.
+
+---
+
 ## v0.118.1 — 2026-12-01
 
 ### Bug fixes
