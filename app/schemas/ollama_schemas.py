@@ -384,6 +384,38 @@ class BuildCodeOutput(BaseModel):
         return self
 
 
+class PreMortemOutput(BaseModel):
+    """18-month autopsy: blunt causes, timeline and interventions."""
+
+    cause_of_death: str = ""
+    time_of_death: str = ""
+    blind_spot: str = ""
+    timeline: List[str] = Field(default_factory=list)
+    failure_vectors: List[str] = Field(default_factory=list)
+    tripwires: List[str] = Field(default_factory=list)
+    scope_cuts: List[str] = Field(default_factory=list)
+    go_no_go_experiment: str = ""
+
+
+class InversionOutput(BaseModel):
+    """Guaranteed-failure audit and non-negotiable guardrails."""
+
+    failure_conditions: List[str] = Field(default_factory=list)
+    collision_audit: List[str] = Field(default_factory=list)
+    perverse_incentives: List[str] = Field(default_factory=list)
+    guardrails: List[str] = Field(default_factory=list)
+
+
+class MomTestOutput(BaseModel):
+    """Customer discovery critique built on past behaviour."""
+
+    hidden_assumptions: List[str] = Field(default_factory=list)
+    interview_questions: List[str] = Field(default_factory=list)
+    trap_questions: List[str] = Field(default_factory=list)
+    red_flags: List[str] = Field(default_factory=list)
+    green_lights: List[str] = Field(default_factory=list)
+
+
 # Action type to schema mapping
 _ACTION_SCHEMAS = {
     "REFINE": RefineOutput,
@@ -401,6 +433,9 @@ _ACTION_SCHEMAS = {
     "GTM_STRATEGY": GtmStrategyOutput,
     "BUILD_CODE": BuildCodeOutput,
     "BUILD_REVIEW": BuildReviewOutput,
+    "PRE_MORTEM": PreMortemOutput,
+    "INVERSION": InversionOutput,
+    "MOM_TEST": MomTestOutput,
 }
 
 

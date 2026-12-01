@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.119.0 — 2026-12-01
+
+### Features
+- REQ.059 / REQ.060 / REQ.061 (#129): three new analysis actions — Pre-Mortem (18-month autopsy), Inversion (guaranteed-failure audit) and Mom Test (customer discovery critique). Each has a typed JSON schema, a Site Admin editable prompt in Internal AI Prompts, and appears in the Analysis tab.
+- Added migration `rr6a7b8c9d0e` for three new `actiontype` enum values. Apply with `flask db upgrade` before deploying; Postgres enum values cannot be removed.
+
+---
+
 ## v0.118.8 — 2026-12-01
 
 ### Bug fixes
