@@ -1,6 +1,9 @@
 """PR check report formatting (no GitHub calls in tests)."""
 
-from scripts.pr_checks_report import format_report, status_of
+import subprocess
+from unittest.mock import patch
+
+from scripts.pr_checks_report import format_report, resolve_sha, status_of
 
 
 def _run(name, conclusion, run_id=1):
@@ -26,6 +29,29 @@ def test_all_green_report_is_a_table():
     assert "Status\tJob\tAnnotations" in report
     assert "Succeeded\tguardrails\t0" in report
     assert "Failed jobs" not in report
+
+
+def test_resolve_sha_falls_back_to_head_without_a_pr():
+    def _run(cmd, **kwargs):
+        if cmd[:2] == ["gh", "pr"]:
+            raise subprocess.CalledProcessError(1, cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout="abc123\n")
+
+    with patch("scripts.pr_checks_report.subprocess.run", side_effect=_run):
+        assert resolve_sha(None, None) == "abc123"
+
+
+def test_resolve_sha_reports_unknown_pr():
+    with patch(
+        "scripts.pr_checks_report.subprocess.run",
+        side_effect=subprocess.CalledProcessError(1, ["gh"]),
+    ):
+        try:
+            resolve_sha(999, None)
+        except SystemExit as exc:
+            assert "999" in str(exc)
+        else:
+            raise AssertionError("expected SystemExit")
 
 
 def test_failed_report_includes_annotations_and_duration():
