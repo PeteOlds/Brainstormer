@@ -13,6 +13,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.118.6 — 2026-12-01
+
+### Bug fixes
+- BUG.092 (#123): `scripts/pr_checks_report.py` no longer crashes when the current branch has no pull request. It falls back to HEAD with an explanatory message; an unknown PR number produces a plain error.
+
+---
+
 ## v0.118.5 — 2026-12-01
 
 ### Documentation

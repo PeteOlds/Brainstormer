@@ -80,21 +80,37 @@ def resolve_sha(pr: int | None, sha: str | None) -> str:
     if sha:
         return sha
     if pr is None:
+        try:
+            out = subprocess.run(
+                ["gh", "pr", "view", "--json", "number,headRefOid"],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout
+        except subprocess.CalledProcessError:
+            out = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            print(
+                "No PR for the current branch; using HEAD. "
+                "Pass a PR number or --sha to target another run."
+            )
+            return out
+        data = json.loads(out)
+        print(f"PR #{data['number']}")
+        return data["headRefOid"]
+    try:
         out = subprocess.run(
-            ["gh", "pr", "view", "--json", "number,headRefOid"],
+            ["gh", "pr", "view", str(pr), "--json", "headRefOid"],
             check=True,
             capture_output=True,
             text=True,
         ).stdout
-        data = json.loads(out)
-        print(f"PR #{data['number']}")
-        return data["headRefOid"]
-    out = subprocess.run(
-        ["gh", "pr", "view", str(pr), "--json", "headRefOid"],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
+    except subprocess.CalledProcessError:
+        raise SystemExit(f"No pull request #{pr} found in this repository.")
     return json.loads(out)["headRefOid"]
 
 
