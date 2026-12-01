@@ -13,6 +13,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.118.3 — 2026-12-01
+
+### Bug fixes
+- BUG.091 (#117): artefact text extraction now includes typed `screen_specs`, `entity_specs` and `endpoint_specs`, plus the remaining Brief fields, so stored documents with empty prose sections still produce embeddings. Re-running the backfill indexes the remaining rows.
+
+---
+
 ## v0.118.2 — 2026-12-01
 
 ### Bug fixes

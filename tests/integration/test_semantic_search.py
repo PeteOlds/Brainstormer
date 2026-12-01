@@ -29,6 +29,19 @@ def test_artefact_text_is_bounded():
     assert "one" in text
 
 
+def test_artefact_text_includes_typed_design_specs():
+    text = artefact_text(
+        "DESIGN_DOC",
+        {
+            "architecture": "",
+            "screens": "",
+            "build_notes": "",
+            "screen_specs": [{"name": "Dashboard", "purpose": "See all ideas"}],
+        },
+    )
+    assert "Dashboard" in text
+
+
 def test_index_artefact_stores_vector(app):
     from app.services.embedding_service import index_artefact
 
