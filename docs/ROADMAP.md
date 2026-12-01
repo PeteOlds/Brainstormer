@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.118.4 · **Date:** 2026-12-01 · **Branch:** `main`
+**Version:** 0.118.5 · **Date:** 2026-12-01 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -38,9 +38,9 @@ Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decision
 | ID     | Status  | Item                              | Notes / acceptance                                                                                                                                                                                                                |
 | ------ | ------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | RM-004 | planned | **OpenCode attach-mode auth**     | Investigate and fix LAN attach-mode auth: `OPENCODE_PASSWORD`/server password from `~/.config/opencode/service.json` is rejected by the v2 CLI client. Replace the current Ollama workaround for SHIP/SCALE once verified.        |
-| RM-051 | planned | **Live Stripe billing loop**      | Map Stripe products/prices to entitlement keys; Checkout + Customer Portal + idempotent webhook drives grant → gate → revoke. Enforce `custom_deploy`, add metered usage for hosted AI/runtime, prepaid credits with caps, dunning with grace, NZD/GST invoices. Track code fixes as separate items. |
-| REQ.049 | planned | **GitHub deploy hardening**        | Replace per-instance PATs with a GitHub App installation token or short-lived OIDC credential, scoped to one repo with rotation. Generated repos get a CI workflow (lint, typecheck, tests, build, bandit, dependency audit, secret scan). Gate pushes on `custom_deploy`; record an immutable deploy audit row (actor, instance, version, SHA, outcome). |
-| REQ.050 | planned | **Railway deployment adapter**     | Deploy generated apps to Railway with health-gated promotion and automatic rollback to the previous verified version. Require backup + verified restore before upgrades, separate data volumes from code, use expand/contract migrations with a per-instance lock, and cap workspace spend with soft/hard limits. |
+| RM-051 | HOLD | **Live Stripe billing loop**      | DEFERRED — design recorded only; no Stripe work planned now. If revived: map products/prices to entitlement keys, Checkout + Customer Portal + idempotent webhook grant → gate → revoke, metered usage, prepaid credits, dunning and NZD/GST invoices. |
+| REQ.050 | HOLD | **Railway deployment adapter**    | DEFERRED — design recorded only; no Railway work planned now. If revived: health-gated promotion, automatic rollback, backup-before-upgrade, expand/contract migrations and spend limits. |
+| REQ.053 | planned | **GitHub deploy hardening**        | Optional hardening, not required for current PAT-based pushes. If enacted: replace per-instance PATs with short-lived App/OIDC credentials, add generated-repo CI workflows, gate pushes on `custom_deploy`, and record an immutable deploy audit row. |
 
 ## R5 — Agentic-ready code (OpenCode + Ollama)
 
@@ -180,10 +180,10 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **REQ.046** — Build versions can be compared and an older written version restored into its repo, followed by automatic re-verification. Issue: #107 *(v0.116.0)*
 - **REQ.047** — Chat replies stream token-by-token over SSE for local Ollama; hosted providers arrive as one event. Issue: #109 *(v0.117.0)*
 - **REQ.048** — Semantic search across idea pitches and stored Brief/Design/Build results via `POST /api/v1/search/semantic`, with a Flutter search-mode toggle. Issue: #111 *(v0.118.0)*
-- **REQ.049** — GitHub deploy hardening: short-lived App/OIDC credentials, generated-repo CI workflows, `custom_deploy` gating and an immutable deploy audit trail. *(outstanding)*
-- **REQ.050** — Railway deployment adapter with health-gated promotion, automatic rollback, backup-before-upgrade, expand/contract migrations and spend limits. *(outstanding)*
-- **REQ.051** — `scripts/pr_checks_report.py` prints PR check status, duration and check-run annotations in GitHub UI style. Issue: #119 *(v0.118.4)*
 - **REQ.049** — Idempotent `backfill_artefact_embeddings` task to vectorise existing Brief/Design/Build results. Issue: #113 *(v0.118.1)*
+- **REQ.050** — Railway deployment adapter: health-gated promotion, automatic rollback, backup-before-upgrade, expand/contract migrations and spend limits. *(HOLD — deferred design)*
+- **REQ.053** — Optional GitHub deploy hardening: short-lived App/OIDC credentials, generated-repo CI workflows, `custom_deploy` gating and an immutable deploy audit trail. *(outstanding)*
+- **REQ.051** — `scripts/pr_checks_report.py` prints PR check status, duration and check-run annotations in GitHub UI style. Issue: #119 *(v0.118.4)*
 - **BUG.090** — Backfill task casts the artefact/result action-type join to text so it works on Postgres, where one column is an enum and the other is a string. Issue: #115 *(v0.118.2)*
 - **BUG.091** — Artefact text extraction includes typed screen/entity/endpoint specs so Design docs with empty prose still index. Issue: #117 *(v0.118.3)*
 - **REQ.001** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*
@@ -229,7 +229,7 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **RM-013** — **Flutter/legacy web cutover:** legacy Jinja web routes were retired by default (`LEGACY_WEB_ENABLED=False`, returning 410) in v0.89.0, then fully removed in v0.112.11: page routes, admin HTML pages, templates and legacy static assets are deleted, and `LEGACY_WEB_ENABLED` is gone. User-management APIs moved to `/api/v1/admin/users/...`; old `/jinja/*` URLs now open the Flutter app. *(v0.112.11)*
 - **RM-020** — Roadmap cleanup: removed RM-012 (forgotten password flow) and RM-020 (multi-instance membership/switching) as already shipped in earlier releases. *(v0.89.0)*
 - **RM-040.1** — HOLD<br>Site Administrator should be able to configure default Guides for each phase, and this will apply across all instances.  On first configuration, this should be copied to all instances.  Instance administrator should be able to Guides should be. *(outstanding)*
-- **RM-051** — Live Stripe loop: product/price to entitlement mapping, Checkout and Customer Portal, idempotent webhook grant/gate/revoke, metered usage for hosted AI and runtime, prepaid credits with caps, dunning with grace and NZD/GST invoices. *(outstanding)*
+- **RM-051** — Live Stripe loop (deferred design): product/price to entitlement mapping, Checkout and Customer Portal, idempotent webhook grant/gate/revoke, metered usage, prepaid credits, dunning and NZD/GST invoices. *(HOLD — deferred)*
 - **RM-052** — Design documents now carry typed screen/entity/endpoint specs; legacy summaries are filled from them, and BUILD_CODE receives a capped "Design contract" section instead of a key-only analysis summary. *(v0.102.0)*
 - **RM-053** — Build manifests are rejected by deterministic checks for unsafe paths, source files over 300 lines and TODO/FIXME/placeholder stubs, both at preview and before writing. *(v0.103.0)*
 - **RM-054** — Generated builds ship a server-authored `AGENTS.md` with stack, layout, commands and editing rules, replacing any model-generated copy. *(v0.103.0)*
@@ -264,6 +264,7 @@ Decisions made in the agentic-readiness planning session (2026-11-27):
 - **RM-052 compatibility:** typed design fields keep the legacy string fields populated so current document views and comments stay working.
 - **Traceability:** each outstanding R5 item has a GitHub issue linked in its roadmap row; PRs close it with `Closes #N` and squash-merge.
 - **Merge order:** CI repairs landed before the RM-065 release PR; stable tags mark known-good points before risky work.
+- **Backup policy (proposed, not yet adopted):** daily snapshot with 7-day rolling retention, one monthly snapshot kept for 12 months, quarterly restore drill, target RPO 24 hours and RTO 1 hour, deletion only on that published schedule. Confirm or replace these numbers before enabling any automatic pruning (D-06).
 
 ## Decisions
 

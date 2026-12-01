@@ -13,6 +13,16 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.118.5 — 2026-12-01
+
+### Documentation
+- Railway (REQ.050) and Stripe (RM-051) are now HOLD/deferred designs — no work is planned; the designs remain in the roadmap for future consideration.
+- Corrected an ID clash: GitHub deploy hardening is REQ.053; REQ.049 remains the artefact-backfill task shipped in v0.118.1.
+- Clarified that the current encrypted per-instance PAT stays supported; GitHub App/OIDC credentials are optional future hardening, not a prerequisite.
+- Added a proposed backup policy for confirmation: daily snapshots kept 7 days, monthly snapshots kept 12 months, quarterly restore drill, RPO 24 hours / RTO 1 hour.
+
+---
+
 ## v0.118.4 — 2026-12-01
 
 ### Features
