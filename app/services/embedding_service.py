@@ -263,12 +263,26 @@ def artefact_text(action_type: str, result_data: dict) -> str:
     keys = {
         "PRD_DOC": (
             "executive_summary",
+            "user_personas",
             "product_scope",
             "functional_requirements",
+            "non_functional_requirements",
             "ux_guidelines",
+            "assumptions_risks",
+            "open_questions",
         ),
-        "DESIGN_DOC": ("architecture", "screens", "build_notes"),
-        "BUILD_CODE": ("summary", "build_notes"),
+        "DESIGN_DOC": (
+            "architecture",
+            "screens",
+            "data_model",
+            "api_contracts",
+            "build_notes",
+            "open_questions",
+            "screen_specs",
+            "entity_specs",
+            "endpoint_specs",
+        ),
+        "BUILD_CODE": ("summary", "build_notes", "target_name"),
     }
     chosen = keys.get(action_type, ("summary",))
     parts = []
