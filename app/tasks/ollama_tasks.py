@@ -1641,13 +1641,14 @@ def backfill_artefact_embeddings(self: Any, batch_size: int = 50) -> dict:
             ArtefactEmbedding,
             and_(
                 ArtefactEmbedding.idea_id == SecondaryActionResult.idea_id,
-                ArtefactEmbedding.action_type == SecondaryActionResult.action_type,
+                db.cast(ArtefactEmbedding.action_type, db.String)
+                == db.cast(SecondaryActionResult.action_type, db.String),
                 ArtefactEmbedding.version == SecondaryActionResult.version,
             ),
         )
         .filter(
             ArtefactEmbedding.id.is_(None),
-            SecondaryActionResult.action_type.in_(
+            db.cast(SecondaryActionResult.action_type, db.String).in_(
                 ("PRD_DOC", "DESIGN_DOC", "BUILD_CODE")
             ),
         )
