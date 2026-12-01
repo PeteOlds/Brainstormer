@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.118.3 · **Date:** 2026-11-30 · **Branch:** `main`
+**Version:** 0.118.4 · **Date:** 2026-12-01 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -38,7 +38,9 @@ Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decision
 | ID     | Status  | Item                              | Notes / acceptance                                                                                                                                                                                                                |
 | ------ | ------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | RM-004 | planned | **OpenCode attach-mode auth**     | Investigate and fix LAN attach-mode auth: `OPENCODE_PASSWORD`/server password from `~/.config/opencode/service.json` is rejected by the v2 CLI client. Replace the current Ollama workaround for SHIP/SCALE once verified.        |
-| RM-051 | planned | **Live Stripe billing loop**      | Operational setup: configure real Stripe plans mapped to entitlement keys and verify the test/staging grant → gate → revoke loop. Primarily admin/configuration work; track any small code fixes discovered as separate RM items. |
+| RM-051 | planned | **Live Stripe billing loop**      | Map Stripe products/prices to entitlement keys; Checkout + Customer Portal + idempotent webhook drives grant → gate → revoke. Enforce `custom_deploy`, add metered usage for hosted AI/runtime, prepaid credits with caps, dunning with grace, NZD/GST invoices. Track code fixes as separate items. |
+| REQ.049 | planned | **GitHub deploy hardening**        | Replace per-instance PATs with a GitHub App installation token or short-lived OIDC credential, scoped to one repo with rotation. Generated repos get a CI workflow (lint, typecheck, tests, build, bandit, dependency audit, secret scan). Gate pushes on `custom_deploy`; record an immutable deploy audit row (actor, instance, version, SHA, outcome). |
+| REQ.050 | planned | **Railway deployment adapter**     | Deploy generated apps to Railway with health-gated promotion and automatic rollback to the previous verified version. Require backup + verified restore before upgrades, separate data volumes from code, use expand/contract migrations with a per-instance lock, and cap workspace spend with soft/hard limits. |
 
 ## R5 — Agentic-ready code (OpenCode + Ollama)
 
@@ -178,6 +180,9 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **REQ.046** — Build versions can be compared and an older written version restored into its repo, followed by automatic re-verification. Issue: #107 *(v0.116.0)*
 - **REQ.047** — Chat replies stream token-by-token over SSE for local Ollama; hosted providers arrive as one event. Issue: #109 *(v0.117.0)*
 - **REQ.048** — Semantic search across idea pitches and stored Brief/Design/Build results via `POST /api/v1/search/semantic`, with a Flutter search-mode toggle. Issue: #111 *(v0.118.0)*
+- **REQ.049** — GitHub deploy hardening: short-lived App/OIDC credentials, generated-repo CI workflows, `custom_deploy` gating and an immutable deploy audit trail. *(outstanding)*
+- **REQ.050** — Railway deployment adapter with health-gated promotion, automatic rollback, backup-before-upgrade, expand/contract migrations and spend limits. *(outstanding)*
+- **REQ.051** — `scripts/pr_checks_report.py` prints PR check status, duration and check-run annotations in GitHub UI style. Issue: #119 *(v0.118.4)*
 - **REQ.049** — Idempotent `backfill_artefact_embeddings` task to vectorise existing Brief/Design/Build results. Issue: #113 *(v0.118.1)*
 - **BUG.090** — Backfill task casts the artefact/result action-type join to text so it works on Postgres, where one column is an enum and the other is a string. Issue: #115 *(v0.118.2)*
 - **BUG.091** — Artefact text extraction includes typed screen/entity/endpoint specs so Design docs with empty prose still index. Issue: #117 *(v0.118.3)*
@@ -224,7 +229,7 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **RM-013** — **Flutter/legacy web cutover:** legacy Jinja web routes were retired by default (`LEGACY_WEB_ENABLED=False`, returning 410) in v0.89.0, then fully removed in v0.112.11: page routes, admin HTML pages, templates and legacy static assets are deleted, and `LEGACY_WEB_ENABLED` is gone. User-management APIs moved to `/api/v1/admin/users/...`; old `/jinja/*` URLs now open the Flutter app. *(v0.112.11)*
 - **RM-020** — Roadmap cleanup: removed RM-012 (forgotten password flow) and RM-020 (multi-instance membership/switching) as already shipped in earlier releases. *(v0.89.0)*
 - **RM-040.1** — HOLD<br>Site Administrator should be able to configure default Guides for each phase, and this will apply across all instances.  On first configuration, this should be copied to all instances.  Instance administrator should be able to Guides should be. *(outstanding)*
-- **RM-051** — Bookkeeping: the live Stripe roadmap item is now RM-051, avoiding a clash with the shipped Guides request, and the old System settings tile wording request is recorded as BUG.070. *(v0.101.0)*
+- **RM-051** — Live Stripe loop: product/price to entitlement mapping, Checkout and Customer Portal, idempotent webhook grant/gate/revoke, metered usage for hosted AI and runtime, prepaid credits with caps, dunning with grace and NZD/GST invoices. *(outstanding)*
 - **RM-052** — Design documents now carry typed screen/entity/endpoint specs; legacy summaries are filled from them, and BUILD_CODE receives a capped "Design contract" section instead of a key-only analysis summary. *(v0.102.0)*
 - **RM-053** — Build manifests are rejected by deterministic checks for unsafe paths, source files over 300 lines and TODO/FIXME/placeholder stubs, both at preview and before writing. *(v0.103.0)*
 - **RM-054** — Generated builds ship a server-authored `AGENTS.md` with stack, layout, commands and editing rules, replacing any model-generated copy. *(v0.103.0)*
@@ -275,3 +280,4 @@ Standing decisions that constrain delivery (do not relitigate without cause). Hi
 - **D-09 Agentic builds:** generated apps ship a server-authored `AGENTS.md`, pass manifest lint, and derive run instructions in code; model prose never defines how to run a build.
 - **D-10 Refactor strategy:** keep brainstormer's layer-based Flask layout; decompose oversized modules incrementally, never reorganise into feature folders.
 - **D-11 GitHub flow:** `main` is protected and PR-only; work happens on short-lived issue-scoped branches in worktrees and lands via squash merge. The project Git rules override the global agent defaults.
+- **D-12 Deployment safety:** deploy credentials are short-lived and per-instance, never baked into repos or images; data volumes stay outside deployed artefacts. Every upgrade requires a verified backup and restore, health-gated promotion, automatic rollback, and expand/contract migrations. Spend is capped with soft and hard limits.
