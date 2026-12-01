@@ -303,8 +303,12 @@ def index_artefact(
     """Store an embedding for one stored result. Best-effort for callers."""
     from datetime import datetime, timezone
 
+    from flask import current_app
+
     from app.models import ArtefactEmbedding
 
+    if not current_app.config.get("ARTEFACT_EMBEDDING_ENABLED", True):
+        return False
     text = artefact_text(action_type, result_data)
     if not text:
         return False

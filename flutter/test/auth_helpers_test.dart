@@ -29,6 +29,21 @@ void main() {
     });
   });
 
+  group('admin menu visibility', () {
+    test('instance-scoped SITE_ADMIN sees the Admin menu', () {
+      final user = <String, dynamic>{
+        'role': 'USER',
+        'site_admin_instance_ids': ['site-1'],
+      };
+      expect(currentUserIsAdmin(user), isTrue);
+      expect(currentUserIsSiteAdmin(user), isFalse);
+    });
+
+    test('ordinary user does not see the Admin menu', () {
+      expect(currentUserIsAdmin({'role': 'USER'}), isFalse);
+    });
+  });
+
   group('site admin detection', () {
     test('instance admin is not a site admin', () {
       final user = <String, dynamic>{

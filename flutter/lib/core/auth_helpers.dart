@@ -5,6 +5,11 @@ bool currentUserIsAdmin(Map<String, dynamic>? user) {
   if (user['is_site_admin'] == true) return true;
   final adminIds = user['admin_instance_ids'];
   if (adminIds is List && adminIds.isNotEmpty) return true;
+  // Instance-scoped SITE_ADMIN grants count for the Admin menu too. They
+  // can administer that instance but not site-only pages — those stay
+  // gated by currentUserIsSiteAdmin().
+  final siteAdminIds = user['site_admin_instance_ids'];
+  if (siteAdminIds is List && siteAdminIds.isNotEmpty) return true;
   return false;
 }
 

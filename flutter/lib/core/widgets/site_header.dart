@@ -164,6 +164,10 @@ class SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
                   value: '/admin',
                   child: Text('Admin Panel'),
                 ),
+              const PopupMenuItem(
+                value: '/instances',
+                child: Text('Switch instance'),
+              ),
               const PopupMenuItem(value: '__logout', child: Text('Logout')),
             ],
           ),
