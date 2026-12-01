@@ -102,3 +102,5 @@ Enum values (`ideastatus`, `actiontype`) need `ALTER TYPE ... ADD VALUE` via psq
 python scripts/check_no_external_calls.py
 pytest
 ```
+
+The accepted backup and restore schedule is in `docs/backup-policy.md`.

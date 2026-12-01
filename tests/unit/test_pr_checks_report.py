@@ -54,6 +54,15 @@ def test_resolve_sha_reports_unknown_pr():
             raise AssertionError("expected SystemExit")
 
 
+def test_running_jobs_do_not_create_failed_section():
+    runs = [
+        {"id": 1, "name": "guardrails", "status": "in_progress", "conclusion": None}
+    ]
+    report = format_report(runs, {1: []})
+    assert "Running\tguardrails\t0" in report
+    assert "Failed jobs" not in report
+
+
 def test_failed_report_includes_annotations_and_duration():
     runs = [_run("guardrails", "failure")]
     notes = [

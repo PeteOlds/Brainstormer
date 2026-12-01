@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.118.6 · **Date:** 2026-12-01 · **Branch:** `main`
+**Version:** 0.118.7 · **Date:** 2026-12-01 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -187,6 +187,7 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **BUG.090** — Backfill task casts the artefact/result action-type join to text so it works on Postgres, where one column is an enum and the other is a string. Issue: #115 *(v0.118.2)*
 - **BUG.091** — Artefact text extraction includes typed screen/entity/endpoint specs so Design docs with empty prose still index. Issue: #117 *(v0.118.3)*
 - **BUG.092** — `pr_checks_report.py` falls back to HEAD with a clear message when the current branch has no PR, and reports unknown PR numbers plainly. Issue: #123 *(v0.118.6)*
+- **BUG.093** — The PR check report no longer lists Running or Queued jobs as failures. Issue: #125 *(v0.118.7)*
 - **REQ.001** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*
 - **REQ.002** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*
 - **REQ.003** — REQ.003-REQ.008: Product Manager role, password reset, Prompts visibility gating, test user. *(v0.96.3)*
@@ -265,7 +266,7 @@ Decisions made in the agentic-readiness planning session (2026-11-27):
 - **RM-052 compatibility:** typed design fields keep the legacy string fields populated so current document views and comments stay working.
 - **Traceability:** each outstanding R5 item has a GitHub issue linked in its roadmap row; PRs close it with `Closes #N` and squash-merge.
 - **Merge order:** CI repairs landed before the RM-065 release PR; stable tags mark known-good points before risky work.
-- **Backup policy (proposed, not yet adopted):** daily snapshot with 7-day rolling retention, one monthly snapshot kept for 12 months, quarterly restore drill, target RPO 24 hours and RTO 1 hour, deletion only on that published schedule. Confirm or replace these numbers before enabling any automatic pruning (D-06).
+- **Backup policy (accepted 2026-12-01):** daily snapshot with 7-day rolling retention, one monthly snapshot kept for 12 months, a pre-upgrade snapshot, quarterly restore drill, target RPO 24 hours and RTO 1 hour, and deletion only on that published schedule. Full policy in `docs/backup-policy.md`.
 
 ## Decisions
 
@@ -276,7 +277,7 @@ Standing decisions that constrain delivery (do not relitigate without cause). Hi
 - **D-03 Tokens:** JWT `instance_id` remains optional for legacy compatibility until the Flutter client is the only client; treat unscoped traffic as legacy.
 - **D-04 Lifecycle:** skip-level moves allowed, no gates; Archive is reversible (restore to prior stage) and read-only for secondary actions.
 - **D-05 Providers:** LiteLLM-based routing; budgets refuse-fast by default with explicit queue/degrade options where configured.
-- **D-06 Backups:** backup before upgrades and prove by restore; no silent auto-pruning without an explicit, tested retention policy.
+- **D-06 Backups:** backup before upgrades and prove by restore; no silent auto-pruning. The accepted policy in `docs/backup-policy.md` sets daily/monthly retention, quarterly drills and RPO/RTO targets.
 - **D-07 UI strategy:** retire legacy Jinja once Flutter parity is proven; avoid long-lived dual maintenance.
 - **D-08 Integrations:** GitHub uses a per-instance PAT with direct push; Slack messaging is two-way.
 - **D-09 Agentic builds:** generated apps ship a server-authored `AGENTS.md`, pass manifest lint, and derive run instructions in code; model prose never defines how to run a build.
