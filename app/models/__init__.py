@@ -20,6 +20,7 @@ from .entitlement import (
 )
 from .github_config import InstanceGitHubConfig
 from .idea import Idea, IdeaStatus
+from .idea_document import IdeaDocument
 from .idea_edit import IdeaEdit
 from .idea_test import IdeaTest, TestRun, TestRunStatus, TestStatus, TestType
 from .instance import (

@@ -8,6 +8,30 @@ class IdeasRepository {
 
   final ApiClient api;
 
+  Future<List<Map<String, dynamic>>> documents(String id) async {
+    final data = await api.get('/api/v1/ideas/$id/documents');
+    final list = (data as Map<String, dynamic>)['documents'] as List? ?? [];
+    return [for (final e in list) Map<String, dynamic>.from(e as Map)];
+  }
+
+  Future<Map<String, dynamic>> document(String id, String kind) async {
+    final data = await api.get('/api/v1/ideas/$id/documents/$kind');
+    return Map<String, dynamic>.from((data as Map<String, dynamic>)['document'] as Map);
+  }
+
+  Future<int> saveDocument(String id, String kind, String markdown) async {
+    final data = await api.put(
+      '/api/v1/ideas/$id/documents/$kind',
+      body: {'content': {'markdown': markdown}},
+    );
+    return (data as Map<String, dynamic>)['version'] as int;
+  }
+
+  Future<String> exportDocument(String id, String kind) async {
+    final data = await api.get('/api/v1/ideas/$id/documents/$kind/export');
+    return (data as Map<String, dynamic>)['markdown']?.toString() ?? '';
+  }
+
   /// Meaning-based hits across ideas, Briefs, Designs and builds.
   Future<List<Map<String, dynamic>>> semanticSearch(String query) async {
     final data = await api.post('/api/v1/search/semantic', body: {'query': query});
