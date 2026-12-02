@@ -255,6 +255,7 @@ class ApiClient {
     String path, {
     required List<int> bytes,
     required String filename,
+    String field = 'file',
   }) async {
     final token = await store.readAccessToken();
     final uri = Uri.parse('$baseUrl$path');
@@ -262,7 +263,7 @@ class ApiClient {
     if (token != null && token.isNotEmpty) {
       req.headers['Authorization'] = 'Bearer $token';
     }
-    req.files.add(http.MultipartFile.fromBytes('file', bytes,
+    req.files.add(http.MultipartFile.fromBytes(field, bytes,
         filename: filename));
     final streamed = await req.send();
     final response = await http.Response.fromStream(streamed);

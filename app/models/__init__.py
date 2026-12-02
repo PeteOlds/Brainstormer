@@ -29,6 +29,7 @@ from .instance import (
     Instance,
     Membership,
 )
+from .instance_branding import InstanceBranding
 from .managed_app import ManagedApp
 from .message import Message
 from .oauth import OAUTH_PROVIDERS, OAuthIdentity, TenantOAuthConfig

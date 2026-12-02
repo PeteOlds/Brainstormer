@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.120.0 — 2026-12-02
+
+### Features
+- REQ.054 / REQ.055 (#131): paid instances can upload a logo, icon, stylesheet and markdown design guide from Settings → Branding. Uploads are instance-scoped, type- and size-checked, and gated on the existing `is_free` flag. The design guide is stored with the instance's guidelines so it can steer generation.
+- Added migration `ss7b8c9d0e1f` (`instance_brandings`). Apply with `flask db upgrade` before deploying.
+
+---
+
 ## v0.119.0 — 2026-12-01
 
 ### Features
