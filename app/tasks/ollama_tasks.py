@@ -342,6 +342,21 @@ def generate_idea(
         logger.info(
             "idea_generated", idea_id=str(idea.id), prompt_id=str(prompt_config.id)
         )
+        try:
+            from app.services.notifications import emit
+
+            emit(
+                idea.instance_id,
+                "new_idea",
+                "idea",
+                idea.id,
+                {
+                    "reference_code": idea.reference_code,
+                    "title": idea.prompt_title,
+                },
+            )
+        except Exception:
+            logger.warning("idea_notification_failed", idea_id=str(idea.id))
 
         # Generate and store embedding for the new idea (Phase 9.3),
         # then auto-discard near-duplicates so users are never asked
@@ -1473,6 +1488,18 @@ def run_secondary_action(
                 store_user_stories(idea, result.result_data)
             except Exception:
                 logger.warning("user_stories_document_failed", idea_id=str(idea.id))
+        try:
+            from app.services.notifications import emit
+
+            emit(
+                idea.instance_id,
+                "new_analysis",
+                "idea",
+                idea.id,
+                {"reference_code": idea.reference_code, "action_type": action_type},
+            )
+        except Exception:
+            logger.warning("analysis_notification_failed", idea_id=str(idea.id))
 
     except json.JSONDecodeError as e:
         if self.request.retries == 0:

@@ -14,6 +14,7 @@ import '../features/auth/register_page.dart';
 import '../features/ideas/create_idea_page.dart';
 import '../features/ideas/idea_detail_page.dart';
 import '../features/ideas/ideas_page.dart';
+import '../features/notifications/notifications_page.dart';
 import '../features/prompts/prompt_form_page.dart';
 import '../features/prompts/prompts_page.dart';
 import '../features/settings/settings_page.dart';
@@ -42,6 +43,8 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
       );
     case '/ideas/create':
       page = _AuthGate(child: const CreateIdeaPage());
+    case '/notifications':
+      page = const _AuthGate(child: NotificationsPage());
     case '/ideas/detail':
       final id = settings.arguments?.toString() ?? '';
       page = _AuthGate(child: IdeaDetailPage(ideaId: id));

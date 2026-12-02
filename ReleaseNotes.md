@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.123.0 — 2026-12-02
+
+### Features
+- REQ.062 (#137): in-app notifications for new ideas, comments and completed analyses. Instance members are notified by default, can unsubscribe per event type, and get an unread badge in the header with a notification centre and deep links to the source idea.
+- Added migration `vv0e1f2a3b4c` (`notifications` and `notification_subscriptions`). Apply with `flask db upgrade` before deploying.
+
+---
+
 ## v0.122.0 — 2026-12-02
 
 ### Features
