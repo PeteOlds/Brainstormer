@@ -169,6 +169,19 @@ def build_idea_context(idea: Idea, max_chars: int = 8000) -> str:
     vote_summary = f"Upvotes: {upvotes}, Downvotes: {downvotes}, Net: {net}"
     sections.append("### Votes\n" + vote_summary)
 
+    # 5. Current user stories — Design, Build and Tests must honour them.
+    # Prefer the versioned document so in-situ edits take precedence over
+    # the original generated result.
+    from app.models import IdeaDocument
+
+    stories_doc = IdeaDocument.query.filter_by(
+        idea_id=idea.id, kind="USER_STORIES", is_current=True
+    ).first()
+    if stories_doc is not None:
+        text = str((stories_doc.content or {}).get("markdown") or "")
+        if text.strip():
+            sections.append("### User Stories (acceptance criteria)\n" + text[:4000])
+
     # Combine and truncate
     full = "\n\n".join(sections)
     if len(full) <= max_chars:

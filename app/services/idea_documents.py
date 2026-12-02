@@ -117,6 +117,52 @@ def seed_documents(idea: Any, runbook: dict | None = None) -> int:
     return touched
 
 
+def stories_markdown(result_data: dict) -> str:
+    """Render stored user stories as reviewable Markdown."""
+    lines = ["# User stories", ""]
+    for story in (result_data or {}).get("stories") or []:
+        if not isinstance(story, dict):
+            continue
+        lines += [
+            f"## {story.get('id', '')} — {story.get('title', '')}",
+            f"As a {story.get('as_a', '')}, I want {story.get('i_want', '')}, "
+            f"so that {story.get('so_that', '')}.",
+            "",
+        ]
+        lines += [f"- {c}" for c in story.get("acceptance_criteria") or []]
+        lines.append("")
+    return "\n".join(lines).strip()
+
+
+def store_user_stories(idea: Any, result_data: dict) -> bool:
+    """Keep the current USER_STORIES document in sync with the action."""
+    from app.models import IdeaDocument
+
+    row = IdeaDocument.query.filter_by(
+        idea_id=idea.id, kind="USER_STORIES", is_current=True
+    ).first()
+    content = {
+        "markdown": stories_markdown(result_data),
+        "stories": result_data.get("stories") or [],
+    }
+    if row is None:
+        db.session.add(
+            IdeaDocument(
+                instance_id=idea.instance_id,
+                idea_id=idea.id,
+                kind="USER_STORIES",
+                version=1,
+                is_current=True,
+                content=content,
+            )
+        )
+    else:
+        # Avoid mutating the JSON column in place.
+        row.content = content
+    db.session.commit()
+    return True
+
+
 def document_markdown(row: Any) -> str:
     content = row.content or {}
     return str(content.get("markdown") or "")

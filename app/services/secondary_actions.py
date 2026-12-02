@@ -158,6 +158,14 @@ ACTION_REGISTRY = [
         "done_label": "Critiqued",
     },
     {
+        "key": "USER_STORIES",
+        "label": "User stories",
+        "description": "Gherkin user stories with Given/When/Then acceptance criteria, versioned and exportable; feeds Design, Build and Tests.",
+        "template": "user_stories",
+        "category": "analysis",
+        "done_label": "Specified",
+    },
+    {
         "key": "BUILD_CODE",
         "label": "Build",
         "description": "Implement the Design document as code files in a registered instance target repo: manifest preview first, files written on confirm. Requires a Design doc and Ship stage.",

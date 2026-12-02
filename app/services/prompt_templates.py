@@ -59,6 +59,7 @@ def get_prompt_template(action_type: str) -> PromptTemplate:
         "PRE_MORTEM": "pre_mortem",
         "INVERSION": "inversion",
         "MOM_TEST": "mom_test",
+        "USER_STORIES": "user_stories",
     }
     template_name = mapping.get(action_type)
     if not template_name:

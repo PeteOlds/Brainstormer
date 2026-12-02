@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.122.0 — 2026-12-02
+
+### Features
+- REQ.058 (#135): a User Stories secondary action generates Gherkin stories with Given/When/Then acceptance criteria. Results are stored as a versioned USER_STORIES document, editable in situ with history and Markdown export, and injected into the context for subsequent Design, Build and Test actions.
+- Added migration `uu9d0e1f2a3b` (USER_STORIES enum value). Apply with `flask db upgrade` before deploying.
+
+---
+
 ## v0.121.0 — 2026-12-02
 
 ### Features

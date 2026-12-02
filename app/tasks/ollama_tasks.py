@@ -1466,6 +1466,13 @@ def run_secondary_action(
                     idea_id=str(idea.id),
                     action_type=action_type,
                 )
+        if action_type == "USER_STORIES":
+            try:
+                from app.services.idea_documents import store_user_stories
+
+                store_user_stories(idea, result.result_data)
+            except Exception:
+                logger.warning("user_stories_document_failed", idea_id=str(idea.id))
 
     except json.JSONDecodeError as e:
         if self.request.retries == 0:
