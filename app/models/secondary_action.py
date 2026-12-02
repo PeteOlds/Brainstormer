@@ -24,6 +24,7 @@ class ActionType(str, Enum):
     PRE_MORTEM = "PRE_MORTEM"
     INVERSION = "INVERSION"
     MOM_TEST = "MOM_TEST"
+    USER_STORIES = "USER_STORIES"
 
 
 class SecondaryActionResult(db.Model):

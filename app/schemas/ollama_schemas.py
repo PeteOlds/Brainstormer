@@ -384,6 +384,21 @@ class BuildCodeOutput(BaseModel):
         return self
 
 
+class UserStory(BaseModel):
+    id: str = ""
+    title: str = ""
+    as_a: str = ""
+    i_want: str = ""
+    so_that: str = ""
+    acceptance_criteria: List[str] = Field(default_factory=list)
+
+
+class UserStoriesOutput(BaseModel):
+    """Gherkin user stories with acceptance criteria."""
+
+    stories: List[UserStory] = Field(default_factory=list)
+
+
 class PreMortemOutput(BaseModel):
     """18-month autopsy: blunt causes, timeline and interventions."""
 
@@ -436,6 +451,7 @@ _ACTION_SCHEMAS = {
     "PRE_MORTEM": PreMortemOutput,
     "INVERSION": InversionOutput,
     "MOM_TEST": MomTestOutput,
+    "USER_STORIES": UserStoriesOutput,
 }
 
 
