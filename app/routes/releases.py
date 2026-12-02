@@ -7,7 +7,7 @@ GitHub push for releases tied to parent ideas.
 import uuid
 from datetime import datetime, timezone
 
-from flask import Blueprint, request
+from flask import Blueprint, current_app, request
 
 from app.extensions import db
 from app.models import (
@@ -157,6 +157,23 @@ def create_release(user, parent_id):
 
     db.session.add(release)
     db.session.commit()
+    try:
+        from app.services.notifications import emit
+
+        emit(
+            parent.instance_id,
+            "new_release",
+            "release",
+            release.id,
+            {
+                "name": release.name,
+                "parent_idea_id": str(parent.id),
+                "reference_code": parent.reference_code,
+            },
+            actor_id=user.id,
+        )
+    except Exception:
+        current_app.logger.exception("release_notification_failed")
     return api_created({"release": release.to_dict()})
 
 

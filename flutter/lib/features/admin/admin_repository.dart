@@ -51,6 +51,41 @@ class AdminRepository {
     return (data as Map<String, dynamic>);
   }
 
+  Future<List<Map<String, dynamic>>> instances() async {
+    final data = await api.get('/api/v1/instances');
+    final list = (data as Map<String, dynamic>)['instances'] as List? ?? [];
+    return [for (final e in list) Map<String, dynamic>.from(e as Map)];
+  }
+
+  Future<Map<String, dynamic>> createInstance(int number, String name) async {
+    final data = await api.post(
+      '/api/v1/instances',
+      body: {'number': number, 'name': name},
+    );
+    return Map<String, dynamic>.from((data as Map<String, dynamic>)['instance'] as Map);
+  }
+
+  Future<void> updateInstance(String id, Map<String, dynamic> body) async {
+    await api.patch('/api/v1/instances/$id', body: body);
+  }
+
+  Future<Map<String, dynamic>> instanceEntitlements(String id) async {
+    final data = await api.get('/api/v1/instances/$id/entitlements');
+    return Map<String, dynamic>.from(data as Map<String, dynamic>);
+  }
+
+  Future<void> setEntitlement(
+    String id,
+    String key,
+    bool granted,
+    Map<String, dynamic> limits,
+  ) async {
+    await api.put(
+      '/api/v1/instances/$id/entitlements',
+      body: {'key': key, 'granted': granted, 'limits': limits},
+    );
+  }
+
   Future<Map<String, dynamic>> instance(String instanceId) async {
     final data = await api.get('/api/v1/instances/$instanceId');
     return (data as Map<String, dynamic>)['instance'] as Map<String, dynamic>;

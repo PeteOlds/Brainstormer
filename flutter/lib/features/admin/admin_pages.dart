@@ -82,6 +82,14 @@ class AdminPage extends ConsumerWidget {
                   onTap: () => Navigator.of(context)
                       .pushNamed('/admin/internal-prompts'),
                 ),
+              if (isSiteAdmin)
+                ListTile(
+                  leading: const Icon(Icons.storage_outlined),
+                  title: const Text('Instances'),
+                  subtitle: const Text('Create and maintain instances (site admin)'),
+                  onTap: () =>
+                      Navigator.of(context).pushNamed('/admin/instances'),
+                ),
               ListTile(
                 leading: const Icon(Icons.settings),
                 title: const Text('Instance settings'),

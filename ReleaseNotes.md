@@ -13,6 +13,20 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.124.0 — 2026-12-02
+
+### Features
+- REQ.062 completion (#139): the notification centre now has a Subscriptions tab with one toggle per event type, and the two previously inert event types have emitters — idea status changes and new releases. Notifications for both open the relevant idea.
+- REQ.063 (#140): Site Admins get an Instances page at `/admin/instances` with list, create, billing/status editing and entitlement management through the existing APIs.
+
+### Bug fixes
+- Corrected the roadmap ID for the Site Admin instance page: it is REQ.063, not REQ.062, which was already shipped for notifications.
+
+### Documentation
+- Added decision D-13: a feature is not complete until it has a usable UI; API-only delivery needs an explicit exemption.
+
+---
+
 ## v0.123.0 — 2026-12-02
 
 ### Features
