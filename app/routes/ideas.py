@@ -1938,6 +1938,19 @@ def create_comment(user, idea_id):
     db.session.add(comment)
     db.session.commit()
 
+    try:
+        from app.services.notifications import emit
+
+        emit(
+            idea.instance_id,
+            "new_comment",
+            "idea",
+            idea.id,
+            {"reference_code": idea.reference_code, "body": body[:200]},
+            actor_id=user.id,
+        )
+    except Exception:
+        current_app.logger.exception("comment_notification_failed")
     return api_created({"comment": comment.to_dict()})
 
 

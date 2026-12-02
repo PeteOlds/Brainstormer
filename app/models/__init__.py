@@ -33,6 +33,7 @@ from .instance import (
 from .instance_branding import InstanceBranding
 from .managed_app import ManagedApp
 from .message import Message
+from .notification import EVENT_TYPES, Notification, NotificationSubscription
 from .oauth import OAUTH_PROVIDERS, OAuthIdentity, TenantOAuthConfig
 from .password_reset import PasswordResetToken
 from .prompt_config import PromptConfig

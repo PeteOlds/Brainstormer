@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth_helpers.dart';
+import '../../features/notifications/notifications_repository.dart';
 import '../providers.dart';
 import '../theme/tokens.dart';
 
@@ -25,6 +26,7 @@ class SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
         currentUserCanAdminInstance(user, selectedInstance);
     final canViewPrompts =
         currentUserCanViewPrompts(user, selectedInstance);
+    final unread = user == null ? 0 : ref.watch(notificationUnreadProvider);
 
     Widget navLink(String label, String route) {
       final active =
@@ -125,6 +127,17 @@ class SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
                 ),
               );
             },
+          ),
+        if (user != null)
+          IconButton(
+            key: const Key('notification_bell'),
+            tooltip: 'Notifications',
+            icon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text('$unread'),
+              child: const Icon(Icons.notifications_none),
+            ),
+            onPressed: () => Navigator.of(context).pushNamed('/notifications'),
           ),
         if (user != null)
           PopupMenuButton<String>(

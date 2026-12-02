@@ -71,6 +71,7 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
     from .routes.ideas import bp as ideas_bp
     from .routes.instances import bp as instances_bp
     from .routes.messages import bp as messages_bp
+    from .routes.notifications import bp as notifications_bp
     from .routes.oauth import bp as oauth_bp
     from .routes.ollama import bp as ollama_bp
 
@@ -82,6 +83,7 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp, url_prefix="/api/v1")
     app.register_blueprint(ollama_bp, url_prefix="/api/v1")
+    app.register_blueprint(notifications_bp, url_prefix="/api/v1")
     app.register_blueprint(prompts_bp, url_prefix="/api/v1")
     app.register_blueprint(ideas_bp, url_prefix="/api/v1")
     app.register_blueprint(messages_bp, url_prefix="/api/v1")
