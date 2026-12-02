@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.125.0 — 2026-12-02
+
+### Features
+- REQ.064 (#143): failed verification now shows a plain-language cause, numbered next steps and a collapsed log tail, with Apply compatible requirements, Copy fix and Re-verify actions. Starting an app chains a verification recheck, and a new `verification_failed` notification links to the idea.
+- BUG.096 (#142): build previews and confirmed writes detect and repair known-incompatible dependency pins (Flask 2.0.x with Werkzeug 3.x) and record dependency warnings on the build. The server-authored `AGENTS.md` now states the pinning rule.
+
+---
+
 ## v0.124.0 — 2026-12-02
 
 ### Features

@@ -111,7 +111,7 @@ def _inject_root_route(files: list) -> None:
         entry["content"] = content.rstrip() + "\n" + snippet
 
 
-def _ensure_requirements(files: list) -> None:
+def _ensure_requirements(files: list) -> list[str]:
     """Make sure requirements.txt covers every third-party import.
 
     Scans Python files for ``import`` / ``from … import`` statements,
@@ -256,7 +256,7 @@ def _ensure_requirements(files: list) -> None:
             break
 
     if not third_party:
-        return
+        third_party = set()
 
     existing = set()
     if req_entry is not None:
@@ -280,12 +280,20 @@ def _ensure_requirements(files: list) -> None:
         if pkg.lower() not in existing and mod.lower() not in existing:
             missing.append(pkg)
 
-    if not missing:
-        return
+    if missing:
+        new_lines = "\n".join(missing)
+        if req_entry is not None:
+            content = str(req_entry.get("content") or "").rstrip()
+            req_entry["content"] = content + "\n" + new_lines + "\n"
+        else:
+            req_entry = {"path": "requirements.txt", "content": new_lines + "\n"}
+            files.append(req_entry)
 
-    new_lines = "\n".join(missing)
+    # Repair known-incompatible pins before the manifest is stored/written.
+    warnings: list[str] = []
     if req_entry is not None:
-        content = str(req_entry.get("content") or "").rstrip()
-        req_entry["content"] = content + "\n" + new_lines + "\n"
-    else:
-        files.append({"path": "requirements.txt", "content": new_lines + "\n"})
+        from app.services.build_dependencies import repair_requirements
+
+        fixed, warnings = repair_requirements(str(req_entry.get("content") or ""))
+        req_entry["content"] = fixed
+    return warnings

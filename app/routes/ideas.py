@@ -819,6 +819,97 @@ def export_idea_document(user, idea_id, kind):
     return api_ok({"markdown": document_markdown(row), "kind": row.kind})
 
 
+@bp.route("/ideas/<uuid:idea_id>/build-verification/verify", methods=["POST"])
+@token_required
+def reverify_build(user, idea_id):
+    """Re-run health verification for the currently written build."""
+    from app.models import SecondaryActionResult
+    from app.services.build_targets import resolve_build_target
+    from app.utils.decorators import _membership_allows_admin
+
+    if not _membership_allows_admin(user):
+        return api_error("Admin access required.", status_code=403)
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    row = SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type="BUILD_CODE", is_current=True
+    ).first()
+    if row is None or not (row.result_data or {}).get("written"):
+        return api_error("No written build to verify.", status_code=404)
+    target, reason = resolve_build_target(
+        idea, explicit_id=row.target_id, allow_create=False
+    )
+    if target is None:
+        return api_error(reason or "Build repo not found.", status_code=404)
+    from app.tasks.supervision_tasks import verify_build
+
+    task = verify_build.apply_async(
+        args=[str(idea.id), str(target.id)], queue="default"
+    )
+    return api_ok({"task_id": task.id})
+
+
+@bp.route("/ideas/<uuid:idea_id>/build-verification/fix", methods=["POST"])
+@token_required
+def fix_build_verification(user, idea_id):
+    """Apply the suggested dependency fix and re-verify the written build."""
+    from app.models import SecondaryActionResult
+    from app.services.build_dependencies import repair_requirements
+    from app.services.build_service import resolve_target, write_manifest
+    from app.services.build_targets import resolve_build_target
+    from app.utils.decorators import _membership_allows_admin
+
+    if not _membership_allows_admin(user):
+        return api_error("Admin access required.", status_code=403)
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    row = SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type="BUILD_CODE", is_current=True
+    ).first()
+    if row is None or not (row.result_data or {}).get("written"):
+        return api_error("No written build to fix.", status_code=404)
+    verification = (row.result_data or {}).get("verification") or {}
+    if verification.get("failure_kind") != "dependency_conflict":
+        return api_error("No automatic fix is available for this failure.", 400)
+    target, reason = resolve_build_target(
+        idea, explicit_id=row.target_id, allow_create=False
+    )
+    if target is None:
+        return api_error(reason or "Build repo not found.", status_code=404)
+    build_root = resolve_target(target)
+    data = dict(row.result_data or {})
+    files = data.get("files") or []
+    requirements = [
+        f
+        for f in files
+        if isinstance(f, dict) and str(f.get("path", "")).endswith("requirements.txt")
+    ]
+    if not requirements:
+        return api_error("No requirements.txt in this build.", status_code=404)
+    for entry in requirements:
+        fixed, _ = repair_requirements(entry.get("content") or "")
+        entry["content"] = fixed
+    written, _ = write_manifest(build_root, requirements)
+    data["files"] = files
+    data["verification"] = {
+        "state": "queued",
+        "message": "Compatible requirements applied; re-verifying.",
+        "checked_at": None,
+    }
+    row.result_data = data
+    db.session.commit()
+    from app.tasks.supervision_tasks import verify_build
+
+    task = verify_build.apply_async(
+        args=[str(idea.id), str(target.id)], queue="default"
+    )
+    return api_ok({"task_id": task.id, "updated": len(written)})
+
+
 @bp.route("/ideas/<uuid:idea_id>/build-verification", methods=["GET"])
 @token_required
 def build_verification(user, idea_id):

@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.124.0 · **Date:** 2026-12-01 · **Branch:** `main`
+**Version:** 0.125.0 · **Date:** 2026-12-01 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -200,6 +200,8 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **REQ.061** — Mom Test critique action. Issue: #129 *(v0.119.0)*
 - **REQ.062** — In-app notifications with subscriptions, unread badge and deep links. Issues: #137, #139 *(v0.123.0–v0.124.0)*
 - **REQ.063** — Site Admin instances page at `/admin/instances` using the existing APIs. Issue: #140 *(v0.124.0)*
+- **BUG.096** — Generated builds repair incompatible Flask/Werkzeug pins before preview/write and record dependency warnings. Issue: #142 *(v0.125.0)*
+- **REQ.064** — Failed verification shows a plain-language cause, next steps and one-click recovery; re-verifies after Start and emits verification_failed notifications. Issue: #143 *(v0.125.0)*
 - **BUG.094** — Instance switching is available from the account menu on every page, with one shared entry path for picker and deep links. Issue: #127 *(v0.118.8)*
 - **BUG.095** — Instance-scoped SITE_ADMIN users now see the Admin menu; site-only pages remain gated. Issue: #127 *(v0.118.8)*
 - **REQ.001** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*

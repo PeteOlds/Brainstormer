@@ -12,6 +12,7 @@ EVENT_TYPES = (
     "new_comment",
     "new_release",
     "new_analysis",
+    "verification_failed",
 )
 
 

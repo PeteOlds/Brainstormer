@@ -1,0 +1,70 @@
+"""Turn a failed app boot into a plain-language cause and next steps."""
+
+from __future__ import annotations
+
+from typing import Dict, List, Optional
+
+
+def classify_failure(message: str, log_tail: str = "") -> Dict[str, object]:
+    """Classify a verification failure for the Build tab recovery card."""
+    text = f"{message or ''}\n{log_tail or ''}".lower()
+    if "url_quote" in text or ("werkzeug" in text and "importerror" in text):
+        return {
+            "failure_kind": "dependency_conflict",
+            "cause": (
+                "The app pinned an old Flask but allowed Werkzeug 3.x. Flask "
+                "2.0 imports a function that Werkzeug 3 removed, so the app "
+                "exited before it could start."
+            ),
+            "next_steps": [
+                "Apply the compatible Werkzeug constraint below.",
+                "Press Start to confirm the app runs.",
+                "Re-verify to clear the failed status.",
+            ],
+            "suggested_requirements": ["Werkzeug>=2.0,<3"],
+        }
+    if "modulenotfounderror" in text or "no module named" in text:
+        return {
+            "failure_kind": "missing_module",
+            "cause": "A library the app imports is missing from requirements.txt.",
+            "next_steps": [
+                "Read the ModuleNotFoundError line in the log.",
+                "Add the named package to requirements.txt, then press Start.",
+                "Re-verify once the app answers its health check.",
+            ],
+            "suggested_requirements": None,
+        }
+    if "address already in use" in text or "port" in text and "in use" in text:
+        return {
+            "failure_kind": "port_in_use",
+            "cause": "Another program is already using this app's port.",
+            "next_steps": [
+                "Stop any other app using the port shown in the log.",
+                "Press Start again, then Re-verify.",
+            ],
+            "suggested_requirements": None,
+        }
+    if "no runnable" in text or "entry point" in text:
+        return {
+            "failure_kind": "missing_entrypoint",
+            "cause": "The generated build has no command to start the app.",
+            "next_steps": [
+                "Re-run the Build preview and ask for a runnable app entry point.",
+                "Confirm the new preview, then verify again.",
+            ],
+            "suggested_requirements": None,
+        }
+    return {
+        "failure_kind": "unknown",
+        "cause": "The app did not answer its health check. The log tail has the detail.",
+        "next_steps": [
+            "Open Diagnose failures for an AI explanation of the log.",
+            "Fix the reported issue, press Start, then Re-verify.",
+        ],
+        "suggested_requirements": None,
+    }
+
+
+def suggested_text(guide: Dict[str, object]) -> str:
+    lines: Optional[List[str]] = guide.get("suggested_requirements")  # type: ignore[assignment]
+    return "\n".join(lines) if lines else ""
