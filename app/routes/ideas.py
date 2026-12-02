@@ -1046,6 +1046,23 @@ def update_idea_status(user, idea_id):
     )
     db.session.add(history)
     db.session.commit()
+    try:
+        from app.services.notifications import emit
+
+        emit(
+            idea.instance_id,
+            "idea_update",
+            "idea",
+            idea.id,
+            {
+                "reference_code": idea.reference_code,
+                "old_status": old_status.value,
+                "new_status": idea.status.value,
+            },
+            actor_id=user.id,
+        )
+    except Exception:
+        current_app.logger.exception("idea_status_notification_failed")
 
     return api_ok(
         {

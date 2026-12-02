@@ -47,6 +47,43 @@ def test_emit_skips_actor_and_respects_subscriptions(app):
         )
 
 
+def test_status_change_and_release_emit_events(app, client):
+    from app.models import Idea, IdeaStatus
+
+    inst_id, owner_id, other_id = _instance(app)
+    with app.app_context():
+        idea = Idea(
+            reference_code="IDEA-N9",
+            prompt_title="Notify me",
+            raw_content="content",
+            status=IdeaStatus.SPARK,
+            instance_id=inst_id,
+        )
+        db.session.add(idea)
+        db.session.commit()
+        idea_id, headers = str(idea.id), login(client, "notify-owner@t.test", inst_id)
+
+    res = client.patch(
+        f"/api/v1/ideas/{idea_id}/status",
+        json={"status": "SCOPE"},
+        headers=headers,
+    )
+    assert res.status_code == 200, res.get_json()
+    with app.app_context():
+        assert Notification.query.filter_by(event_type="idea_update").count() == 1
+
+    res = client.post(
+        f"/api/v1/ideas/{idea_id}/releases",
+        json={"name": "v1"},
+        headers=headers,
+    )
+    assert res.status_code == 201, res.get_json()
+    with app.app_context():
+        release_note = Notification.query.filter_by(event_type="new_release").one()
+        assert release_note.payload["parent_idea_id"] == idea_id
+        assert release_note.recipient_id == other_id
+
+
 def test_inbox_and_subscription_endpoints(app, client):
     inst_id, _actor_id, other_id = _instance(app)
     with app.app_context():

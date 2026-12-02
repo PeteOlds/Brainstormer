@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.123.0 · **Date:** 2026-12-01 · **Branch:** `main`
+**Version:** 0.124.0 · **Date:** 2026-12-01 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -11,6 +11,7 @@ Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decision
 - Every item has a **unique ID** (`RM-xxx`) that must not be reused. When scope changes, update the item; when shipped, remove it and add a release note.
 - Items are grouped into **phased releases** (`R1`, `R2`, …). Phases are delivery targets, not deadlines: items may move between phases, but the ID stays the same.
 - Status: `planned` (default), `in-progress`, or `blocked` (with blocker noted).
+- A feature is not complete until it has a usable UI. API-only delivery needs an explicit exemption in the item notes (D-13).
 
 ---
 
@@ -188,6 +189,17 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **BUG.091** — Artefact text extraction includes typed screen/entity/endpoint specs so Design docs with empty prose still index. Issue: #117 *(v0.118.3)*
 - **BUG.092** — `pr_checks_report.py` falls back to HEAD with a clear message when the current branch has no PR, and reports unknown PR numbers plainly. Issue: #123 *(v0.118.6)*
 - **BUG.093** — The PR check report no longer lists Running or Queued jobs as failures. Issue: #125 *(v0.118.7)*
+- **BUG.094** — Instance switching is available from the account menu on every page. Issue: #127 *(v0.118.8)*
+- **BUG.095** — Instance-scoped SITE_ADMIN users see the Admin menu; site-only pages stay gated. Issue: #127 *(v0.118.8)*
+- **REQ.052** — Versioned idea documents, seeded from builds, editable in situ and exportable. Issue: #133 *(v0.121.0)*
+- **REQ.054** — Paid instances can upload a logo, icon and stylesheet. Issue: #131 *(v0.120.0)*
+- **REQ.055** — Paid instances can upload a markdown design guide. Issue: #131 *(v0.120.0)*
+- **REQ.058** — Gherkin user stories action with versioned editing and downstream context injection. Issue: #135 *(v0.122.0)*
+- **REQ.059** — Pre-Mortem analysis action. Issue: #129 *(v0.119.0)*
+- **REQ.060** — Inversion audit action. Issue: #129 *(v0.119.0)*
+- **REQ.061** — Mom Test critique action. Issue: #129 *(v0.119.0)*
+- **REQ.062** — In-app notifications with subscriptions, unread badge and deep links. Issues: #137, #139 *(v0.123.0–v0.124.0)*
+- **REQ.063** — Site Admin instances page at `/admin/instances` using the existing APIs. Issue: #140 *(v0.124.0)*
 - **BUG.094** — Instance switching is available from the account menu on every page, with one shared entry path for picker and deep links. Issue: #127 *(v0.118.8)*
 - **BUG.095** — Instance-scoped SITE_ADMIN users now see the Admin menu; site-only pages remain gated. Issue: #127 *(v0.118.8)*
 - **REQ.001** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*
@@ -286,3 +298,4 @@ Standing decisions that constrain delivery (do not relitigate without cause). Hi
 - **D-10 Refactor strategy:** keep brainstormer's layer-based Flask layout; decompose oversized modules incrementally, never reorganise into feature folders.
 - **D-11 GitHub flow:** `main` is protected and PR-only; work happens on short-lived issue-scoped branches in worktrees and lands via squash merge. The project Git rules override the global agent defaults.
 - **D-12 Deployment safety:** deploy credentials are short-lived and per-instance, never baked into repos or images; data volumes stay outside deployed artefacts. Every upgrade requires a verified backup and restore, health-gated promotion, automatic rollback, and expand/contract migrations. Spend is capped with soft and hard limits.
+- **D-13 UI completeness:** a feature is not done until the relevant user can use it through the app. API-only delivery is acceptable only when the item explicitly records an exemption.
