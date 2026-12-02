@@ -723,6 +723,102 @@ def promote_build_version(user, idea_id, version):
     return api_ok({"version": new_version, "written": len(written), "removed": removed})
 
 
+@bp.route("/ideas/<uuid:idea_id>/documents", methods=["GET"])
+@token_required
+def list_idea_documents(user, idea_id):
+    """Current generated documents for an idea."""
+    from app.models import IdeaDocument
+
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    rows = (
+        IdeaDocument.query.filter_by(idea_id=idea.id, is_current=True)
+        .order_by(IdeaDocument.kind)
+        .all()
+    )
+    return api_ok({"documents": [row.to_dict() for row in rows]})
+
+
+@bp.route("/ideas/<uuid:idea_id>/documents/<kind>", methods=["GET", "PUT"])
+@token_required
+def idea_document(user, idea_id, kind):
+    """Read or edit a document. Edits append a version."""
+    from app.models import IdeaDocument
+
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    row = IdeaDocument.query.filter_by(
+        idea_id=idea.id, kind=kind.upper(), is_current=True
+    ).first()
+    if row is None:
+        return api_error("Unknown document.", status_code=404)
+    if request.method == "GET":
+        return api_ok({"document": row.to_dict()})
+    body = request.get_json(silent=True) or {}
+    content = body.get("content")
+    if not isinstance(content, dict) or not str(content.get("markdown") or "").strip():
+        return api_error("content.markdown is required.", status_code=400)
+    previous = IdeaDocument.query.filter_by(
+        idea_id=idea.id, kind=row.kind, version=row.version
+    ).first()
+    if previous is not None:
+        previous.is_current = False
+    db.session.add(
+        IdeaDocument(
+            instance_id=idea.instance_id,
+            idea_id=idea.id,
+            kind=row.kind,
+            version=row.version + 1,
+            is_current=True,
+            content={"markdown": str(content["markdown"])[:60000]},
+            created_by_id=user.id,
+            updated_by_id=user.id,
+        )
+    )
+    db.session.commit()
+    return api_ok({"version": row.version + 1})
+
+
+@bp.route("/ideas/<uuid:idea_id>/documents/<kind>/versions", methods=["GET"])
+@token_required
+def idea_document_versions(user, idea_id, kind):
+    from app.models import IdeaDocument
+
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    rows = (
+        IdeaDocument.query.filter_by(idea_id=idea.id, kind=kind.upper())
+        .order_by(IdeaDocument.version.desc())
+        .all()
+    )
+    return api_ok({"versions": [row.to_dict() for row in rows]})
+
+
+@bp.route("/ideas/<uuid:idea_id>/documents/<kind>/export", methods=["GET"])
+@token_required
+def export_idea_document(user, idea_id, kind):
+    from app.services.idea_documents import document_markdown
+
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    from app.models import IdeaDocument
+
+    row = IdeaDocument.query.filter_by(
+        idea_id=idea.id, kind=kind.upper(), is_current=True
+    ).first()
+    if row is None:
+        return api_error("Unknown document.", status_code=404)
+    return api_ok({"markdown": document_markdown(row), "kind": row.kind})
+
+
 @bp.route("/ideas/<uuid:idea_id>/build-verification", methods=["GET"])
 @token_required
 def build_verification(user, idea_id):

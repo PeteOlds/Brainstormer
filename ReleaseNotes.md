@@ -13,6 +13,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.121.0 — 2026-12-02
+
+### Features
+- REQ.052 (#133): each idea now has versioned documents — README, feature list, user guide, operator guide, API guide and data model. They are seeded from the stored Design doc and build runbook when a build is written, can be edited in situ (each edit appends a version), and export as Markdown from the Build tab. Regeneration updates the current version instead of creating a duplicate.
+- Added migration `tt8c9d0e1f2a` (`idea_documents`). Apply with `flask db upgrade` before deploying.
+
+---
+
 ## v0.120.0 — 2026-12-02
 
 ### Features

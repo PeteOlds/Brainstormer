@@ -623,6 +623,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           _copyableLine(context, 'Port', runbook['port']?.toString() ?? ''),
         ],
         const SizedBox(height: AppSpacing.md),
+        _documentsSection(context, detail.idea.id),
+        const SizedBox(height: AppSpacing.md),
         _verificationSection(context, detail.idea.id),
         const SizedBox(height: AppSpacing.md),
         _managedAppSection(context, detail),
@@ -1379,6 +1381,131 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     } catch (e) {
       if (mounted) {
         messenger.showSnackBar(SnackBar(content: Text('Restore failed: $e')));
+      }
+    }
+  }
+
+  // ---------- Generated documents ----------
+
+  Widget _documentsSection(BuildContext context, String ideaId) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: ref.read(ideasRepositoryProvider).documents(ideaId),
+      builder: (ctx, snap) {
+        final docs = snap.data ?? const [];
+        if (snap.hasError) {
+          return Text('Documents unavailable: ${snap.error}');
+        }
+        if (docs.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Documents', style: Theme.of(ctx).textTheme.titleSmall),
+            for (final doc in docs)
+              ListTile(
+                dense: true,
+                key: ValueKey('doc_${doc['kind']}'),
+                title: Text(doc['kind']?.toString() ?? ''),
+                subtitle: Text('v${doc['version']}'),
+                trailing: Wrap(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      tooltip: 'Edit',
+                      onPressed: () => _editDocument(ctx, ideaId, doc),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.download_outlined, size: 18),
+                      tooltip: 'Export Markdown',
+                      onPressed: () => _exportDocument(ctx, ideaId, doc),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _editDocument(
+    BuildContext context,
+    String ideaId,
+    Map<String, dynamic> doc,
+  ) async {
+    final kind = doc['kind'].toString();
+    final repo = ref.read(ideasRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final current = await repo.document(ideaId, kind);
+    if (!context.mounted) return;
+    final controller = TextEditingController(
+      text: (current['content'] as Map?)?['markdown']?.toString() ?? '',
+    );
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Edit $kind'),
+        content: SizedBox(
+          width: 600,
+          height: 400,
+          child: TextField(
+            controller: controller,
+            maxLines: null,
+            expands: true,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (saved != true) return;
+    try {
+      final version = await repo.saveDocument(ideaId, kind, controller.text);
+      if (mounted) messenger.showSnackBar(SnackBar(content: Text('Saved v$version')));
+      setState(() {});
+    } catch (e) {
+      if (mounted) messenger.showSnackBar(SnackBar(content: Text('Save failed: $e')));
+    }
+  }
+
+  Future<void> _exportDocument(
+    BuildContext context,
+    String ideaId,
+    Map<String, dynamic> doc,
+  ) async {
+    final kind = doc['kind'].toString();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final markdown = await ref
+          .read(ideasRepositoryProvider)
+          .exportDocument(ideaId, kind);
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('$kind (Markdown)'),
+          content: SizedBox(
+            width: 600,
+            child: SingleChildScrollView(child: SelectableText(markdown)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('Export failed: $e')));
       }
     }
   }

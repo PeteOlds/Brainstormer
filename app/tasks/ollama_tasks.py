@@ -620,6 +620,13 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
         target=build_target.name,
         files=len(written),
     )
+    # Refresh the idea's exported documents from what was actually written.
+    try:
+        from app.services.idea_documents import seed_documents
+
+        seed_documents(idea, runbook)
+    except Exception:
+        logger.warning("idea_documents_seed_failed", idea_id=str(idea.id))
     try:
         from app.services.embedding_service import index_artefact
 
