@@ -845,8 +845,10 @@ def upsert_managed_app(user, instance_id):
 @token_required
 def start_managed_app_route(user, instance_id, app_id):
     """Enqueue the (slow) bring-up: venv setup, install, launch, record."""
+    from celery import chain
+
     from app.models import ManagedApp
-    from app.tasks.supervision_tasks import start_managed_app
+    from app.tasks.supervision_tasks import start_managed_app, verify_build
 
     instance, err = _require_instance_admin(user, instance_id)
     if err:
@@ -899,12 +901,12 @@ def start_managed_app_route(user, instance_id, app_id):
     )
     db.session.add(run)
     db.session.commit()
-    start_managed_app.apply_async(
-        args=[str(row.id), str(run.id)],
-        queue="default",
-        soft_time_limit=1500,
-        time_limit=1620,
-    )
+    chain(
+        start_managed_app.s(str(row.id), str(run.id)).set(
+            queue="default", soft_time_limit=1500, time_limit=1620
+        ),
+        verify_build.si(str(row.idea_id), str(row.target_id)).set(queue="default"),
+    ).apply_async()
     return api_ok({"app": _managed_live(row)}, status_code=202)
 
 

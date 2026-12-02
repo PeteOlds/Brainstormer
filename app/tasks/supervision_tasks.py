@@ -326,17 +326,36 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         version_row, target, idea.reference_code
     )
     if spec_err:
+        from app.services.verification_guide import classify_failure
+
         verification = {
             "state": "failed",
             "message": spec_err,
             "log_tail": None,
             "checked_at": _now().isoformat(),
         }
+        verification.update(classify_failure(str(spec_err)))
         version_row.result_data = {
             **(version_row.result_data or {}),
             "verification": verification,
         }
         db.session.commit()
+        try:
+            from app.services.notifications import emit
+
+            emit(
+                idea.instance_id,
+                "verification_failed",
+                "idea",
+                idea.id,
+                {
+                    "reference_code": idea.reference_code,
+                    "failure_kind": verification.get("failure_kind"),
+                    "message": str(spec_err)[:200],
+                },
+            )
+        except Exception:
+            logger.warning("verification_notify_failed", idea_id=str(idea.id))
         return "failed"
 
     app_row = ManagedApp.query.filter_by(idea_id=idea.id, target_id=target.id).first()
@@ -385,10 +404,31 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         "log_tail": log_tail,
         "checked_at": _now().isoformat(),
     }
+    if state == "failed":
+        from app.services.verification_guide import classify_failure
+
+        verification.update(classify_failure(str(message), log_tail))
     version_row.result_data = {
         **(version_row.result_data or {}),
         "verification": verification,
     }
     db.session.commit()
     logger.info("build_verified", idea_id=str(idea.id), state=state)
+    if state == "failed":
+        try:
+            from app.services.notifications import emit
+
+            emit(
+                idea.instance_id,
+                "verification_failed",
+                "idea",
+                idea.id,
+                {
+                    "reference_code": idea.reference_code,
+                    "failure_kind": verification.get("failure_kind"),
+                    "message": str(message)[:200],
+                },
+            )
+        except Exception:
+            logger.warning("verification_notify_failed", idea_id=str(idea.id))
     return state

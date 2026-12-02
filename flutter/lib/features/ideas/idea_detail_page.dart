@@ -597,6 +597,19 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
               child: const Text('Write files'),
             ),
           ],
+          if (selected.output?['dependency_warnings'] is List &&
+              (selected.output!['dependency_warnings'] as List).isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              color: Colors.amber.shade50,
+              child: Text(
+                'Dependency warnings: '
+                '${(selected.output!['dependency_warnings'] as List).join('; ')}',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ],
           if (selected.output?['write_report'] != null) ...[
             const SizedBox(height: AppSpacing.md),
             Text('Write report', style: Theme.of(context).textTheme.titleSmall),
@@ -1512,6 +1525,50 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
 
   // ---------- Build verification ----------
 
+  Future<void> _applyBuildFix(
+    BuildContext context,
+    String ideaId,
+    List<String> lines,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Apply compatible requirements?'),
+        content: SingleChildScrollView(
+          child: Text(
+            'This writes the following lines to the generated requirements.txt '
+            'files, then re-runs verification:\n\n${lines.join('\n')}',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Apply'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref.read(ideasRepositoryProvider).applyBuildFix(ideaId);
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Fix applied; verification queued.')),
+        );
+        setState(() {});
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('Fix failed: $e')));
+      }
+    }
+  }
+
   Widget _verificationSection(BuildContext context, String ideaId) {
     return FutureBuilder<Map<String, dynamic>>(
       future: ref.read(ideasRepositoryProvider).buildVerification(ideaId),
@@ -1541,20 +1598,96 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 ),
               ],
             ),
-            if (data['message'] != null)
-              Text(data['message'].toString(),
-                  style: Theme.of(context).textTheme.bodySmall),
+            if (data['cause'] != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Text(
+                  'What happened: ${data['cause']}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            if (data['next_steps'] is List &&
+                (data['next_steps'] as List).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('What to do next:',
+                        style: Theme.of(context).textTheme.bodySmall),
+                    for (final step in data['next_steps'] as List)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Text('• $step',
+                            style: Theme.of(context).textTheme.bodySmall),
+                      ),
+                  ],
+                ),
+              ),
+            if (state == 'failed')
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    if (data['suggested_requirements'] is List &&
+                        (data['suggested_requirements'] as List).isNotEmpty)
+                      TextButton.icon(
+                        key: const Key('apply_build_fix'),
+                        icon: const Icon(Icons.build_outlined, size: 16),
+                        label: const Text('Apply compatible requirements'),
+                        onPressed: () => _applyBuildFix(
+                          ctx,
+                          ideaId,
+                          List<String>.from(
+                            data['suggested_requirements'] as List,
+                          ),
+                        ),
+                      ),
+                    TextButton.icon(
+                      key: const Key('copy_build_fix'),
+                      icon: const Icon(Icons.copy, size: 16),
+                      label: const Text('Copy fix'),
+                      onPressed: () {
+                        final lines = data['suggested_requirements'] is List
+                            ? List<String>.from(data['suggested_requirements'] as List)
+                            : <String>[];
+                        if (lines.isNotEmpty) {
+                          Clipboard.setData(ClipboardData(text: lines.join('\n')));
+                        }
+                      },
+                    ),
+                    TextButton.icon(
+                      key: const Key('reverify_build'),
+                      icon: const Icon(Icons.refresh, size: 16),
+                      label: const Text('Re-verify'),
+                      onPressed: () async {
+                        await ref
+                            .read(ideasRepositoryProvider)
+                            .reverifyBuild(ideaId);
+                        if (ctx.mounted) setState(() {});
+                      },
+                    ),
+                  ],
+                ),
+              ),
             if (data['log_tail'] != null &&
                 data['log_tail'].toString().isNotEmpty)
-              Container(
-                margin: const EdgeInsets.only(top: AppSpacing.xs),
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: SelectableText(
-                  data['log_tail'].toString(),
-                  style: const TextStyle(
-                      fontFamily: 'monospace', fontSize: 11),
-                ),
+              ExpansionTile(
+                key: const Key('verification_log'),
+                title: const Text('Log tail',
+                    style: TextStyle(fontSize: 12)),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    child: SelectableText(
+                      data['log_tail'].toString(),
+                      style: const TextStyle(
+                          fontFamily: 'monospace', fontSize: 11),
+                    ),
+                  ),
+                ],
               ),
           ],
         );

@@ -91,6 +91,8 @@ def render_agents_md(files: list[dict], target_name: str | None = None) -> str:
         "- Validate inputs and outputs at boundaries; never trust prose as a contract.",
         "- Add or run a fast test for every change before declaring it done.",
         "- Preserve working screens and routes when fixing a single feature.",
+        "- Pin compatible dependency versions: Flask 2.0.x needs Werkzeug <3; "
+        "prefer Flask >=3 with Werkzeug >=3 and SQLAlchemy >=2 on Python 3.12.",
         "",
     ]
     return "\n".join(lines)

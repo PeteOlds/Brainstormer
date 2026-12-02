@@ -120,6 +120,14 @@ class IdeasRepository {
   }
 
   /// Boot/smoke result for the currently written build version.
+  Future<void> reverifyBuild(String id) async {
+    await api.post('/api/v1/ideas/$id/build-verification/verify');
+  }
+
+  Future<void> applyBuildFix(String id) async {
+    await api.post('/api/v1/ideas/$id/build-verification/fix');
+  }
+
   Future<Map<String, dynamic>> buildVerification(String id) async {
     final data = await api.get('/api/v1/ideas/$id/build-verification');
     return Map<String, dynamic>.from(data as Map<String, dynamic>);

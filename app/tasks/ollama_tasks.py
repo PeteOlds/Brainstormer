@@ -562,7 +562,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     # Ensure the app has a root route so "Open app" doesn't 404 for
     # non-technical users. Only inject if no existing root route.
     _inject_root_route(manifest_files)
-    _ensure_requirements(manifest_files)
+    write_warnings = _ensure_requirements(manifest_files) or []
     try:
         written, skipped = write_manifest(
             build_root,
@@ -574,6 +574,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     report = [f"wrote {w['path']} ({w['bytes']} B)" for w in written]
     report += [f"skipped {s['path']}: {s['reason']}" for s in skipped]
     report += port_report
+    report += [f"dependency warning: {warning}" for warning in write_warnings]
     # Seed the Test tab from what was actually written (the model's checks
     # plus deterministic UI/endpoint coverage). Nested transaction: a
     # seeding failure must never roll back a good build.
@@ -1374,6 +1375,7 @@ def run_secondary_action(
         # BUILD_CODE gets a deterministic contract before a preview is stored:
         # a server-authored AGENTS.md plus mechanical lint. A model-produced
         # AGENTS.md is never trusted — it is replaced with the derived one.
+        dep_warnings: list[str] = []
         if action_type == "BUILD_CODE":
             from app.schemas.ollama_schemas import BuildFile
             from app.services.build_agents import render_agents_md
@@ -1383,6 +1385,12 @@ def run_secondary_action(
             )
 
             draft_files = [f.model_dump() for f in validated.files]
+            from app.services.build_dependencies import repair_requirements
+
+            for f in validated.files:
+                if str(f.path).endswith("requirements.txt"):
+                    fixed, dep_warnings = repair_requirements(f.content or "")
+                    f.content = fixed
             try:
                 validated.build_stage = int(
                     (extra_context or {}).get("build_stage") or 1
@@ -1430,12 +1438,15 @@ def run_secondary_action(
         next_version = max([r.version for r in current], default=0) + 1
         for r in current:
             r.is_current = False
+        result_data = validated.model_dump()
+        if action_type == "BUILD_CODE" and dep_warnings:
+            result_data["dependency_warnings"] = dep_warnings
         result = SecondaryActionResult(
             idea_id=idea.id,
             action_type=action_type,
             model_used=model,
             provider_used=provider,
-            result_data=validated.model_dump(),
+            result_data=result_data,
             version=next_version,
             is_current=True,
             answers=(
