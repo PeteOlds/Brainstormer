@@ -99,7 +99,8 @@ def test_stage_crud_and_validation(app, client):
     with app.app_context():
         assert resolve_stage(uuid_parse(iid), "SPARK")["temperature"] == 0.2
         assert resolve_stage(uuid_parse(iid), "SPARK")["num_ctx"] == 8192
-        assert resolve_stage(uuid_parse(iid), "MAP") == {}
+        resolved = resolve_stage(uuid_parse(iid), "MAP")
+        assert resolved == {"guidelines": ["Guide_Autonomous"]}
 
 
 def uuid_parse(value):

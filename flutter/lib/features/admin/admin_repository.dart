@@ -142,6 +142,10 @@ class AdminRepository {
   }
 
   /// Per-stage AI defaults. Stages without a row inherit provider settings.
+  Future<void> applyAutonomousDefaults(String instanceId) async {
+    await api.put('/api/v1/instances/$instanceId/stage-config/autonomous');
+  }
+
   Future<List<Map<String, dynamic>>> stageConfigs(String instanceId) async {
     final data = await api.get(
       '/api/v1/instances/$instanceId/stage-config',

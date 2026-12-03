@@ -8,8 +8,24 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 ## How to add an entry
 
 1. Add a new section at the top: `## vX.Y.Z — YYYY-MM-DD`.
-2. List **Features** and **Bug fixes** (omit a subsection if empty). Note breaking changes clearly.
-3. Keep entries factual and user-facing; link issues/IDs where helpful.
+2. Group entries under **Features**, **Bug fixes**, **Breaking changes**, **Documentation** and **Deployment** (omit empty sections). Link issue/IDs.
+3. For each change, include:
+   - **What changed** in plain language.
+   - **Why** it was needed — the user-visible problem or risk it removes.
+   - **What the user now sees or does** — the screen, button, message, API or config key involved.
+   - **Migration or configuration notes** — env vars, `flask db upgrade`, entitlements, prompts or settings to apply, and whether an action is automatic.
+   - **Verification** — which checks or observed result prove it works.
+4. Call out anything deferred, superseded or still manual. Do not leave a bare one-line change description.
+
+---
+
+## v0.126.0 — 2026-12-03
+
+### Features
+- **REQ.065 (#145) — autonomous agent defaults.** **What changed:** the shared `base`, `prd_doc`, `design_doc` and `strict_retry` prompts now include an AUTONOMOUS RUNS block telling the model to resolve ambiguity with an explicit assumption and never ask a question. A new adopted guideline, `Guide_Autonomous.md`, captures the same rules plus typed output, small verified slices, dependency pinning and trust-in-checks. `resolve_stage()` returns `Guide_Autonomous` as a default guideline for every instance, and Instance Settings → Phase defaults has an **Apply autonomous defaults to all stages** button. **Why:** unattended runs previously stalled on `open_questions` that no human could answer, and each stage needed manual guideline selection. **What the user now sees:** runs proceed without waiting, assumptions are recorded in the document, and one button configures all five stages while preserving provider/model choices. **Configuration:** defaults come from `DEFAULT_STAGE_GUIDELINES` (`Guide_Autonomous` by default; colon-separated env override). Site Admins can refine the wording in Admin → Internal AI Prompts; no migration is required. **Verification:** prompt and guideline tests, stage-resolution tests with an existing stage override, and an API test applying defaults to all five stages.
+
+### Documentation
+- **Release-note format is now richer.** **What changed:** the "How to add an entry" instructions require what changed, why, what the user sees or does, migration/config notes, and verification for every item; deferred or manual work must be called out. **Why:** one-line entries did not explain the value or the follow-up action needed after an upgrade. **What the user now sees:** longer, scannable release entries with explicit operational notes. **Verification:** this entry follows the new format.
 
 ---
 

@@ -31,6 +31,7 @@ Each guide carries a status header:
 | `Policy_Privacy.md` | Template (placeholder) | No — placeholder text; tailor + legal review before any release relies on it (required gate before any hosted-AI or social-login rollout per `PRD_V2.md` §12) |
 | `Guide_Flutter.md` | Adopted | Yes — the `flutter/` client (Riverpod, dumb widgets, tokens) |
 | `Guide_UITesting.md` | Adopted | Yes — pytest owns API behaviour; widget/golden/integration in `flutter/test/` |
+| `Guide_Autonomous.md` | Adopted | Yes — default guideline for unattended runs; no questions, typed output, verified results |
 | `Guide_SocialLogin.md` | Adopted-for-V2 (Template otherwise) | V2 only — social login + multi-tenancy per `PRD_V2.md` §4; no social login in V1 |
 | `Guide_MultiTenantAIConnectivity.md` | Adopted-for-V2 (Template otherwise) | V2 only — proxy, virtual keys, budgets per `PRD_V2.md` §7; V1 calls local Ollama directly |
 | `Guide_SecuringWithSSL.md` | Adopted | Yes — local self-signed TLS and production certificate guidance |

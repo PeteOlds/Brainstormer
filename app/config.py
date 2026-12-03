@@ -192,6 +192,14 @@ class Config:
 
     # Prompt Templates
     PROMPT_TEMPLATES_DIR = "app/prompt_templates"
+    # Guideline applied to every stage unless an admin removes it. Keeps
+    # unattended runs self-contained (no questions, typed output, verified
+    # results) without requiring per-stage configuration.
+    DEFAULT_STAGE_GUIDELINES = [
+        name.strip()
+        for name in get_env("DEFAULT_STAGE_GUIDELINES", "Guide_Autonomous").split(":")
+        if name.strip()
+    ]
 
 
 class DevelopmentConfig(Config):
