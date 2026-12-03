@@ -1222,10 +1222,11 @@ class _BrandingTabState extends ConsumerState<_BrandingTab> {
                 .read(apiClientProvider)
                 .get('/api/v1/instances/${widget.instanceId}/branding')
             as Map<String, dynamic>;
-    if (mounted)
+    if (mounted) {
       setState(
         () => _branding = data['branding'] as Map<String, dynamic>? ?? {},
       );
+    }
   }
 
   Future<void> _upload(String field, List<String> extensions) async {
