@@ -19,6 +19,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.126.1 — 2026-12-03
+
+### Documentation
+- **Next-ID placeholders in the roadmap.** **What changed:** `docs/ROADMAP.md` now keeps one blank row for the next usable BUG and REQ IDs (currently BUG.097 and REQ.066) and a rule to refresh the reserve whenever a row is filled. **Why:** new items were repeatedly added with placeholder IDs such as `REQ` or `BUG.0`, which then needed renumbering. **What the user now sees:** two ready-to-fill rows in Release Unassigned and a one-line rule in "How to use this roadmap". **Configuration:** none — IDs are never reused, so filling a row means adding the next free number. **Verification:** version sync and the standard guardrails; no schema change.
+
+---
+
 ## v0.126.0 — 2026-12-03
 
 ### Features
