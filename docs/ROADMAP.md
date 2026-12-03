@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.127.0 · **Date:** 2026-12-01 · **Branch:** `main`
+**Version:** 0.127.1 · **Date:** 2026-12-01 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -53,15 +53,22 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 ## Release Unassigned — no phase
 
-| ID       | Item               | Notes / acceptance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| -------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| RM-040.1 | **Default Guides** | HOLD<br>Site Administrator should be able to configure default Guides for each phase, and this will apply across all instances.  On first configuration, this should be copied to all instances.  Instance administrator should be able to Guides should be                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| RM050    | Updated README     | HOLD                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| BUG.010  |                    | HOLD<br>If AI Provider Spend tab is different from AI Providers / Configure / Monthly budgets, then remove the duplication                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| BUG.070  |                    | HOLD<br>On the Admin Panel, update the System settings tile to read "System Settings Platform, location, build location" (old BUG.001 was reused for a different fix)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| BUG.097  |                    |                                                                                                                                                                                                                                                                                                                |
-| REQ.066  |                    |                                                                                                                                                                                                                                                                                                                |
-|          |                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ID | Status | Item | Notes / acceptance |
+| --- | --- | --- | --- |
+| RM-040.1 | HOLD | **Default Guides** | Site Administrator should be able to configure default Guides for each phase, and this will apply across all instances. On first configuration, this should be copied to all instances. Instance administrator should be able to Guides should be |
+| RM050 | HOLD | **Updated README** | HOLD |
+| BUG.010 | HOLD | **Spend/budget tab duplication** | If AI Provider Spend tab is different from AI Providers / Configure / Monthly budgets, then remove the duplication |
+| BUG.070 | HOLD | **System settings tile wording** | On the Admin Panel, update the System settings tile to read "System Settings Platform, location, build location" (old BUG.001 was reused for a different fix) |
+| REQ.066 | planned | **Bookmark issues** | Ability to bookmark ISSUES — automatically set all notifications; show shortcuts on the dashboard. |
+| REQ.069 | planned | **Gmail connection** | Optional capability for Site admin to connect to gmail. |
+| REQ.070 | planned | **Slack/email notifications** | Send notifications via Slack or email. |
+| REQ.071 | planned | **Password resets via email** | Send password resets via email. |
+| REQ.072 | planned | **Invites via email** | Send invites via email. |
+| REQ.073 | planned | **Guardrails** | Guardrails. |
+| REQ.074 | planned | **Cost and tokens per instance** | Cost and tokens per instance. |
+| REQ.075 | planned | **Cost and tokens per release** | Cost and tokens per release. |
+| BUG.099 | planned | | |
+| REQ.078 | planned | | |
 
 ---
 
@@ -212,6 +219,14 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **REQ.068** — Site-admin People page lists users by site and sites by users with password reset. Issue: #149 *(v0.127.0)*
 - **REQ.076** — User stories use numbered US1/AC1 format in the prompt, schema and Markdown renderer. Issue: #150 *(v0.127.0)*
 - **REQ.077** — Profile page edits name, email and avatar through /me/settings and /me/avatar. Issue: #150 *(v0.127.0)*
+- **REQ.066** — Bookmark issues: automatically set all notifications and show shortcuts on the dashboard. *(outstanding)*
+- **REQ.069** — Optional capability for Site admin to connect to Gmail. *(outstanding)*
+- **REQ.070** — Send notifications via Slack or email. *(outstanding)*
+- **REQ.071** — Send password resets via email. *(outstanding)*
+- **REQ.072** — Send invites via email. *(outstanding)*
+- **REQ.073** — Guardrails. *(outstanding)*
+- **REQ.074** — Cost and tokens per instance. *(outstanding)*
+- **REQ.075** — Cost and tokens per release. *(outstanding)*
 - **BUG.094** — Instance switching is available from the account menu on every page, with one shared entry path for picker and deep links. Issue: #127 *(v0.118.8)*
 - **BUG.095** — Instance-scoped SITE_ADMIN users now see the Admin menu; site-only pages remain gated. Issue: #127 *(v0.118.8)*
 - **REQ.001** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*

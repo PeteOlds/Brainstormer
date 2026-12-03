@@ -19,6 +19,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.127.1 — 2026-12-03
+
+### Documentation
+- **Close out v0.127.0 roadmap work.** **What changed:** BUG.097, BUG.098, REQ.067, REQ.068, REQ.076 and REQ.077 were removed from Release Unassigned because they shipped in v0.127.0; the ID index entries remain. **Why:** the roadmap is outstanding work only, and the shipped rows were still present with their original acceptance text. **What the user now sees:** a cleaner roadmap with the next free IDs ready to fill. **Configuration:** none. **Verification:** version sync and standard guardrails; no schema change.
+- **Outstanding email and notification work is now visible.** **What changed:** REQ.066 and REQ.069–REQ.075 (Gmail connection, Slack/email notifications, password resets via email, invites via email, guardrails, and cost/tokens per instance and release) were committed to `main` for the first time — they previously existed only in an uncommitted working tree. The Release Unassigned table was reformatted from three columns padded to 2,500 characters into the same four-column layout as the phased tables, with a Status, a short Item label and the original acceptance text. The eight outstanding IDs were added to the ID index, and the blank reserve rows are BUG.099 and REQ.078. **Why:** the rows were effectively invisible in the rendered Markdown and absent from the merged roadmap, so incomplete email/password-reset work looked like it had been dropped. **What the user now sees:** REQ.069–REQ.075 listed plainly near the end of the roadmap, with meaningful titles rather than empty Item cells. **Configuration:** none — no work is marked done. **Verification:** the roadmap row and ID index lists were checked directly; version sync and standard guardrails pass.
+
+---
+
 ## v0.127.0 — 2026-12-03
 
 ### Features
@@ -32,7 +40,7 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 - **REQ.067 (#149) — instance details editing.** **What changed:** Free/Paid is now a Paid switch (off = free), renewal date is a future-only date picker, and amount paid is currency-formatted. **Why:** the old wording and free-text date were ambiguous and accepted past dates. **What the user now sees:** clearer save dialog and a 400 for past renewal dates. **Verification:** API test for past-date rejection and Flutter analyze.
 
 ### Documentation
-- Roadmap ID index updated for all six items; the duplicate blank BUG.097 row and ID reserve will be refreshed in the bookkeeping commit.
+- Roadmap ID index updated for all six items; the shipped rows are removed in v0.127.1 and the duplicate blank BUG.097 row was replaced by the BUG.099 reserve.
 
 ---
 
