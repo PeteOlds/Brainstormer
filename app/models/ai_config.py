@@ -129,6 +129,15 @@ class AISpendLedger(db.Model):
     prompt_tokens = db.Column(db.Integer, default=0, nullable=False)
     completion_tokens = db.Column(db.Integer, default=0, nullable=False)
     cost_cents = db.Column(db.Integer, default=0, nullable=False)
+    # Set when the spend row came from a tracked prompt run (pipeline
+    # generation, secondary actions, chat) so usage can be rolled up per
+    # idea / release / provider / model.
+    run_id = db.Column(
+        GUID(),
+        db.ForeignKey("prompt_runs.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     created_at = db.Column(
         db.DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
@@ -140,6 +149,7 @@ class AISpendLedger(db.Model):
         return {
             "id": str(self.id),
             "instance_id": str(self.instance_id) if self.instance_id else None,
+            "run_id": str(self.run_id) if self.run_id else None,
             "provider": self.provider,
             "model": self.model,
             "prompt_tokens": self.prompt_tokens,

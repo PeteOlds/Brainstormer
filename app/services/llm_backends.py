@@ -51,6 +51,9 @@ class GenerationResult:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     cost_cents: int = 0
+    # Prompt run this generation belongs to (pipeline step, action or
+    # scheduled generation) so spend rows can be rolled up per idea.
+    run_id: Any = None
 
 
 def generate_for_prompt_stream(
@@ -102,23 +105,184 @@ def get_provider_config(instance_id: Any, provider: Any) -> Any:
     ).first()
 
 
-def instance_spend_cents(instance_id: Any, days: int = SPEND_WINDOW_DAYS) -> int:
+def instance_spend_cents(
+    instance_id: Any,
+    days: int = SPEND_WINDOW_DAYS,
+    provider: str | None = None,
+    model: str | None = None,
+) -> int:
+    """Rolling-window spend in cents, optionally scoped to one provider/model."""
     from app.extensions import db
     from app.models import AISpendLedger
 
     if instance_id is None:
         return 0
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-    total = (
-        db.session.query(AISpendLedger)
-        .filter(
-            AISpendLedger.instance_id == instance_id,
-            AISpendLedger.created_at >= cutoff,
-        )
-        .with_entities(func.coalesce(func.sum(AISpendLedger.cost_cents), 0))
-        .scalar()
+    query = db.session.query(AISpendLedger).filter(
+        AISpendLedger.instance_id == instance_id,
+        AISpendLedger.created_at >= cutoff,
     )
+    if provider:
+        query = query.filter(AISpendLedger.provider == provider)
+    if model:
+        query = query.filter(AISpendLedger.model == model)
+    total = query.with_entities(
+        func.coalesce(func.sum(AISpendLedger.cost_cents), 0)
+    ).scalar()
     return int(total or 0)
+
+
+def _spend_rows(
+    instance_id: Any, days: int, provider: str | None = None, model: str | None = None
+) -> list[Any]:
+    """Ledger rows in the spend window, optionally provider/model scoped."""
+    from app.extensions import db
+    from app.models import AISpendLedger
+
+    if instance_id is None:
+        return []
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    query = db.session.query(AISpendLedger).filter(
+        AISpendLedger.instance_id == instance_id,
+        AISpendLedger.created_at >= cutoff,
+    )
+    if provider:
+        query = query.filter(AISpendLedger.provider == provider)
+    if model:
+        query = query.filter(AISpendLedger.model == model)
+    return query.order_by(AISpendLedger.created_at.desc()).all()
+
+
+def _group_spend_rows(rows: list) -> dict:
+    """Group spend ledger rows into totals / by-provider / by-model buckets."""
+    totals = {"prompt_tokens": 0, "completion_tokens": 0, "cost_cents": 0}
+    by_provider: dict = {}
+    by_model: dict = {}
+    for row in rows or []:
+        pt = int(row.prompt_tokens or 0)
+        ct = int(row.completion_tokens or 0)
+        cents = int(row.cost_cents or 0)
+        totals["prompt_tokens"] += pt
+        totals["completion_tokens"] += ct
+        totals["cost_cents"] += cents
+        bucket = by_provider.setdefault(
+            row.provider,
+            {"prompt_tokens": 0, "completion_tokens": 0, "cost_cents": 0, "models": {}},
+        )
+        bucket["prompt_tokens"] += pt
+        bucket["completion_tokens"] += ct
+        bucket["cost_cents"] += cents
+        key = (row.provider, row.model)
+        m = by_model.setdefault(
+            key,
+            {
+                "provider": row.provider,
+                "model": row.model,
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "cost_cents": 0,
+            },
+        )
+        m["prompt_tokens"] += pt
+        m["completion_tokens"] += ct
+        m["cost_cents"] += cents
+        model_bucket = bucket["models"].setdefault(
+            row.model, {"prompt_tokens": 0, "completion_tokens": 0, "cost_cents": 0}
+        )
+        model_bucket["prompt_tokens"] += pt
+        model_bucket["completion_tokens"] += ct
+        model_bucket["cost_cents"] += cents
+    by_model_list = [
+        by_model[key] for key in sorted(by_model, key=lambda k: (str(k[0]), str(k[1])))
+    ]
+    return {
+        "prompt_tokens": totals["prompt_tokens"],
+        "completion_tokens": totals["completion_tokens"],
+        "cost_cents": totals["cost_cents"],
+        "by_provider": by_provider,
+        "by_model": by_model_list,
+    }
+
+
+def spend_breakdown(
+    instance_id: Any,
+    days: int = SPEND_WINDOW_DAYS,
+    provider: str | None = None,
+    model: str | None = None,
+) -> dict[str, Any]:
+    """Totals for one instance over a window, grouped per provider/model.
+
+    Returns:
+        {
+            "window_days": days,
+            "prompt_tokens": int,
+            "completion_tokens": int,
+            "cost_cents": int,
+            "by_provider": {provider: {"prompt_tokens": int, "completion_tokens": int, "cost_cents": int, "models": {model: {...}}}},
+            "by_model": [ {provider, model, prompt_tokens, completion_tokens, cost_cents} ... ],
+        }
+    """
+    from app.extensions import db
+    from app.models import AISpendLedger
+
+    rows = _spend_rows(instance_id, days, provider, model)
+    totals = {"prompt_tokens": 0, "completion_tokens": 0, "cost_cents": 0}
+    by_provider: dict[str, dict[str, Any]] = {}
+    by_model: dict[tuple[str, str], dict[str, Any]] = {}
+    for row in rows:
+        pt = int(row.prompt_tokens or 0)
+        ct = int(row.completion_tokens or 0)
+        cents = int(row.cost_cents or 0)
+        totals["prompt_tokens"] += pt
+        totals["completion_tokens"] += ct
+        totals["cost_cents"] += cents
+        bucket = by_provider.setdefault(
+            row.provider,
+            {"prompt_tokens": 0, "completion_tokens": 0, "cost_cents": 0, "models": {}},
+        )
+        bucket["prompt_tokens"] += pt
+        bucket["completion_tokens"] += ct
+        bucket["cost_cents"] += cents
+        mkey = (row.provider, row.model)
+        m = by_model.setdefault(
+            mkey,
+            {
+                "provider": row.provider,
+                "model": row.model,
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "cost_cents": 0,
+            },
+        )
+        m["prompt_tokens"] += pt
+        m["completion_tokens"] += ct
+        m["cost_cents"] += cents
+        bucket["models"][row.model] = {
+            "prompt_tokens": bucket["models"].get(row.model, {}).get("prompt_tokens", 0)
+            + pt,
+            "completion_tokens": bucket["models"]
+            .get(row.model, {})
+            .get("completion_tokens", 0)
+            + ct,
+            "cost_cents": bucket["models"].get(row.model, {}).get("cost_cents", 0)
+            + cents,
+        }
+    by_model_list = [
+        by_model[key] for key in sorted(by_model, key=lambda k: (str(k[0]), str(k[1])))
+    ]
+    return {
+        "window_days": days,
+        "prompt_tokens": totals["prompt_tokens"],
+        "completion_tokens": totals["completion_tokens"],
+        "cost_cents": totals["cost_cents"],
+        "by_provider": by_provider,
+        "by_model": by_model_list,
+    }
+
+
+def usage_breakdown(rows: list) -> dict:
+    """Group an arbitrary set of spend ledger rows into usage buckets."""
+    return _group_spend_rows(rows)
 
 
 def check_budget(config: Any) -> None:
@@ -153,6 +317,7 @@ def record_spend(
     prompt_tokens: int,
     completion_tokens: int,
     cost_cents: int,
+    run_id: Any = None,
 ) -> None:
     from app.extensions import db
     from app.models import AISpendLedger
@@ -166,6 +331,7 @@ def record_spend(
             prompt_tokens=int(prompt_tokens or 0),
             completion_tokens=int(completion_tokens or 0),
             cost_cents=int(cost_cents or 0),
+            run_id=run_id,
         )
     )
     db.session.flush()
@@ -441,6 +607,7 @@ def generate_for_prompt(
     timeout: float = 600.0,
     user_id: Any = None,
     json_mode: bool = True,
+    run_id: Any = None,
 ) -> GenerationResult:
     """Generate text for a prompt config, recording spend.
 
@@ -448,6 +615,9 @@ def generate_for_prompt(
     providers require an instance config with a key, pass the budget
     gate, and log spend afterwards. json_mode=False returns free prose
     (used by Chat); structured actions always use JSON mode.
+
+    run_id ties the spend row to a prompt run so usage can be rolled up
+    per idea, per release and per provider/model.
     """
     from app.services.ollama_client import OllamaClient
 
@@ -464,7 +634,16 @@ def generate_for_prompt(
                 options=options,
                 keep_alive=keep_alive,
             )
-            return GenerationResult(text=response["response"], model=model)
+            # Ollama reports token usage in the response body; keep it so
+            # local generations are counted (cost stays 0 — local models
+            # are not billed).
+            return GenerationResult(
+                text=response["response"],
+                model=model,
+                prompt_tokens=int(response.get("prompt_eval_count") or 0),
+                completion_tokens=int(response.get("eval_count") or 0),
+                run_id=run_id,
+            )
         finally:
             pass
     config = get_provider_config(prompt.instance_id, provider)
@@ -512,7 +691,11 @@ def generate_for_prompt(
                     keep_alive=keep_alive,
                 )
                 return GenerationResult(
-                    text=response["response"], model=config.degrade_model
+                    text=response["response"],
+                    model=config.degrade_model,
+                    prompt_tokens=int(response.get("prompt_eval_count") or 0),
+                    completion_tokens=int(response.get("eval_count") or 0),
+                    run_id=run_id,
                 )
             finally:
                 pass
@@ -576,6 +759,7 @@ def generate_for_prompt(
         result.prompt_tokens,
         result.completion_tokens,
         result.cost_cents,
+        run_id=run_id,
     )
     check_budget(config)
     return result

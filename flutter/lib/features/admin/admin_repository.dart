@@ -58,7 +58,10 @@ class AdminRepository {
   }
 
   /// One prompt's dashboard: idea pipeline, run outcomes, timings, trends.
-  Future<Map<String, dynamic>> promptStats(String promptId, {int days = 30}) async {
+  Future<Map<String, dynamic>> promptStats(
+    String promptId, {
+    int days = 30,
+  }) async {
     final data = await api.get(
       '/api/v1/admin/prompts/$promptId/stats',
       query: {'days': '$days'},
@@ -77,7 +80,9 @@ class AdminRepository {
       '/api/v1/instances',
       body: {'number': number, 'name': name},
     );
-    return Map<String, dynamic>.from((data as Map<String, dynamic>)['instance'] as Map);
+    return Map<String, dynamic>.from(
+      (data as Map<String, dynamic>)['instance'] as Map,
+    );
   }
 
   Future<void> updateInstance(String id, Map<String, dynamic> body) async {
@@ -108,11 +113,9 @@ class AdminRepository {
 
   Future<List<Map<String, dynamic>>> promptHealth() async {
     final data = await api.get('/api/v1/admin/prompts/health');
-    final list =
-        ((data as Map<String, dynamic>)['prompts'] as List? ?? []);
+    final list = ((data as Map<String, dynamic>)['prompts'] as List? ?? []);
     return [
-      for (final e in list)
-        (e as Map).map((k, v) => MapEntry(k.toString(), v))
+      for (final e in list) (e as Map).map((k, v) => MapEntry(k.toString(), v)),
     ];
   }
 
@@ -127,15 +130,16 @@ class AdminRepository {
 
   Future<List<Map<String, dynamic>>> aiConfigs(String instanceId) async {
     final data = await api.get('/api/v1/instances/$instanceId/ai-configs');
-    final list =
-        ((data as Map<String, dynamic>)['configs'] as List? ?? []);
+    final list = ((data as Map<String, dynamic>)['configs'] as List? ?? []);
     return [
-      for (final e in list)
-        (e as Map).map((k, v) => MapEntry(k.toString(), v))
+      for (final e in list) (e as Map).map((k, v) => MapEntry(k.toString(), v)),
     ];
   }
 
-  Future<void> saveAiConfig(String instanceId, Map<String, dynamic> body) async {
+  Future<void> saveAiConfig(
+    String instanceId,
+    Map<String, dynamic> body,
+  ) async {
     await api.put('/api/v1/instances/$instanceId/ai-configs', body: body);
   }
 
@@ -143,8 +147,7 @@ class AdminRepository {
     final data = await api.get('/api/v1/admin/internal-prompts');
     final list = ((data as Map<String, dynamic>)['prompts'] as List? ?? []);
     return [
-      for (final e in list)
-        (e as Map).map((k, v) => MapEntry(k.toString(), v)),
+      for (final e in list) (e as Map).map((k, v) => MapEntry(k.toString(), v)),
     ];
   }
 
@@ -162,13 +165,10 @@ class AdminRepository {
   }
 
   Future<List<Map<String, dynamic>>> stageConfigs(String instanceId) async {
-    final data = await api.get(
-      '/api/v1/instances/$instanceId/stage-config',
-    );
+    final data = await api.get('/api/v1/instances/$instanceId/stage-config');
     final list = ((data as Map<String, dynamic>)['stages'] as List? ?? []);
     return [
-      for (final e in list)
-        (e as Map).map((k, v) => MapEntry(k.toString(), v))
+      for (final e in list) (e as Map).map((k, v) => MapEntry(k.toString(), v)),
     ];
   }
 
@@ -188,9 +188,9 @@ class AdminRepository {
     final data = await api.get('/api/v1/discovery');
     final map = data as Map<String, dynamic>;
     List<Map<String, dynamic>> rows(String key) => [
-          for (final e in (map[key] as List? ?? []))
-            if (e is Map) e.map((k, v) => MapEntry(k.toString(), v)),
-        ];
+      for (final e in (map[key] as List? ?? []))
+        if (e is Map) e.map((k, v) => MapEntry(k.toString(), v)),
+    ];
     return {'skills': rows('skills'), 'guidelines': rows('guidelines')};
   }
 
@@ -201,37 +201,40 @@ class AdminRepository {
 
   Future<List<Map<String, dynamic>>> oauthConfigs(String instanceId) async {
     final data = await api.get('/api/v1/instances/$instanceId/oauth');
-    final list =
-        ((data as Map<String, dynamic>)['configs'] as List? ?? []);
+    final list = ((data as Map<String, dynamic>)['configs'] as List? ?? []);
     return [
-      for (final e in list)
-        (e as Map).map((k, v) => MapEntry(k.toString(), v))
+      for (final e in list) (e as Map).map((k, v) => MapEntry(k.toString(), v)),
     ];
   }
 
-  Future<void> saveOauthConfig(String instanceId, Map<String, dynamic> body) async {
+  Future<void> saveOauthConfig(
+    String instanceId,
+    Map<String, dynamic> body,
+  ) async {
     await api.put('/api/v1/instances/$instanceId/oauth', body: body);
   }
 
   Future<List<Map<String, dynamic>>> members(String instanceId) async {
     final data = await api.get('/api/v1/instances/$instanceId/members');
-    final list =
-        ((data as Map<String, dynamic>)['members'] as List? ?? []);
+    final list = ((data as Map<String, dynamic>)['members'] as List? ?? []);
     return [
-      for (final e in list)
-        (e as Map).map((k, v) => MapEntry(k.toString(), v))
+      for (final e in list) (e as Map).map((k, v) => MapEntry(k.toString(), v)),
     ];
   }
 }
 
 final adminRepositoryProvider = Provider<AdminRepository>(
-    (ref) => AdminRepository(api: ref.watch(apiClientProvider)));
+  (ref) => AdminRepository(api: ref.watch(apiClientProvider)),
+);
 
 final adminStatsProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
-    (ref) async => ref.watch(adminRepositoryProvider).stats());
+  (ref) async => ref.watch(adminRepositoryProvider).stats(),
+);
 
 final adminHealthProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
-    (ref) async => ref.watch(adminRepositoryProvider).health());
+  (ref) async => ref.watch(adminRepositoryProvider).health(),
+);
 
 final adminActivityProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
-    (ref) async => ref.watch(adminRepositoryProvider).activity());
+  (ref) async => ref.watch(adminRepositoryProvider).activity(),
+);

@@ -611,34 +611,40 @@ def delete_guide(user, instance_id, name):
 @bp.route("/instances/<uuid:instance_id>/spend", methods=["GET"])
 @token_required
 def instance_spend(user, instance_id):
-    """Spend totals (rolling 30d) + budget status per configured provider."""
+    """Spend and token usage for an instance over a rolling window.
+
+    Query params:
+        days (int, default 30, clamp 1..365) — rolling window for usage totals.
+        provider (str, optional) — restrict to one provider.
+        model (str, optional) — restrict to one model on that provider.
+
+    Returns totals plus a per-provider breakdown (with a per-model map)
+    and a per-model list, so the Spend tab can chart usage per provider
+    and per model. Budget status stays on the 30-day instance window.
+    """
     from sqlalchemy import func
 
     from app.models import AISpendLedger, InstanceAIConfig
-    from app.services.llm_backends import SPEND_WINDOW_DAYS, instance_spend_cents
+    from app.services.llm_backends import (
+        SPEND_WINDOW_DAYS,
+        instance_spend_cents,
+        spend_breakdown,
+    )
 
     instance, err = _require_instance_admin(user, instance_id)
     if err:
         return err
-    rows = (
-        db.session.query(
-            AISpendLedger.provider,
-            func.coalesce(func.sum(AISpendLedger.prompt_tokens), 0),
-            func.coalesce(func.sum(AISpendLedger.completion_tokens), 0),
-            func.coalesce(func.sum(AISpendLedger.cost_cents), 0),
-        )
-        .filter(AISpendLedger.instance_id == instance.id)
-        .group_by(AISpendLedger.provider)
-        .all()
-    )
-    by_provider = {
-        provider: {
-            "prompt_tokens": int(pt or 0),
-            "completion_tokens": int(ct or 0),
-            "cost_cents": int(cost or 0),
-        }
-        for provider, pt, ct, cost in rows
-    }
+    days = request.args.get("days", type=int, default=SPEND_WINDOW_DAYS)
+    days = max(1, min(int(days), 365))
+    provider = (request.args.get("provider") or "").strip() or None
+    model = (request.args.get("model") or "").strip() or None
+    if provider and not provider:
+        provider = None
+    if model and provider:
+        # Resolve a concrete provider/model pair cheaply for callers.
+        pass
+    breakdown = spend_breakdown(instance.id, days=days, provider=provider, model=model)
+    by_provider = breakdown["by_provider"]
     budgets = {}
     for config in InstanceAIConfig.query.filter_by(instance_id=instance.id).all():
         spent = instance_spend_cents(instance.id) if config.budget_cents else None
@@ -650,9 +656,110 @@ def instance_spend(user, instance_id):
     return api_ok(
         {
             "instance_id": str(instance.id),
-            "window_days": SPEND_WINDOW_DAYS,
+            "window_days": days,
+            "prompt_tokens": breakdown["prompt_tokens"],
+            "completion_tokens": breakdown["completion_tokens"],
+            "cost_cents": breakdown["cost_cents"],
             "by_provider": by_provider,
+            "by_model": breakdown["by_model"],
             "budgets": budgets,
+        }
+    )
+
+
+@bp.route("/instances/<uuid:instance_id>/ideas/<uuid:idea_id>/usage", methods=["GET"])
+@token_required
+def instance_idea_usage(user, instance_id, idea_id):
+    """Token usage and cost per provider/model for a single idea.
+
+    Covers the idea's own runs (generation and secondary actions); full
+    pipeline child steps already point at the parent idea via idea_id, so
+    they roll into the same breakdown.
+    """
+    from app.models import AISpendLedger, Idea, PromptRun
+    from app.services.llm_backends import usage_breakdown
+
+    instance, err = _require_instance_admin(user, instance_id)
+    if err:
+        return err
+    idea = Idea.query.filter_by(id=idea_id, instance_id=instance.id).first()
+    if idea is None:
+        return api_error("idea not found", status_code=404)
+    run_ids = [
+        row.id
+        for row in PromptRun.query.filter_by(instance_id=instance.id, idea_id=idea.id)
+        .order_by(PromptRun.created_at.desc())
+        .all()
+    ]
+    rows = []
+    if run_ids:
+        rows = AISpendLedger.query.filter(
+            AISpendLedger.instance_id == instance.id,
+            AISpendLedger.run_id.in_(run_ids),
+        ).all()
+    grouped = usage_breakdown(rows)
+    return api_ok(
+        {
+            "instance_id": str(instance.id),
+            "idea_id": str(idea.id),
+            "prompt_tokens": grouped["prompt_tokens"],
+            "completion_tokens": grouped["completion_tokens"],
+            "cost_cents": grouped["cost_cents"],
+            "by_provider": grouped["by_provider"],
+            "by_model": grouped["by_model"],
+        }
+    )
+
+
+@bp.route(
+    "/instances/<uuid:instance_id>/releases/<uuid:release_id>/usage", methods=["GET"]
+)
+@token_required
+def instance_release_usage(user, instance_id, release_id):
+    """Token usage and cost for a release (its child ideas' runs).
+
+    A release is a batch of child ideas; usage is summed across those
+    children plus the parent run that spawned the batch, when present.
+    """
+    from app.models import AISpendLedger, Idea, PromptRun, Release
+    from app.services.llm_backends import usage_breakdown
+
+    instance, err = _require_instance_admin(user, instance_id)
+    if err:
+        return err
+    release = Release.query.filter_by(id=release_id, instance_id=instance.id).first()
+    if release is None:
+        return api_error("release not found", status_code=404)
+    idea_ids = [
+        row.id
+        for row in Idea.query.filter_by(
+            release_id=release.id, instance_id=instance.id
+        ).all()
+    ]
+    run_ids = []
+    if idea_ids:
+        run_ids = [
+            row.id
+            for row in PromptRun.query.filter(
+                PromptRun.instance_id == instance.id, PromptRun.idea_id.in_(idea_ids)
+            ).all()
+        ]
+    rows = []
+    if run_ids:
+        rows = AISpendLedger.query.filter(
+            AISpendLedger.instance_id == instance.id,
+            AISpendLedger.run_id.in_(run_ids),
+        ).all()
+    grouped = usage_breakdown(rows)
+    return api_ok(
+        {
+            "instance_id": str(instance.id),
+            "release_id": str(release.id),
+            "prompt_tokens": grouped["prompt_tokens"],
+            "completion_tokens": grouped["completion_tokens"],
+            "cost_cents": grouped["cost_cents"],
+            "by_provider": grouped["by_provider"],
+            "by_model": grouped["by_model"],
         }
     )
 

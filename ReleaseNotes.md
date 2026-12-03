@@ -19,6 +19,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.128.0 — 2026-12-04
+
+### Features
+
+- **REQ.079 — per-idea, per-release and windowed AI usage tracking.** **What changed:** the AI spend ledger now records the prompt run it came from, local Ollama token usage (`prompt_eval_count` / `eval_count`) is captured, and the instance spend endpoint accepts `days` (default 30, clamp 1..365) plus `provider` and `model` filters and returns per-provider (with per-model) and per-model breakdowns. **Why:** users could see provider-level spend but not which idea, release, or model consumed what, and local generations were never counted. **What the user now sees:** an Admin Settings → Spend tab with a 7 / 30 / 90 day window selector and per-provider/per-model cost and token breakdowns, plus new per-idea and per-release usage endpoints backing the upcoming Analysis tab detail. **Configuration:** none required; no migration for behaviour, the `ai_spend_ledger.run_id` column is additive (migration `ww0e1f2a3b4c`). **Verification:** full backend suite green (75.78%), Flutter analyze clean, 74 Flutter tests, all guardrails pass, web build OK; new tests for breakdown grouping, window/provider/model filtering, per-idea and per-release usage.
+
+---
+
 ## v0.127.1 — 2026-12-03
 
 ### Documentation

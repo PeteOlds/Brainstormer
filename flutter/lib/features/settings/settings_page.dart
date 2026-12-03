@@ -281,11 +281,10 @@ class _ProviderDialogState extends ConsumerState<_ProviderDialog> {
       // plus the currently selected allowlist entries.
       final data = await ref
           .read(apiClientProvider)
-          .get('/api/v1/ollama/models',
-              query: {
-                'provider': widget.provider,
-                'include_catalogue': '1',
-              });
+          .get(
+            '/api/v1/ollama/models',
+            query: {'provider': widget.provider, 'include_catalogue': '1'},
+          );
       final list = ((data as Map<String, dynamic>)['models'] as List? ?? []);
       if (mounted) {
         setState(() {
@@ -356,8 +355,10 @@ class _ProviderDialogState extends ConsumerState<_ProviderDialog> {
       };
       final res = await ref
           .read(apiClientProvider)
-          .post('/api/v1/instances/${widget.instanceId}/ai-configs/test',
-              body: body);
+          .post(
+            '/api/v1/instances/${widget.instanceId}/ai-configs/test',
+            body: body,
+          );
       final map = res as Map<String, dynamic>;
       setState(() {
         _testResult = (map['ok'] == true)
@@ -1147,21 +1148,23 @@ class _GuidesTabState extends ConsumerState<_GuidesTab> {
     }
     setState(() => _uploading = true);
     try {
-      await ref.read(apiClientProvider).postMultipart(
+      await ref
+          .read(apiClientProvider)
+          .postMultipart(
             '/api/v1/instances/${widget.instanceId}/guides',
             bytes: file.bytes!,
             filename: file.name,
           );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Guide uploaded')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Guide uploaded')));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Upload failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Upload failed: $e')));
       }
     } finally {
       if (mounted) setState(() => _uploading = false);
@@ -1214,10 +1217,16 @@ class _BrandingTabState extends ConsumerState<_BrandingTab> {
   }
 
   Future<void> _load() async {
-    final data = await ref.read(apiClientProvider).get(
-          '/api/v1/instances/${widget.instanceId}/branding',
-        ) as Map<String, dynamic>;
-    if (mounted) setState(() => _branding = data['branding'] as Map<String, dynamic>? ?? {});
+    final data =
+        await ref
+                .read(apiClientProvider)
+                .get('/api/v1/instances/${widget.instanceId}/branding')
+            as Map<String, dynamic>;
+    if (mounted) {
+      setState(
+        () => _branding = data['branding'] as Map<String, dynamic>? ?? {},
+      );
+    }
   }
 
   Future<void> _upload(String field, List<String> extensions) async {
@@ -1229,7 +1238,9 @@ class _BrandingTabState extends ConsumerState<_BrandingTab> {
     final file = result?.files.single;
     if (file == null || file.bytes == null) return;
     try {
-      await ref.read(apiClientProvider).postMultipart(
+      await ref
+          .read(apiClientProvider)
+          .postMultipart(
             '/api/v1/instances/${widget.instanceId}/branding',
             bytes: file.bytes!,
             filename: file.name,
@@ -1251,7 +1262,9 @@ class _BrandingTabState extends ConsumerState<_BrandingTab> {
     final file = result?.files.single;
     if (file == null || file.bytes == null) return;
     try {
-      await ref.read(apiClientProvider).postMultipart(
+      await ref
+          .read(apiClientProvider)
+          .postMultipart(
             '/api/v1/instances/${widget.instanceId}/design-guide',
             bytes: file.bytes!,
             filename: file.name,
@@ -1289,7 +1302,9 @@ class _BrandingTabState extends ConsumerState<_BrandingTab> {
         }.entries)
           ListTile(
             title: Text(entry.key),
-            subtitle: Text(_branding['${entry.value.$1}_url']?.toString() ?? 'Not uploaded'),
+            subtitle: Text(
+              _branding['${entry.value.$1}_url']?.toString() ?? 'Not uploaded',
+            ),
             trailing: FilledButton.tonal(
               onPressed: () => _upload(entry.value.$1, entry.value.$2),
               child: const Text('Upload'),
@@ -1297,7 +1312,9 @@ class _BrandingTabState extends ConsumerState<_BrandingTab> {
           ),
         ListTile(
           title: const Text('Design guide'),
-          subtitle: Text(_branding['design_guide_url']?.toString() ?? 'Not uploaded'),
+          subtitle: Text(
+            _branding['design_guide_url']?.toString() ?? 'Not uploaded',
+          ),
           trailing: FilledButton.tonal(
             onPressed: _uploadGuide,
             child: const Text('Upload'),
