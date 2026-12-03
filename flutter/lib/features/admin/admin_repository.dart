@@ -9,6 +9,21 @@ class AdminRepository {
 
   final ApiClient api;
 
+  Future<Map<String, dynamic>> people() async {
+    final data = await api.get('/api/v1/admin/people');
+    return Map<String, dynamic>.from(data as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> resetMemberPassword(
+    String instanceId,
+    String memberId,
+  ) async {
+    final data = await api.post(
+      '/api/v1/instances/$instanceId/members/$memberId/reset-password',
+    );
+    return Map<String, dynamic>.from(data as Map<String, dynamic>);
+  }
+
   Future<Map<String, dynamic>> stats() async {
     final data = await api.get('/api/v1/admin/stats');
     return (data as Map<String, dynamic>);
