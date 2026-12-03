@@ -10,6 +10,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from flask import current_app
+
 from app.extensions import db
 from app.models.types import GUID
 
@@ -74,9 +76,14 @@ def resolve_stage(instance_id: Any, stage: Any) -> dict:
     """Merged stage settings (only keys the admin set). Empty when unconfigured."""
     if instance_id is None or not stage:
         return {}
+    defaults = []
+    try:
+        defaults = list(current_app.config.get("DEFAULT_STAGE_GUIDELINES") or [])
+    except RuntimeError:
+        pass
     row = StageAIConfig.query.filter_by(instance_id=instance_id, stage=stage).first()
     if row is None:
-        return {}
+        return {"guidelines": defaults} if defaults else {}
     merged = {}
     if row.provider:
         merged["provider"] = row.provider
@@ -92,6 +99,6 @@ def resolve_stage(instance_id: Any, stage: Any) -> dict:
         merged["num_ctx"] = row.num_ctx
     if row.skills:
         merged["skills"] = list(row.skills)
-    if row.guidelines:
-        merged["guidelines"] = list(row.guidelines)
+    if defaults or row.guidelines:
+        merged["guidelines"] = list(dict.fromkeys([*defaults, *(row.guidelines or [])]))
     return merged

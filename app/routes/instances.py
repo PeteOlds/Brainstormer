@@ -1463,6 +1463,35 @@ def list_stage_configs(user, instance_id):
     )
 
 
+@bp.route("/instances/<uuid:instance_id>/stage-config/autonomous", methods=["PUT"])
+@token_required
+def apply_autonomous_defaults(user, instance_id):
+    """Add the autonomous guideline to every stage, keeping other settings."""
+    from flask import current_app
+
+    from app.models import STAGES, StageAIConfig
+
+    instance, err = _require_instance_admin(user, instance_id)
+    if err:
+        return err
+    name = str(
+        (current_app.config.get("DEFAULT_STAGE_GUIDELINES") or ["Guide_Autonomous"])[0]
+    )
+    touched = []
+    for stage in STAGES:
+        row = StageAIConfig.query.filter_by(
+            instance_id=instance.id, stage=stage
+        ).first()
+        if row is None:
+            row = StageAIConfig(instance_id=instance.id, stage=stage, guidelines=[name])
+            db.session.add(row)
+        elif name not in (row.guidelines or []):
+            row.guidelines = [*(row.guidelines or []), name]
+        touched.append(row.to_dict())
+    db.session.commit()
+    return api_ok({"stages": touched})
+
+
 @bp.route("/instances/<uuid:instance_id>/stage-config", methods=["PUT"])
 @token_required
 def upsert_stage_config(user, instance_id):

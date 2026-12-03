@@ -575,7 +575,7 @@ class _ProviderDialogState extends ConsumerState<_ProviderDialog> {
 // Per-phase defaults
 // ---------------------------------------------------------------------------
 
-class _StagesTab extends StatelessWidget {
+class _StagesTab extends ConsumerWidget {
   const _StagesTab({
     required this.instanceId,
     required this.stages,
@@ -589,7 +589,7 @@ class _StagesTab extends StatelessWidget {
   final VoidCallback onSaved;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -602,6 +602,33 @@ class _StagesTab extends StatelessWidget {
           'Default provider, model, generation params, skills and guides for '
           'each lifecycle phase. Unset values inherit from the provider '
           'config, then system defaults.',
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            key: const Key('apply_autonomous_defaults'),
+            icon: const Icon(Icons.auto_awesome, size: 18),
+            label: const Text('Apply autonomous defaults to all stages'),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await ref
+                    .read(adminRepositoryProvider)
+                    .applyAutonomousDefaults(instanceId);
+                onSaved();
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text('Autonomous guideline added to every stage.'),
+                  ),
+                );
+              } catch (e) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text('Could not apply defaults: $e')),
+                );
+              }
+            },
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         for (final stage in _stages)

@@ -34,3 +34,7 @@ ${SUPPORTING_MATERIAL}
 }
 
 The three `*_specs` arrays are the build contract: keep each entry short and concrete, name real screens/entities/endpoints, and do not invent fields the Brief does not describe. The flat string sections may be brief summaries; they are filled from the arrays when omitted.
+
+
+### AUTONOMOUS RUNS
+No user is available to answer questions. Resolve ambiguity by stating an explicit assumption and proceeding. Do not ask questions or leave decisions pending; record assumptions in the appropriate assumptions or risks field. Return only the requested JSON when a schema is given.
