@@ -119,17 +119,28 @@ def seed_documents(idea: Any, runbook: dict | None = None) -> int:
 
 def stories_markdown(result_data: dict) -> str:
     """Render stored user stories as reviewable Markdown."""
+    import re
+
     lines = ["# User stories", ""]
     for story in (result_data or {}).get("stories") or []:
         if not isinstance(story, dict):
             continue
+        number = str(story.get("number") or "").strip()
+        if not number:
+            digits = re.search(r"\d+", str(story.get("id") or ""))
+            number = f"US{int(digits.group(0))}" if digits else "US?"
         lines += [
-            f"## {story.get('id', '')} — {story.get('title', '')}",
-            f"As a {story.get('as_a', '')}, I want {story.get('i_want', '')}, "
-            f"so that {story.get('so_that', '')}.",
+            f"**{number}:** **As a** {story.get('as_a', '')}  ",
+            f"**I want to** {story.get('i_want', '')}  ",
+            f"**so that** {story.get('so_that', '')}.",
             "",
         ]
-        lines += [f"- {c}" for c in story.get("acceptance_criteria") or []]
+        for index, criterion in enumerate(story.get("acceptance_criteria") or [], 1):
+            text = str(criterion).strip()
+            label_match = re.match(r"^AC\d+\s*:\s*", text, re.IGNORECASE)
+            if label_match:
+                text = text[label_match.end() :]
+            lines.append(f"- **AC{index}:** {text}")
         lines.append("")
     return "\n".join(lines).strip()
 

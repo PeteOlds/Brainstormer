@@ -169,6 +169,7 @@ class SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
                 ),
               ),
               const PopupMenuDivider(),
+              const PopupMenuItem(value: '/profile', child: Text('Profile')),
               const PopupMenuItem(value: '/ideas', child: Text('Ideas')),
               if (canViewPrompts)
                 const PopupMenuItem(value: '/prompts', child: Text('Prompts')),

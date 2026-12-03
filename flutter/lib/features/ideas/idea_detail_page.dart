@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth_helpers.dart';
+import 'analysis_export_stub.dart'
+    if (dart.library.html) 'analysis_export_web.dart';
 import '../../core/widgets/markdown_body.dart';
 import '../../core/widgets/pipeline_status_banner.dart';
 import '../../core/widgets/site_header.dart';
@@ -461,7 +463,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           const SizedBox(height: AppSpacing.sm),
           Row(children: [
             TextButton(onPressed: () => _showAnalysis(context, selected), child: const Text('View details')),
-            TextButton(onPressed: () => _copyMarkdown(selected), child: const Text('Copy MD')),
+            TextButton(onPressed: () => _copyAction(selected), child: const Text('Copy MD')),
           ]),
         ],
         const SizedBox(height: AppSpacing.md),
@@ -505,7 +507,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           const SizedBox(height: AppSpacing.sm),
           Row(children: [
             TextButton(onPressed: () => _showAnalysis(context, selected), child: const Text('View details')),
-            TextButton(onPressed: () => _copyMarkdown(selected), child: const Text('Copy MD')),
+            TextButton(onPressed: () => _copyAction(selected), child: const Text('Copy MD')),
           ]),
         ],
         const SizedBox(height: AppSpacing.md),
@@ -2258,24 +2260,53 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       builder: (ctx) => AlertDialog(
         title: Text('${_actionLabelMap[action.actionType] ?? action.actionType} v${action.version}'),
         content: SizedBox(width: 600, child: SingleChildScrollView(child: MarkdownBody(text: md))),
-        actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))],
+        actions: [
+          TextButton.icon(
+            key: const Key('copy_analysis'),
+            icon: const Icon(Icons.copy, size: 16),
+            label: const Text('Copy'),
+            onPressed: () => _copyMarkdown(ctx, md),
+          ),
+          TextButton.icon(
+            key: const Key('export_analysis_md'),
+            icon: const Icon(Icons.download_outlined, size: 16),
+            label: const Text('Export .md'),
+            onPressed: () => _exportAnalysis(ctx, md, action),
+          ),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+        ],
       ),
     );
   }
 
-  void _copyMarkdown(ActionResult action) {
-    final md = _analysisToMarkdown(action.output);
-    // Use clipboard
-    // ignore: deprecated_member_use
-    // We'll just show in a dialog since clipboard may not be available
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Markdown'),
-        content: SizedBox(width: 600, child: SingleChildScrollView(child: SelectableText(md))),
-        actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))],
-      ),
-    );
+  Future<void> _copyAction(ActionResult action) =>
+      _copyMarkdown(context, _analysisToMarkdown(action.output));
+
+  Future<void> _copyMarkdown(BuildContext ctx, String md) async {
+    await Clipboard.setData(ClipboardData(text: md));
+    if (ctx.mounted) {
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        const SnackBar(content: Text('Analysis copied to clipboard.')),
+      );
+    }
+  }
+
+  Future<void> _exportAnalysis(
+    BuildContext ctx,
+    String md,
+    ActionResult action,
+  ) async {
+    final reference = _detail?.idea.referenceCode ?? 'idea';
+    final filename = '${reference}_${action.actionType.toLowerCase()}_v${action.version}.md';
+    await exportMarkdownWeb(md, filename);
+    if (ctx.mounted) {
+      Navigator.of(ctx).pop();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Exported $filename')),
+        );
+      }
+    }
   }
 
   Widget _copyableLine(BuildContext context, String label, String value) {

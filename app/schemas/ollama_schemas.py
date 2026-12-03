@@ -386,6 +386,7 @@ class BuildCodeOutput(BaseModel):
 
 class UserStory(BaseModel):
     id: str = ""
+    number: str = ""
     title: str = ""
     as_a: str = ""
     i_want: str = ""

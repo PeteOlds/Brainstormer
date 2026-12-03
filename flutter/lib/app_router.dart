@@ -19,6 +19,8 @@ import '../features/prompts/prompt_form_page.dart';
 import '../features/prompts/prompts_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/admin/site_instances_page.dart';
+import '../features/admin/people_page.dart';
+import '../features/profile/profile_page.dart';
 
 /// Named routes with auth/admin guards. Deep-link parity with the web
 /// UI: /ideas understands ?status&prompt&model&idea, /admin/activity
@@ -48,6 +50,10 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
       page = const _AuthGate(child: NotificationsPage());
     case '/admin/instances':
       page = const _AuthGate(child: SiteInstancesPage());
+    case '/admin/people':
+      page = const _AuthGate(child: PeoplePage());
+    case '/profile':
+      page = const _AuthGate(child: ProfilePage());
     case '/ideas/detail':
       final id = settings.arguments?.toString() ?? '';
       page = _AuthGate(child: IdeaDetailPage(ideaId: id));

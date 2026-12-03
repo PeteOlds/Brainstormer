@@ -57,6 +57,60 @@ def _iid_filters(*columns):
     return [c == iid for c in columns]
 
 
+@admin_api_bp.route("/admin/people", methods=["GET"])
+@site_admin_required
+def list_people(user):
+    """Site-admin view of users, their sites and site rosters."""
+    from app.models import Instance, Membership
+    from app.models import User as UserModel
+
+    people = []
+    for row in UserModel.query.order_by(UserModel.email).all():
+        memberships = [
+            {
+                "instance_id": str(m.instance_id) if m.instance_id else None,
+                "instance_number": (
+                    inst.number
+                    if (inst := db.session.get(Instance, m.instance_id)) is not None
+                    else None
+                ),
+                "role": m.role.value if hasattr(m.role, "value") else str(m.role),
+            }
+            for m in Membership.query.filter_by(user_id=row.id).all()
+        ]
+        people.append(
+            {
+                "id": str(row.id),
+                "email": row.email,
+                "name": row.name,
+                "is_active": row.is_active,
+                "memberships": memberships,
+            }
+        )
+    sites = []
+    for inst in Instance.query.order_by(Instance.number).all():
+        members = []
+        for m in Membership.query.filter_by(instance_id=inst.id).all():
+            member_user = db.session.get(UserModel, m.user_id)
+            members.append(
+                {
+                    "user_id": str(m.user_id),
+                    "email": member_user.email if member_user else None,
+                    "role": m.role.value if hasattr(m.role, "value") else str(m.role),
+                }
+            )
+        sites.append(
+            {
+                "id": str(inst.id),
+                "number": inst.number,
+                "name": inst.name,
+                "is_free": inst.is_free,
+                "members": members,
+            }
+        )
+    return api_ok({"people": people, "sites": sites})
+
+
 @admin_api_bp.route("/admin/users/<uuid:user_id>", methods=["PATCH"])
 @admin_required
 def admin_update_user(user, user_id):

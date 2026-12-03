@@ -1269,8 +1269,18 @@ class _BrandingTabState extends ConsumerState<_BrandingTab> {
       children: [
         Text('Branding', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: AppSpacing.sm),
-        Text('Paid instances only. Files are scoped to this instance.',
-            style: Theme.of(context).textTheme.bodySmall),
+        FutureBuilder<Map<String, dynamic>>(
+          future: ref.read(adminRepositoryProvider).instance(widget.instanceId),
+          builder: (ctx, snap) {
+            final free = snap.data?['is_free'] == true;
+            return Text(
+              free
+                  ? 'Paid instances only. Files are scoped to this instance.'
+                  : 'Files are scoped to this instance.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            );
+          },
+        ),
         const SizedBox(height: AppSpacing.md),
         for (final entry in {
           'Logo': ('logo', ['png', 'jpg', 'jpeg', 'webp']),

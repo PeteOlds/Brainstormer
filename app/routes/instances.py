@@ -102,11 +102,16 @@ def update_instance(user, instance_id):
             updates["renewal_date"] = None
         elif isinstance(raw, str):
             try:
-                updates["renewal_date"] = date.fromisoformat(raw)
+                parsed = date.fromisoformat(raw)
             except ValueError:
                 return api_error(
                     "renewal_date must be an ISO date (YYYY-MM-DD).", status_code=400
                 )
+            if parsed < date.today():
+                return api_error(
+                    "renewal_date must be a future date or blank.", status_code=400
+                )
+            updates["renewal_date"] = parsed
         else:
             return api_error(
                 "renewal_date must be an ISO date or null.", status_code=400

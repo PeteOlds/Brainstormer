@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.126.1 · **Date:** 2026-12-01 · **Branch:** `main`
+**Version:** 0.127.0 · **Date:** 2026-12-01 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -206,6 +206,12 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **BUG.096** — Generated builds repair incompatible Flask/Werkzeug pins before preview/write and record dependency warnings. Issue: #142 *(v0.125.0)*
 - **REQ.064** — Failed verification shows a plain-language cause, next steps and one-click recovery; re-verifies after Start and emits verification_failed notifications. Issue: #143 *(v0.125.0)*
 - **REQ.065** — Autonomous agent defaults: no-questions prompt wording, Guide_Autonomous, stage-level default guidelines and an Apply-autonomous-defaults action. Issue: #145 *(v0.126.0)*
+- **BUG.097** — Any analysis can be copied to the clipboard or exported as Markdown. Issue: #149 *(v0.127.0)*
+- **BUG.098** — Branding hint only says "Paid instances only" for free instances; paid instances see a neutral scoped-files hint. Issue: #149 *(v0.127.0)*
+- **REQ.067** — Instance edit uses a Paid switch, future-only renewal date picker and currency-formatted amount. Issue: #149 *(v0.127.0)*
+- **REQ.068** — Site-admin People page lists users by site and sites by users with password reset. Issue: #149 *(v0.127.0)*
+- **REQ.076** — User stories use numbered US1/AC1 format in the prompt, schema and Markdown renderer. Issue: #150 *(v0.127.0)*
+- **REQ.077** — Profile page edits name, email and avatar through /me/settings and /me/avatar. Issue: #150 *(v0.127.0)*
 - **BUG.094** — Instance switching is available from the account menu on every page, with one shared entry path for picker and deep links. Issue: #127 *(v0.118.8)*
 - **BUG.095** — Instance-scoped SITE_ADMIN users now see the Admin menu; site-only pages remain gated. Issue: #127 *(v0.118.8)*
 - **REQ.001** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*

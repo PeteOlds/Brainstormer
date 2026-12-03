@@ -101,7 +101,8 @@ class _SiteInstancesPageState extends ConsumerState<SiteInstancesPage> {
       ),
       'paid_by': TextEditingController(text: instance['paid_by']?.toString() ?? ''),
     };
-    var isFree = instance['is_free'] == true;
+    var isPaid = instance['is_free'] != true;
+    var renewalDate = ctrl['renewal_date']!.text.trim();
     var promotional = instance['promotional'] == true;
     var charitable = instance['charitable'] == true;
     final messenger = ScaffoldMessenger.of(context);
@@ -117,15 +118,48 @@ class _SiteInstancesPageState extends ConsumerState<SiteInstancesPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SwitchListTile(
-                    title: const Text('Free instance'),
-                    value: isFree,
-                    onChanged: (v) => setDialogState(() => isFree = v),
+                    title: const Text('Paid instance'),
+                    subtitle: const Text('Off means this is the free default site'),
+                    value: isPaid,
+                    onChanged: (v) => setDialogState(() => isPaid = v),
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      'Renewal date: ${renewalDate.isEmpty ? 'none' : renewalDate}',
+                    ),
+                    trailing: Wrap(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.calendar_month, size: 18),
+                          tooltip: 'Choose future date',
+                          onPressed: () async {
+                            final now = DateTime.now();
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: DateTime.tryParse(renewalDate) ??
+                                  now.add(const Duration(days: 1)),
+                              firstDate: now.add(const Duration(days: 1)),
+                              lastDate: now.add(const Duration(days: 3650)),
+                            );
+                            if (picked != null) {
+                              setDialogState(() =>
+                                  renewalDate = picked.toIso8601String().substring(0, 10));
+                            }
+                          },
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.clear, size: 18),
+                          tooltip: 'Clear',
+                          onPressed: () =>
+                              setDialogState(() => renewalDate = ''),
+                        ),
+                      ],
+                    ),
                   ),
                   for (final key in [
-                    'renewal_date',
                     'comment',
                     'payment_reference',
-                    'amount_paid',
                     'currency',
                     'paid_by',
                   ])
@@ -135,6 +169,14 @@ class _SiteInstancesPageState extends ConsumerState<SiteInstancesPage> {
                         labelText: key.replaceAll('_', ' '),
                       ),
                     ),
+                  TextField(
+                    controller: ctrl['amount_paid'],
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: 'Amount paid',
+                      prefixText: '${ctrl['currency']!.text.trim()} ',
+                    ),
+                  ),
                   SwitchListTile(
                     title: const Text('Promotional'),
                     value: promotional,
@@ -164,15 +206,14 @@ class _SiteInstancesPageState extends ConsumerState<SiteInstancesPage> {
     );
     if (ok != true) return;
     final body = <String, dynamic>{
-      'is_free': isFree,
+      'is_free': !isPaid,
       'promotional': promotional,
       'charitable': charitable,
       'currency': ctrl['currency']!.text.trim(),
       'comment': ctrl['comment']!.text,
       'paid_by': ctrl['paid_by']!.text,
     };
-    final renewal = ctrl['renewal_date']!.text.trim();
-    body['renewal_date'] = renewal.isEmpty ? null : renewal;
+    body['renewal_date'] = renewalDate.isEmpty ? null : renewalDate;
     final reference = ctrl['payment_reference']!.text.trim();
     body['payment_reference'] = reference.isEmpty ? null : reference;
     body['amount_paid'] = double.tryParse(ctrl['amount_paid']!.text.trim());

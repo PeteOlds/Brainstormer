@@ -401,12 +401,34 @@ def update_user_settings(current_user):
             "can_create_ideas is an admin setting; ask an administrator.",
             status_code=403,
         )
+    if "name" in data:
+        name = str(data["name"] or "").strip()
+        if not name:
+            return api_error("name cannot be empty.", 400)
+        if len(name) > 200:
+            return api_error("name must be 200 characters or fewer.", 400)
+        current_user.name = name
+    if "email" in data:
+        email = str(data["email"] or "").strip().lower()
+        import re
+
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            return api_error("Please enter a valid email address.", 400)
+        from sqlalchemy import func
+
+        existing = User.query.filter(
+            func.lower(User.email) == email, User.id != current_user.id
+        ).first()
+        if existing is not None:
+            return api_error("Email is already in use.", 400)
+        current_user.email = email
     if "avatar_url" in data:
         url = data["avatar_url"]
         if url and not str(url).startswith(("http://", "https://", "/static/")):
             return api_error("avatar_url must be an http(s) URL.", 400)
         current_user.avatar_url = url
-        db.session.commit()
+    db.session.commit()
+    return api_ok({"user": user_payload(current_user)})
 
 
 @bp.route("/me/avatar", methods=["POST"])

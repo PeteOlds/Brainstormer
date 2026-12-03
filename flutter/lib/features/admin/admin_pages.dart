@@ -90,6 +90,13 @@ class AdminPage extends ConsumerWidget {
                   onTap: () =>
                       Navigator.of(context).pushNamed('/admin/instances'),
                 ),
+              if (isSiteAdmin)
+                ListTile(
+                  leading: const Icon(Icons.people_outline),
+                  title: const Text('People'),
+                  subtitle: const Text('Users, sites and password resets (site admin)'),
+                  onTap: () => Navigator.of(context).pushNamed('/admin/people'),
+                ),
               ListTile(
                 leading: const Icon(Icons.settings),
                 title: const Text('Instance settings'),

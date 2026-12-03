@@ -19,6 +19,23 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.127.0 — 2026-12-03
+
+### Features
+- **BUG.097 (#149) — copy/export analysis.** **What changed:** every analysis dialog now has Copy and Export .md buttons; the older Copy MD links use the same clipboard action. **Why:** REQ.058 added user stories but the copy/export affordances were missing from the analysis view. **What the user now sees:** a confirmation snackbar on copy and a downloaded `IDEA-xxxx_ACTION_vN.md` file on web. **Configuration:** none. **Verification:** Flutter analyze and existing widget suite; manual check of the analysis dialog with both buttons.
+- **REQ.068 (#149) — People administration.** **What changed:** a site-admin `/admin/people` page with Users and Sites tabs, password reset and a one-time temporary password dialog. **Why:** cross-site user administration existed only as APIs. **What the user now sees:** an Admin dashboard "People" tile, rosters grouped by site, and a copyable reset result. **Configuration:** site-admin only; no entitlement needed. **Verification:** API test for scoping and roster shape.
+- **REQ.076 (#150) — numbered user stories.** **What changed:** `UserStory` stores `number`, the prompt requests US1 and AC1 labels, and the Markdown renderer emits `**US1:** **As a / I want to / so that**` with `- **AC1:**` criteria. **Why:** the previous format did not match the requested example. **What the user now sees:** story documents in the requested format; older stories still render with a derived US number. **Configuration:** regenerate stories to adopt the new prompt; no migration. **Verification:** schema/prompt/renderer tests including legacy fallback.
+- **REQ.077 (#150) — profile editing.** **What changed:** a `/profile` page edits name and email and uploads an avatar; `PATCH /me/settings` validates both fields and uniqueness. **Why:** users had no self-service profile editor. **What the user now sees:** a Profile item in the account menu with Save and Upload avatar. **Configuration:** password changes remain in the reset flow. **Verification:** validation/uniqueness API tests and Flutter analyze.
+
+### Bug fixes
+- **BUG.098 (#149) — branding hint.** **What changed:** the "Paid instances only" text now appears only for free instances; paid instances see "Files are scoped to this instance". **Why:** Instance 90 is paid and uploads worked, but the static hint implied a block. **What the user now sees:** an accurate line in Settings → Branding. **Verification:** instance details test and manual UI check.
+- **REQ.067 (#149) — instance details editing.** **What changed:** Free/Paid is now a Paid switch (off = free), renewal date is a future-only date picker, and amount paid is currency-formatted. **Why:** the old wording and free-text date were ambiguous and accepted past dates. **What the user now sees:** clearer save dialog and a 400 for past renewal dates. **Verification:** API test for past-date rejection and Flutter analyze.
+
+### Documentation
+- Roadmap ID index updated for all six items; the duplicate blank BUG.097 row and ID reserve will be refreshed in the bookkeeping commit.
+
+---
+
 ## v0.126.1 — 2026-12-03
 
 ### Documentation
