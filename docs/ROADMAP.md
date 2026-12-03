@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.127.1 · **Date:** 2026-12-01 · **Branch:** `main`
+**Version:** 0.128.0 · **Date:** 2026-12-04 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -219,6 +219,7 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **REQ.068** — Site-admin People page lists users by site and sites by users with password reset. Issue: #149 *(v0.127.0)*
 - **REQ.076** — User stories use numbered US1/AC1 format in the prompt, schema and Markdown renderer. Issue: #150 *(v0.127.0)*
 - **REQ.077** — Profile page edits name, email and avatar through /me/settings and /me/avatar. Issue: #150 *(v0.127.0)*
+- **REQ.079** — Per-idea, per-release and rolling-window (7 / 30 / 90 days) AI token and cost tracking per provider and model; spend rows now attribute to prompt runs and local Ollama usage is captured. *(v0.128.0)*
 - **REQ.066** — Bookmark issues: automatically set all notifications and show shortcuts on the dashboard. *(outstanding)*
 - **REQ.069** — Optional capability for Site admin to connect to Gmail. *(outstanding)*
 - **REQ.070** — Send notifications via Slack or email. *(outstanding)*

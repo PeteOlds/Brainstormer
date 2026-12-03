@@ -258,6 +258,7 @@ def generate_idea(
                     options=options,
                     keep_alive=prompt_config.keep_alive or "2h",
                     timeout=600.0,
+                    run_id=str(run.id) if run is not None else None,
                 )
             except BudgetExhausted as e:
                 # Queue cutoff: explicit per-instance choice to retry later
@@ -1055,6 +1056,7 @@ def run_secondary_action(
                     system=base_prompt,
                     options=options,
                     timeout=600.0,
+                    run_id=run_id,
                 )
             except BudgetExhausted as e:
                 retry_after = getattr(e, "retry_after", None)
