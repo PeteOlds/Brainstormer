@@ -306,6 +306,21 @@ def generate_idea(
                     body=e.response_body,
                 )
                 raise
+            # Local generations: Ollama reports token usage in the response
+            # body; log a zero-cost spend row so local usage reaches the
+            # ledger (per-idea / per-release / per-model breakdowns).
+            from app.services.llm_backends import record_spend
+
+            record_spend(
+                prompt_config.instance_id,
+                None,
+                provider,
+                model,
+                int(response.get("prompt_eval_count") or 0),
+                int(response.get("eval_count") or 0),
+                0,
+                run_id=str(run.id) if run is not None else None,
+            )
             raw_text = response["response"]
 
         # Validate response
@@ -1102,6 +1117,21 @@ def run_secondary_action(
                     body=e.response_body,
                 )
                 raise
+            # Local generations: Ollama reports token usage in the response
+            # body; log a zero-cost spend row so local usage reaches the
+            # ledger (per-idea / per-release / per-model breakdowns).
+            from app.services.llm_backends import record_spend
+
+            record_spend(
+                idea.instance_id,
+                None,
+                provider,
+                model,
+                int(response.get("prompt_eval_count") or 0),
+                int(response.get("eval_count") or 0),
+                0,
+                run_id=run_id,
+            )
             text = (response["response"] or "").strip()
         # Strip markdown fences small models love to add.
         text = re.sub(r"^```(?:json)?\s*", "", text)

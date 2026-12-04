@@ -338,6 +338,8 @@ class TestGenerateIdeaTask:
                 }
             ),
             "done": True,
+            "prompt_eval_count": 42,
+            "eval_count": 17,
         }
 
         with celery_app.app_context():
@@ -399,6 +401,20 @@ class TestGenerateIdeaTask:
                 "num_predict": 1000,
             }
             assert mock_client.generate_sync.call_args.kwargs["keep_alive"] == "2h"
+
+            # Local generations now log a spend row with the Ollama token
+            # counts (cost stays 0 while the model runs locally).
+            from app.models import AISpendLedger
+
+            ledger = (
+                AISpendLedger.query.filter_by(provider="ollama")
+                .order_by(AISpendLedger.created_at.desc())
+                .first()
+            )
+            assert ledger is not None
+            assert ledger.prompt_tokens == 42
+            assert ledger.completion_tokens == 17
+            assert ledger.cost_cents == 0
 
     @patch("app.tasks.ollama_tasks.OllamaClient")
     def test_generate_idea_prompt_not_found(self, mock_client, celery_app):
