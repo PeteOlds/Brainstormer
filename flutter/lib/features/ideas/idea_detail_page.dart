@@ -24,31 +24,32 @@ import 'ideas_controller.dart';
 // (removed unused)
 import 'widgets/vote_control.dart';
 
-final _detailProvider =
-    FutureProvider.family<IdeaDetail, String>((ref, id) async {
+final _detailProvider = FutureProvider.family<IdeaDetail, String>((
+  ref,
+  id,
+) async {
   return ref.watch(ideasRepositoryProvider).detail(id);
 });
 
 final _commentsProvider = FutureProvider.family
-    .autoDispose<List<IdeaComment>, ({String id, String? phase})>(
-  (ref, args) async {
-    return ref.watch(ideasRepositoryProvider).comments(args.id, phase: args.phase);
-  },
-);
+    .autoDispose<List<IdeaComment>, ({String id, String? phase})>((
+      ref,
+      args,
+    ) async {
+      return ref
+          .watch(ideasRepositoryProvider)
+          .comments(args.id, phase: args.phase);
+    });
 
-final _chatSessionsProvider =
-    FutureProvider.family.autoDispose<List<ChatSessionModel>, String>(
-  (ref, id) async {
-    return ref.watch(chatRepositoryProvider).sessions(id);
-  },
-);
+final _chatSessionsProvider = FutureProvider.family
+    .autoDispose<List<ChatSessionModel>, String>((ref, id) async {
+      return ref.watch(chatRepositoryProvider).sessions(id);
+    });
 
-final _actionsProvider =
-    FutureProvider.family.autoDispose<Map<String, dynamic>, String>(
-  (ref, id) async {
-    return ref.watch(ideasRepositoryProvider).availableActions(id);
-  },
-);
+final _actionsProvider = FutureProvider.family
+    .autoDispose<Map<String, dynamic>, String>((ref, id) async {
+      return ref.watch(ideasRepositoryProvider).availableActions(id);
+    });
 
 /// Idea detail: overview, action result tabs, threaded comments with
 /// phase filter, voting, admin status change, and the Chat tab.
@@ -90,9 +91,9 @@ class IdeaHeading extends StatelessWidget {
       child: Text(
         '${idea.referenceCode}: ${idea.promptTitle}',
         key: const Key('idea_consistent_heading'),
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -169,7 +170,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
 
   Future<void> _loadDetail() async {
     try {
-      final detail = await ref.read(ideasRepositoryProvider).detail(widget.ideaId);
+      final detail = await ref
+          .read(ideasRepositoryProvider)
+          .detail(widget.ideaId);
       if (mounted) {
         setState(() {
           _detail = detail;
@@ -181,7 +184,12 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         });
       }
     } catch (e) {
-      if (mounted) setState(() { _error = e.toString(); _loading = false; });
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -215,7 +223,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
 
   void _managePoll(IdeaDetail detail) {
     if (detail.runningActions.isNotEmpty) {
-      _pollTimer ??= Timer.periodic(const Duration(seconds: 5), (_) => _loadDetail());
+      _pollTimer ??= Timer.periodic(
+        const Duration(seconds: 5),
+        (_) => _loadDetail(),
+      );
     } else {
       _pollTimer?.cancel();
       _pollTimer = null;
@@ -255,7 +266,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       'REFINE',
       'FULL_PIPELINE',
     };
-    return detail.actions.where((a) => !lifecycle.contains(a.actionType)).toList();
+    return detail.actions
+        .where((a) => !lifecycle.contains(a.actionType))
+        .toList();
   }
 
   bool _hasResult(IdeaDetail detail, String type) =>
@@ -271,14 +284,18 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       count++; // Build
       count++; // Tests
     }
-    if (detail.idea.status == 'SCALE' && detail.idea.parentId == null) count++; // Scale
+    if (detail.idea.status == 'SCALE' && detail.idea.parentId == null) {
+      count++; // Scale
+    }
     count++; // Chat
     return count;
   }
 
   List<Tab> _buildTabs(IdeaDetail detail) {
     final tabs = <Tab>[const Tab(text: 'Idea')];
-    if (_secondaryAnalyses(detail).isNotEmpty) tabs.add(const Tab(text: 'Analysis'));
+    if (_secondaryAnalyses(detail).isNotEmpty) {
+      tabs.add(const Tab(text: 'Analysis'));
+    }
     if (_hasResult(detail, 'PRD_DOC')) tabs.add(const Tab(text: 'Brief'));
     if (_hasResult(detail, 'DESIGN_DOC')) tabs.add(const Tab(text: 'Design'));
     if (_hasResult(detail, 'BUILD_CODE')) {
@@ -294,12 +311,12 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
 
   List<Widget> _buildViews(IdeaDetail detail, bool isAdmin) {
     Widget withHeading(Widget view) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            IdeaHeading(idea: detail.idea),
-            Expanded(child: view),
-          ],
-        );
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IdeaHeading(idea: detail.idea),
+        Expanded(child: view),
+      ],
+    );
     final views = <Widget>[withHeading(_overviewTab(context, detail, isAdmin))];
     if (_secondaryAnalyses(detail).isNotEmpty) {
       views.add(withHeading(_analysisTab(context, detail)));
@@ -342,7 +359,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           ],
         ),
       ),
-      body: TabBarView(controller: _tabs, children: _buildViews(detail, isAdmin)),
+      body: TabBarView(
+        controller: _tabs,
+        children: _buildViews(detail, isAdmin),
+      ),
       bottomNavigationBar: const PipelineStatusBanner(),
     );
   }
@@ -353,14 +373,18 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     final idea = detail.idea;
     final pipelineRuns =
         ref.watch(pipelineStatusProvider).valueOrNull?.ideaRuns ?? const [];
-    final pipelineBusy = pipelineRuns.any((r) =>
-        r.ideaId == idea.id &&
-        ['PENDING', 'RUNNING'].contains(r.status.toUpperCase()));
+    final pipelineBusy = pipelineRuns.any(
+      (r) =>
+          r.ideaId == idea.id &&
+          ['PENDING', 'RUNNING'].contains(r.status.toUpperCase()),
+    );
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
-        Text(idea.summary ?? '(no summary)',
-            style: Theme.of(context).textTheme.bodyLarge),
+        Text(
+          idea.summary ?? '(no summary)',
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
         if (isAdmin)
           Align(
             alignment: Alignment.centerLeft,
@@ -379,13 +403,20 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
               busy: _sendingVote,
               onVote: (d) => _vote(idea.id, d),
             ),
-            if (isAdmin && idea.status != 'DROP' && idea.status != 'ARCHIVE' && idea.status != 'FREEZE') ...[
+            if (isAdmin &&
+                idea.status != 'DROP' &&
+                idea.status != 'ARCHIVE' &&
+                idea.status != 'FREEZE') ...[
               const SizedBox(width: AppSpacing.md),
               if (_fullPipelineRunning || pipelineBusy)
                 const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
                     SizedBox(width: AppSpacing.sm),
                     Text('Pipeline running...'),
                   ],
@@ -411,7 +442,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 items: (allowedTransitions[idea.status] ?? const <String>[])
                     .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                     .toList(),
-                onChanged: (s) { if (s != null) _changeStatus(idea.id, s); },
+                onChanged: (s) {
+                  if (s != null) _changeStatus(idea.id, s);
+                },
               ),
             ],
           ),
@@ -429,11 +462,17 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   // ---------- Brief / Design ----------
 
   Widget _briefTab(BuildContext context, IdeaDetail detail) {
-    final briefResults = detail.actions.where((a) => a.actionType == 'PRD_DOC').toList();
+    final briefResults = detail.actions
+        .where((a) => a.actionType == 'PRD_DOC')
+        .toList();
     final isRunning = detail.runningActions.contains('PRD_DOC');
     final current = briefResults.isNotEmpty ? briefResults.first : null;
     final selectedVer = _selectedBriefVersion ?? (current?.version.toString());
-    final selected = briefResults.where((r) => r.version.toString() == selectedVer).firstOrNull ?? current;
+    final selected =
+        briefResults
+            .where((r) => r.version.toString() == selectedVer)
+            .firstOrNull ??
+        current;
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -444,27 +483,56 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             if (briefResults.length > 1)
               DropdownButton<String>(
                 value: selectedVer,
-                items: briefResults.map((r) => DropdownMenuItem(value: r.version.toString(), child: Text('v${r.version}${r.isCurrent ? ' (current)' : ''}'))).toList(),
+                items: briefResults
+                    .map(
+                      (r) => DropdownMenuItem(
+                        value: r.version.toString(),
+                        child: Text(
+                          'v${r.version}${r.isCurrent ? ' (current)' : ''}',
+                        ),
+                      ),
+                    )
+                    .toList(),
                 onChanged: (v) => setState(() => _selectedBriefVersion = v),
               ),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
         if (isRunning)
-          const Row(children: [SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)), SizedBox(width: AppSpacing.sm), Text('Running...')])
+          const Row(
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: AppSpacing.sm),
+              Text('Running...'),
+            ],
+          )
         else if (briefResults.isEmpty)
           Text('No brief yet. Run "Brief" from the actions section.'),
         if (selected != null) ...[
-          Card(child: ListTile(
-            title: Text('Brief v${selected.version}'),
-            subtitle: Text(_analysisSummary(selected.output)),
-            onTap: () => _showAnalysis(context, selected),
-          )),
+          Card(
+            child: ListTile(
+              title: Text('Brief v${selected.version}'),
+              subtitle: Text(_analysisSummary(selected.output)),
+              onTap: () => _showAnalysis(context, selected),
+            ),
+          ),
           const SizedBox(height: AppSpacing.sm),
-          Row(children: [
-            TextButton(onPressed: () => _showAnalysis(context, selected), child: const Text('View details')),
-            TextButton(onPressed: () => _copyAction(selected), child: const Text('Copy MD')),
-          ]),
+          Row(
+            children: [
+              TextButton(
+                onPressed: () => _showAnalysis(context, selected),
+                child: const Text('View details'),
+              ),
+              TextButton(
+                onPressed: () => _copyAction(selected),
+                child: const Text('Copy MD'),
+              ),
+            ],
+          ),
         ],
         const SizedBox(height: AppSpacing.md),
         _actionsSection(context),
@@ -473,11 +541,17 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   }
 
   Widget _designTab(BuildContext context, IdeaDetail detail) {
-    final designResults = detail.actions.where((a) => a.actionType == 'DESIGN_DOC').toList();
+    final designResults = detail.actions
+        .where((a) => a.actionType == 'DESIGN_DOC')
+        .toList();
     final isRunning = detail.runningActions.contains('DESIGN_DOC');
     final current = designResults.isNotEmpty ? designResults.first : null;
     final selectedVer = _selectedDesignVersion ?? (current?.version.toString());
-    final selected = designResults.where((r) => r.version.toString() == selectedVer).firstOrNull ?? current;
+    final selected =
+        designResults
+            .where((r) => r.version.toString() == selectedVer)
+            .firstOrNull ??
+        current;
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -488,27 +562,56 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             if (designResults.length > 1)
               DropdownButton<String>(
                 value: selectedVer,
-                items: designResults.map((r) => DropdownMenuItem(value: r.version.toString(), child: Text('v${r.version}${r.isCurrent ? ' (current)' : ''}'))).toList(),
+                items: designResults
+                    .map(
+                      (r) => DropdownMenuItem(
+                        value: r.version.toString(),
+                        child: Text(
+                          'v${r.version}${r.isCurrent ? ' (current)' : ''}',
+                        ),
+                      ),
+                    )
+                    .toList(),
                 onChanged: (v) => setState(() => _selectedDesignVersion = v),
               ),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
         if (isRunning)
-          const Row(children: [SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)), SizedBox(width: AppSpacing.sm), Text('Running...')])
+          const Row(
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: AppSpacing.sm),
+              Text('Running...'),
+            ],
+          )
         else if (designResults.isEmpty)
           Text('No design yet. Run "Design" from the actions section.'),
         if (selected != null) ...[
-          Card(child: ListTile(
-            title: Text('Design v${selected.version}'),
-            subtitle: Text(_analysisSummary(selected.output)),
-            onTap: () => _showAnalysis(context, selected),
-          )),
+          Card(
+            child: ListTile(
+              title: Text('Design v${selected.version}'),
+              subtitle: Text(_analysisSummary(selected.output)),
+              onTap: () => _showAnalysis(context, selected),
+            ),
+          ),
           const SizedBox(height: AppSpacing.sm),
-          Row(children: [
-            TextButton(onPressed: () => _showAnalysis(context, selected), child: const Text('View details')),
-            TextButton(onPressed: () => _copyAction(selected), child: const Text('Copy MD')),
-          ]),
+          Row(
+            children: [
+              TextButton(
+                onPressed: () => _showAnalysis(context, selected),
+                child: const Text('View details'),
+              ),
+              TextButton(
+                onPressed: () => _copyAction(selected),
+                child: const Text('Copy MD'),
+              ),
+            ],
+          ),
         ],
         const SizedBox(height: AppSpacing.md),
         _actionsSection(context),
@@ -519,11 +622,17 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   // ---------- Build ----------
 
   Widget _buildTab(BuildContext context, IdeaDetail detail) {
-    final buildResults = detail.actions.where((a) => a.actionType == 'BUILD_CODE').toList();
+    final buildResults = detail.actions
+        .where((a) => a.actionType == 'BUILD_CODE')
+        .toList();
     final isRunning = detail.runningActions.contains('BUILD_CODE');
     final current = buildResults.isNotEmpty ? buildResults.first : null;
     final selectedVer = _selectedBuildVersion ?? (current?.version.toString());
-    final selected = buildResults.where((r) => r.version.toString() == selectedVer).firstOrNull ?? current;
+    final selected =
+        buildResults
+            .where((r) => r.version.toString() == selectedVer)
+            .firstOrNull ??
+        current;
     final runbook = selected?.output?['runbook'] as Map<String, dynamic>?;
     final written = selected?.output?['written'] == true;
     final buildPreview = selected?.output?['output']?['files'] as List?;
@@ -537,10 +646,21 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             if (buildResults.length > 1)
               DropdownButton<String>(
                 value: selectedVer,
-                items: buildResults.map((r) => DropdownMenuItem(value: r.version.toString(), child: Text('v${r.version}${r.isCurrent ? ' (current)' : ''}'))).toList(),
+                items: buildResults
+                    .map(
+                      (r) => DropdownMenuItem(
+                        value: r.version.toString(),
+                        child: Text(
+                          'v${r.version}${r.isCurrent ? ' (current)' : ''}',
+                        ),
+                      ),
+                    )
+                    .toList(),
                 onChanged: (v) => setState(() => _selectedBuildVersion = v),
               ),
-            if (selected != null && current != null && selected.version != current.version) ...[
+            if (selected != null &&
+                current != null &&
+                selected.version != current.version) ...[
               const SizedBox(width: AppSpacing.xs),
               TextButton(
                 key: const Key('compare_build_versions'),
@@ -555,11 +675,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
               if (selected.output?['written'] == true)
                 TextButton(
                   key: const Key('restore_build_version'),
-                  onPressed: () => _promoteBuild(
-                    context,
-                    detail.idea.id,
-                    selected.version,
-                  ),
+                  onPressed: () =>
+                      _promoteBuild(context, detail.idea.id, selected.version),
                   child: const Text('Restore'),
                 ),
             ],
@@ -567,27 +684,61 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         ),
         const SizedBox(height: AppSpacing.md),
         if (isRunning)
-          const Row(children: [SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)), SizedBox(width: AppSpacing.sm), Text('Running...')]),
+          const Row(
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: AppSpacing.sm),
+              Text('Running...'),
+            ],
+          ),
         if (buildResults.isEmpty && !isRunning)
           Text('No build results yet. Run "Build" from the actions section.'),
         if (selected != null) ...[
-          Card(child: ListTile(
-            title: Text('Build v${selected.version}'),
-            subtitle: Text('Target: ${selected.output?['target_name'] ?? 'N/A'}\nURL: ${selected.output?['app_url'] ?? 'N/A'}'),
-            isThreeLine: true,
-            onTap: () => _showAnalysis(context, selected),
-          )),
-          if (selected.output?['written'] != true && buildPreview != null && buildPreview.isNotEmpty) ...[
+          Card(
+            child: ListTile(
+              title: Text('Build v${selected.version}'),
+              subtitle: Text(
+                'Target: ${selected.output?['target_name'] ?? 'N/A'}\nURL: ${selected.output?['app_url'] ?? 'N/A'}',
+              ),
+              isThreeLine: true,
+              onTap: () => _showAnalysis(context, selected),
+            ),
+          ),
+          if (selected.output?['written'] != true &&
+              buildPreview != null &&
+              buildPreview.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
             Container(
               padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(color: Colors.amber.shade50, border: Border.all(color: Colors.amber.shade300), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(
+                color: Colors.amber.shade50,
+                border: Border.all(color: Colors.amber.shade300),
+                borderRadius: BorderRadius.circular(8),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Build preview — files to write', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text('Target: ${selected.output?['target_name'] ?? 'unknown'} · nothing written yet', style: const TextStyle(fontSize: 12)),
-                  ...buildPreview.map((f) => Text('${f['path']} (${(f['content'] as String?)?.length ?? 0} chars)', style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
+                  Text(
+                    'Build preview — files to write',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    'Target: ${selected.output?['target_name'] ?? 'unknown'} · nothing written yet',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  ...buildPreview.map(
+                    (f) => Text(
+                      '${f['path']} (${(f['content'] as String?)?.length ?? 0} chars)',
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -630,11 +781,21 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           const SizedBox(height: AppSpacing.md),
           Text('How to run', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: AppSpacing.xs),
-          _copyableLine(context, 'Setup',
-              (runbook['setup_argv'] as List?)?.join(' ') ?? ''),
-          _copyableLine(context, 'Run',
-              (runbook['run_argv'] as List?)?.join(' ') ?? ''),
-          _copyableLine(context, 'Workdir', runbook['workdir']?.toString() ?? ''),
+          _copyableLine(
+            context,
+            'Setup',
+            (runbook['setup_argv'] as List?)?.join(' ') ?? '',
+          ),
+          _copyableLine(
+            context,
+            'Run',
+            (runbook['run_argv'] as List?)?.join(' ') ?? '',
+          ),
+          _copyableLine(
+            context,
+            'Workdir',
+            runbook['workdir']?.toString() ?? '',
+          ),
           _copyableLine(context, 'Port', runbook['port']?.toString() ?? ''),
         ],
         const SizedBox(height: AppSpacing.md),
@@ -656,47 +817,83 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       future: _loadTestsAndSummary(detail.idea.id),
       builder: (ctx, snap) {
         final data = snap.data ?? const {};
-        final tests = (data['tests'] as List? ?? const []).whereType<Map<String, dynamic>>().toList();
+        final tests = (data['tests'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
         final summary = (data['summary'] as Map<String, dynamic>?) ?? const {};
         final counts = (summary['counts'] as Map<String, dynamic>?) ?? const {};
         final filtered = tests.where((t) {
           if (_testStatusFilter == 'all') return true;
           return (t['status']?.toString() ?? '') == _testStatusFilter;
         }).toList();
-        final manualPending = tests.where((t) => t['test_type'] == 'manual' && (t['status']?.toString() ?? '') != 'passed').length;
-        final autoPassed = tests.where((t) => t['test_type'] != 'manual' && (t['status']?.toString() ?? '') == 'passed').length;
+        final manualPending = tests
+            .where(
+              (t) =>
+                  t['test_type'] == 'manual' &&
+                  (t['status']?.toString() ?? '') != 'passed',
+            )
+            .length;
+        final autoPassed = tests
+            .where(
+              (t) =>
+                  t['test_type'] != 'manual' &&
+                  (t['status']?.toString() ?? '') == 'passed',
+            )
+            .length;
         final autoTotal = tests.where((t) => t['test_type'] != 'manual').length;
-        final releaseReady = autoTotal > 0 && autoPassed == autoTotal && manualPending == 0;
+        final releaseReady =
+            autoTotal > 0 && autoPassed == autoTotal && manualPending == 0;
         return ListView(
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
             Text('Tests', style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: AppSpacing.md),
             // Summary stats
-            Wrap(spacing: AppSpacing.md, children: [
-              Text('${summary['total'] ?? tests.length} tests'),
-              Text('${counts['passed'] ?? 0} passed', style: const TextStyle(color: Colors.green)),
-              Text('${counts['failed'] ?? 0} failed', style: const TextStyle(color: Colors.red)),
-              Text('${counts['not_run'] ?? 0} not run'),
-              if (summary['coverage_pct'] != null)
-                Text('coverage ${(summary['coverage_pct'] as num).toStringAsFixed(0)}%'),
-            ]),
+            Wrap(
+              spacing: AppSpacing.md,
+              children: [
+                Text('${summary['total'] ?? tests.length} tests'),
+                Text(
+                  '${counts['passed'] ?? 0} passed',
+                  style: const TextStyle(color: Colors.green),
+                ),
+                Text(
+                  '${counts['failed'] ?? 0} failed',
+                  style: const TextStyle(color: Colors.red),
+                ),
+                Text('${counts['not_run'] ?? 0} not run'),
+                if (summary['coverage_pct'] != null)
+                  Text(
+                    'coverage ${(summary['coverage_pct'] as num).toStringAsFixed(0)}%',
+                  ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.sm),
             // Release ready indicator
             Container(
               padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
-                color: releaseReady ? Colors.green.shade50 : Colors.amber.shade50,
-                border: Border.all(color: releaseReady ? Colors.green.shade300 : Colors.amber.shade300),
+                color: releaseReady
+                    ? Colors.green.shade50
+                    : Colors.amber.shade50,
+                border: Border.all(
+                  color: releaseReady
+                      ? Colors.green.shade300
+                      : Colors.amber.shade300,
+                ),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(releaseReady ? 'Ready to release' : 'Not ready to release',
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(
+                    releaseReady ? 'Ready to release' : 'Not ready to release',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   if (manualPending > 0)
-                    Text('Manual checks: $manualPending still need your verification'),
+                    Text(
+                      'Manual checks: $manualPending still need your verification',
+                    ),
                   if (!releaseReady && autoTotal > autoPassed)
                     Text('Automated checks: $autoPassed/$autoTotal passed'),
                 ],
@@ -704,20 +901,36 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             ),
             const SizedBox(height: AppSpacing.sm),
             // Run / diagnose buttons
-            Wrap(spacing: AppSpacing.sm, children: [
-              FilledButton(
-                onPressed: _testsRunning ? null : () => _runIdeaTests(detail.idea.id, const []),
-                child: Text(_testsRunning ? 'Running tests...' : 'Run all tests'),
-              ),
-              FilledButton.tonal(
-                onPressed: _testsRunning ? null : () => _runIdeaTests(detail.idea.id, _selectedTestIds.toList()),
-                child: const Text('Run selected'),
-              ),
-              FilledButton.tonal(
-                onPressed: _testsDiagnosing ? null : () => _diagnoseTests(detail.idea.id),
-                child: Text(_testsDiagnosing ? 'Diagnosing...' : 'Diagnose failures'),
-              ),
-            ]),
+            Wrap(
+              spacing: AppSpacing.sm,
+              children: [
+                FilledButton(
+                  onPressed: _testsRunning
+                      ? null
+                      : () => _runIdeaTests(detail.idea.id, const []),
+                  child: Text(
+                    _testsRunning ? 'Running tests...' : 'Run all tests',
+                  ),
+                ),
+                FilledButton.tonal(
+                  onPressed: _testsRunning
+                      ? null
+                      : () => _runIdeaTests(
+                          detail.idea.id,
+                          _selectedTestIds.toList(),
+                        ),
+                  child: const Text('Run selected'),
+                ),
+                FilledButton.tonal(
+                  onPressed: _testsDiagnosing
+                      ? null
+                      : () => _diagnoseTests(detail.idea.id),
+                  child: Text(
+                    _testsDiagnosing ? 'Diagnosing...' : 'Diagnose failures',
+                  ),
+                ),
+              ],
+            ),
             if (_testsRunning)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -726,20 +939,39 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             if (_testsDiagnosis != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.sm),
-                child: Text(_testsDiagnosis!, style: const TextStyle(fontSize: 12)),
+                child: Text(
+                  _testsDiagnosis!,
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             const SizedBox(height: AppSpacing.sm),
             // Filter buttons
-            Wrap(spacing: AppSpacing.xs, children: [
-              for (final f in ['all', 'passed', 'failed', 'not_run', 'skipped'])
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: _testStatusFilter == f ? Colors.indigo : null,
+            Wrap(
+              spacing: AppSpacing.xs,
+              children: [
+                for (final f in [
+                  'all',
+                  'passed',
+                  'failed',
+                  'not_run',
+                  'skipped',
+                ])
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: _testStatusFilter == f
+                          ? Colors.indigo
+                          : null,
+                    ),
+                    onPressed: () => setState(() => _testStatusFilter = f),
+                    child: Text(
+                      f.replaceAll('_', ' '),
+                      style: TextStyle(
+                        color: _testStatusFilter == f ? Colors.white : null,
+                      ),
+                    ),
                   ),
-                  onPressed: () => setState(() => _testStatusFilter = f),
-                  child: Text(f.replaceAll('_', ' '), style: TextStyle(color: _testStatusFilter == f ? Colors.white : null)),
-                ),
-            ]),
+              ],
+            ),
             const SizedBox(height: AppSpacing.sm),
             // Add test
             Row(
@@ -756,7 +988,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                   items: ['unit', 'integration', 'e2e', 'manual', 'performance']
                       .map((t) => DropdownMenuItem(value: t, child: Text(t)))
                       .toList(),
-                  onChanged: (v) { if (v != null) setState(() => _newTestType = v); },
+                  onChanged: (v) {
+                    if (v != null) setState(() => _newTestType = v);
+                  },
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 FilledButton(
@@ -767,7 +1001,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             ),
             const SizedBox(height: AppSpacing.sm),
             if (tests.isEmpty)
-              const Text('No tests recorded yet. Run a build to generate them, or add one manually.'),
+              const Text(
+                'No tests recorded yet. Run a build to generate them, or add one manually.',
+              ),
             if (filtered.isEmpty && tests.isNotEmpty)
               const Text('No tests match this filter.'),
             // Test table
@@ -782,48 +1018,63 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 ],
                 rows: filtered.map((t) {
                   final testId = t['id']?.toString() ?? '';
-                  return DataRow(cells: [
-                    DataCell(Checkbox(
-                      value: _selectedTestIds.contains(testId),
-                      onChanged: (v) {
-                        setState(() {
-                          if (v == true) {
-                            _selectedTestIds.add(testId);
-                          } else {
-                            _selectedTestIds.remove(testId);
-                          }
-                        });
-                      },
-                    )),
-                    DataCell(Text(t['name']?.toString() ?? '')),
-                    DataCell(Text(t['test_type']?.toString() ?? '')),
-                    DataCell(DropdownButton<String>(
-                      value: t['status']?.toString() ?? 'not_run',
-                      items: ['not_run', 'passed', 'failed', 'skipped']
-                          .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) _updateTestStatus(detail.idea.id, testId, v);
-                      },
-                    )),
-                    DataCell(Row(
-                      children: [
-                        if (t['last_run_output'] != null)
-                          TextButton(
-                            onPressed: () => _showTestDetails(t),
-                            child: const Text('Details'),
-                          ),
-                        TextButton(
-                          onPressed: () => _rerunTest(detail.idea.id, testId),
-                          child: const Text('Rerun'),
+                  return DataRow(
+                    cells: [
+                      DataCell(
+                        Checkbox(
+                          value: _selectedTestIds.contains(testId),
+                          onChanged: (v) {
+                            setState(() {
+                              if (v == true) {
+                                _selectedTestIds.add(testId);
+                              } else {
+                                _selectedTestIds.remove(testId);
+                              }
+                            });
+                          },
                         ),
-                        TextButton(
-                          onPressed: () => _deleteTest(detail.idea.id, testId),
-                          child: const Text('Delete'),
+                      ),
+                      DataCell(Text(t['name']?.toString() ?? '')),
+                      DataCell(Text(t['test_type']?.toString() ?? '')),
+                      DataCell(
+                        DropdownButton<String>(
+                          value: t['status']?.toString() ?? 'not_run',
+                          items: ['not_run', 'passed', 'failed', 'skipped']
+                              .map(
+                                (s) =>
+                                    DropdownMenuItem(value: s, child: Text(s)),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) {
+                              _updateTestStatus(detail.idea.id, testId, v);
+                            }
+                          },
                         ),
-                      ],
-                    )),
-                  ]);
+                      ),
+                      DataCell(
+                        Row(
+                          children: [
+                            if (t['last_run_output'] != null)
+                              TextButton(
+                                onPressed: () => _showTestDetails(t),
+                                child: const Text('Details'),
+                              ),
+                            TextButton(
+                              onPressed: () =>
+                                  _rerunTest(detail.idea.id, testId),
+                              child: const Text('Rerun'),
+                            ),
+                            TextButton(
+                              onPressed: () =>
+                                  _deleteTest(detail.idea.id, testId),
+                              child: const Text('Delete'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
                 }).toList(),
               ),
             const SizedBox(height: AppSpacing.md),
@@ -838,11 +1089,21 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
 
   Future<Map<String, dynamic>> _loadTestsAndSummary(String id) async {
     try {
-      final testsData = await ref.read(apiClientProvider).get('/api/v1/ideas/$id/tests');
-      final summaryData = await ref.read(apiClientProvider).get('/api/v1/ideas/$id/tests/summary');
+      final testsData = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/ideas/$id/tests');
+      final summaryData = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/ideas/$id/tests/summary');
       return {
-        'tests': (testsData is Map ? testsData['tests'] : null) as List? ?? const [],
-        'summary': (summaryData is Map ? summaryData['data'] ?? summaryData : summaryData) as Map<String, dynamic>? ?? const {},
+        'tests':
+            (testsData is Map ? testsData['tests'] : null) as List? ?? const [],
+        'summary':
+            (summaryData is Map
+                    ? summaryData['data'] ?? summaryData
+                    : summaryData)
+                as Map<String, dynamic>? ??
+            const {},
       };
     } catch (_) {
       return const {'tests': [], 'summary': {}};
@@ -852,13 +1113,18 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   Future<void> _runIdeaTests(String id, List<String> testIds) async {
     try {
       setState(() => _testsRunning = true);
-      await ref.read(apiClientProvider).post('/api/v1/ideas/$id/tests/run', body: {'test_ids': testIds});
+      await ref
+          .read(apiClientProvider)
+          .post('/api/v1/ideas/$id/tests/run', body: {'test_ids': testIds});
       // Poll for completion
       for (var i = 0; i < 30; i++) {
         await Future.delayed(const Duration(seconds: 2));
         if (!mounted) break;
-        final status = await ref.read(apiClientProvider).get('/api/v1/ideas/$id/tests/run-status');
-        final run = (status is Map ? status['run'] : null) as Map<String, dynamic>?;
+        final status = await ref
+            .read(apiClientProvider)
+            .get('/api/v1/ideas/$id/tests/run-status');
+        final run =
+            (status is Map ? status['run'] : null) as Map<String, dynamic>?;
         if (run != null) {
           final statusStr = run['status']?.toString() ?? '';
           final progress = (run['progress'] as num?)?.toInt() ?? 0;
@@ -867,10 +1133,17 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         }
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     } finally {
       if (mounted) {
-        setState(() { _testsRunning = false; _testRunProgress = 0; });
+        setState(() {
+          _testsRunning = false;
+          _testRunProgress = 0;
+        });
         _loadDetail();
       }
     }
@@ -879,11 +1152,19 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   Future<void> _diagnoseTests(String id) async {
     try {
       setState(() => _testsDiagnosing = true);
-      final data = await ref.read(apiClientProvider).post('/api/v1/ideas/$id/tests/diagnose');
-      final diagnosis = (data is Map ? data['diagnosis'] ?? data['message'] : null)?.toString();
+      final data = await ref
+          .read(apiClientProvider)
+          .post('/api/v1/ideas/$id/tests/diagnose');
+      final diagnosis =
+          (data is Map ? data['diagnosis'] ?? data['message'] : null)
+              ?.toString();
       if (mounted) setState(() => _testsDiagnosis = diagnosis);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     } finally {
       if (mounted) setState(() => _testsDiagnosing = false);
     }
@@ -893,50 +1174,101 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     final name = _newTestName.text.trim();
     if (name.isEmpty) return;
     try {
-      await ref.read(apiClientProvider).post('/api/v1/ideas/$id/tests', body: {
-        'name': name,
-        'test_type': _newTestType,
-      });
+      await ref
+          .read(apiClientProvider)
+          .post(
+            '/api/v1/ideas/$id/tests',
+            body: {'name': name, 'test_type': _newTestType},
+          );
       _newTestName.clear();
       if (mounted) _loadDetail();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
-  Future<void> _updateTestStatus(String ideaId, String testId, String status) async {
+  Future<void> _updateTestStatus(
+    String ideaId,
+    String testId,
+    String status,
+  ) async {
     try {
-      await ref.read(apiClientProvider).patch('/api/v1/ideas/$ideaId/tests/$testId', body: {'status': status});
+      await ref
+          .read(apiClientProvider)
+          .patch(
+            '/api/v1/ideas/$ideaId/tests/$testId',
+            body: {'status': status},
+          );
       if (mounted) _loadDetail();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
   Future<void> _deleteTest(String ideaId, String testId) async {
     try {
-      await ref.read(apiClientProvider).delete('/api/v1/ideas/$ideaId/tests/$testId');
+      await ref
+          .read(apiClientProvider)
+          .delete('/api/v1/ideas/$ideaId/tests/$testId');
       if (mounted) _loadDetail();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
   Future<void> _rerunTest(String ideaId, String testId) async {
     try {
-      await ref.read(apiClientProvider).post('/api/v1/ideas/$ideaId/tests/run', body: {'test_ids': [testId]});
+      await ref
+          .read(apiClientProvider)
+          .post(
+            '/api/v1/ideas/$ideaId/tests/run',
+            body: {
+              'test_ids': [testId],
+            },
+          );
       if (mounted) _loadDetail();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
   void _showTestDetails(Map<String, dynamic> test) {
-    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-      title: Text(test['name']?.toString() ?? ''),
-      content: SizedBox(width: 600, child: SingleChildScrollView(child: SelectableText(test['last_run_output']?.toString() ?? 'No output'))),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
-    ));
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(test['name']?.toString() ?? ''),
+        content: SizedBox(
+          width: 600,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              test['last_run_output']?.toString() ?? 'No output',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   // ---------- Scale ----------
@@ -947,9 +1279,15 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       future: _loadScaleData(idea.id),
       builder: (ctx, snap) {
         final data = snap.data ?? const {};
-        final children = (data['children'] as List? ?? const []).whereType<Map<String, dynamic>>().toList();
-        final releases = (data['releases'] as List? ?? const []).whereType<Map<String, dynamic>>().toList();
-        final unassigned = children.where((k) => k['release_id'] == null).toList();
+        final children = (data['children'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+        final releases = (data['releases'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+        final unassigned = children
+            .where((k) => k['release_id'] == null)
+            .toList();
         return ListView(
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
@@ -958,29 +1296,36 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             Text('Release management and updates.'),
             const SizedBox(height: AppSpacing.md),
             if (isAdmin) ...[
-              Wrap(spacing: AppSpacing.sm, children: [
-                FilledButton.tonal(
-                  onPressed: () => _createChild(idea.id, 'enhancement'),
-                  child: const Text('Suggest an improvement'),
-                ),
-                FilledButton.tonal(
-                  onPressed: () => _createChild(idea.id, 'bugfix'),
-                  child: const Text('Report a problem'),
-                ),
-                FilledButton.tonal(
-                  onPressed: () => _createRelease(idea.id),
-                  child: const Text('New release'),
-                ),
-              ]),
+              Wrap(
+                spacing: AppSpacing.sm,
+                children: [
+                  FilledButton.tonal(
+                    onPressed: () => _createChild(idea.id, 'enhancement'),
+                    child: const Text('Suggest an improvement'),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: () => _createChild(idea.id, 'bugfix'),
+                    child: const Text('Report a problem'),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: () => _createRelease(idea.id),
+                    child: const Text('New release'),
+                  ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.md),
             ],
             if (children.isEmpty)
               const Text('No suggestions yet — be the first.'),
             // Unassigned children
             if (unassigned.isNotEmpty) ...[
-              Text('No release yet (${unassigned.length} unassigned)', style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                'No release yet (${unassigned.length} unassigned)',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               const SizedBox(height: AppSpacing.xs),
-              for (final k in unassigned) _scaleChildCard(k, idea.id, isAdmin, releases),
+              for (final k in unassigned)
+                _scaleChildCard(k, idea.id, isAdmin, releases),
               const SizedBox(height: AppSpacing.md),
             ],
             // Releases
@@ -994,29 +1339,41 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                       children: [
                         Row(
                           children: [
-                            Text(r['name']?.toString() ?? '', style: Theme.of(context).textTheme.titleSmall),
+                            Text(
+                              r['name']?.toString() ?? '',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
                             const SizedBox(width: AppSpacing.sm),
-                            Text('${r['status']} · ${r['child_count']} ideas', style: Theme.of(context).textTheme.bodySmall),
+                            Text(
+                              '${r['status']} · ${r['child_count']} ideas',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                             if (isAdmin && r['id'] != null) ...[
                               const Spacer(),
                               TextButton(
                                 onPressed: _releasePipelineActive(r)
                                     ? null
-                                    : () => _runReleasePipeline(idea.id, r['id'].toString()),
+                                    : () => _runReleasePipeline(
+                                        idea.id,
+                                        r['id'].toString(),
+                                      ),
                                 child: const Text('Run pipeline'),
                               ),
                               if (_releasePipelineActive(r))
                                 TextButton(
                                   key: Key('release_pipeline_stop_${r['id']}'),
-                                  onPressed: () => _stopReleasePipeline(r['id'].toString()),
+                                  onPressed: () =>
+                                      _stopReleasePipeline(r['id'].toString()),
                                   child: const Text('Stop'),
                                 ),
                               TextButton(
-                                onPressed: () => _completeRelease(r['id'].toString()),
+                                onPressed: () =>
+                                    _completeRelease(r['id'].toString()),
                                 child: const Text('Mark done'),
                               ),
                               TextButton(
-                                onPressed: () => _deleteRelease(r['id'].toString()),
+                                onPressed: () =>
+                                    _deleteRelease(r['id'].toString()),
                                 child: const Text('Delete'),
                               ),
                             ],
@@ -1025,15 +1382,36 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                         _releasePipelineStatus(context, r),
                         if (r['notes'] != null) ...[
                           const SizedBox(height: AppSpacing.xs),
-                          Text(r['notes'].toString(), style: const TextStyle(fontSize: 12)),
+                          Text(
+                            r['notes'].toString(),
+                            style: const TextStyle(fontSize: 12),
+                          ),
                         ],
                         const SizedBox(height: AppSpacing.xs),
-                        Text('Builds into: ${r['build_target']?['name'] ?? 'no repo yet'}', style: Theme.of(context).textTheme.bodySmall),
+                        Text(
+                          'Builds into: ${r['build_target']?['name'] ?? 'no repo yet'}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                         // Children in this release
-                        ...children.where((k) => k['release_id']?.toString() == r['id']?.toString()).map((k) => Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.xs),
-                          child: _scaleChildCard(k, idea.id, isAdmin, releases),
-                        )),
+                        ...children
+                            .where(
+                              (k) =>
+                                  k['release_id']?.toString() ==
+                                  r['id']?.toString(),
+                            )
+                            .map(
+                              (k) => Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.xs,
+                                ),
+                                child: _scaleChildCard(
+                                  k,
+                                  idea.id,
+                                  isAdmin,
+                                  releases,
+                                ),
+                              ),
+                            ),
                       ],
                     ),
                   ),
@@ -1075,7 +1453,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       'test': 'Test',
     };
     final phase = pipeline['phase']?.toString() ?? '';
-    final phaseLabel = phaseLabels[phase] ?? (phase.isEmpty ? 'Starting' : phase);
+    final phaseLabel =
+        phaseLabels[phase] ?? (phase.isEmpty ? 'Starting' : phase);
     final active = status == 'running' || status == 'stopping';
     final label = switch (status) {
       'running' => 'Running',
@@ -1144,7 +1523,12 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     );
   }
 
-  Widget _scaleChildCard(Map<String, dynamic> k, String parentId, bool isAdmin, List<Map<String, dynamic>> releases) {
+  Widget _scaleChildCard(
+    Map<String, dynamic> k,
+    String parentId,
+    bool isAdmin,
+    List<Map<String, dynamic>> releases,
+  ) {
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.xs),
       child: ListTile(
@@ -1152,22 +1536,42 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${k['status']} · ${k['child_kind']} · 💬 ${k['comments_count'] ?? 0}'),
-            Wrap(spacing: AppSpacing.xs, children: [
-              _buildPill('Brief', (k['actions_run'] as List?)?.contains('PRD_DOC') ?? false),
-              _buildPill('Design', (k['actions_run'] as List?)?.contains('DESIGN_DOC') ?? false),
-              _buildPill('Built', (k['actions_run'] as List?)?.contains('BUILD_CODE') ?? false),
-              if (k['build_status'] != null)
-                _buildPill('Build: ${k['build_status']['status']}', true),
-            ]),
+            Text(
+              '${k['status']} · ${k['child_kind']} · 💬 ${k['comments_count'] ?? 0}',
+            ),
+            Wrap(
+              spacing: AppSpacing.xs,
+              children: [
+                _buildPill(
+                  'Brief',
+                  (k['actions_run'] as List?)?.contains('PRD_DOC') ?? false,
+                ),
+                _buildPill(
+                  'Design',
+                  (k['actions_run'] as List?)?.contains('DESIGN_DOC') ?? false,
+                ),
+                _buildPill(
+                  'Built',
+                  (k['actions_run'] as List?)?.contains('BUILD_CODE') ?? false,
+                ),
+                if (k['build_status'] != null)
+                  _buildPill('Build: ${k['build_status']['status']}', true),
+              ],
+            ),
           ],
         ),
         trailing: isAdmin
             ? DropdownButton<String>(
                 hint: const Text('Move to...'),
                 items: [
-                  ...releases.where((r) => r['id'] != null).map((r) =>
-                      DropdownMenuItem(value: r['id'].toString(), child: Text(r['name']?.toString() ?? ''))),
+                  ...releases
+                      .where((r) => r['id'] != null)
+                      .map(
+                        (r) => DropdownMenuItem(
+                          value: r['id'].toString(),
+                          child: Text(r['name']?.toString() ?? ''),
+                        ),
+                      ),
                 ],
                 onChanged: (v) {
                   if (v != null) _moveChildToRelease(k['id'].toString(), v);
@@ -1183,21 +1587,38 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: done ? Colors.green.shade50 : Colors.grey.shade100,
-        border: Border.all(color: done ? Colors.green.shade300 : Colors.grey.shade300),
+        border: Border.all(
+          color: done ? Colors.green.shade300 : Colors.grey.shade300,
+        ),
         borderRadius: BorderRadius.circular(4),
       ),
-      child: Text(label, style: TextStyle(fontSize: 10, color: done ? Colors.green.shade700 : Colors.grey.shade600)),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          color: done ? Colors.green.shade700 : Colors.grey.shade600,
+        ),
+      ),
     );
   }
 
   Future<Map<String, dynamic>> _loadScaleData(String id) async {
     try {
-      final children = await ref.read(apiClientProvider).get('/api/v1/ideas/$id/children');
-      final releases = await ref.read(apiClientProvider).get('/api/v1/ideas/$id/releases');
+      final children = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/ideas/$id/children');
+      final releases = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/ideas/$id/releases');
       return {
-        'children': (children is Map ? children['ideas'] : null) as List? ?? const [],
-        'releases': (releases is Map ? releases['releases'] : null) as List? ?? const [],
-        'build_targets': (releases is Map ? releases['build_targets'] : null) as List? ?? const [],
+        'children':
+            (children is Map ? children['ideas'] : null) as List? ?? const [],
+        'releases':
+            (releases is Map ? releases['releases'] : null) as List? ??
+            const [],
+        'build_targets':
+            (releases is Map ? releases['build_targets'] : null) as List? ??
+            const [],
       };
     } catch (_) {
       return const {'children': [], 'releases': [], 'build_targets': []};
@@ -1210,37 +1631,70 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('New release'),
-        content: TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name')),
+        content: TextField(
+          controller: nameCtrl,
+          decoration: const InputDecoration(labelText: 'Name'),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Create'),
+          ),
         ],
       ),
     );
     if (ok != true) return;
     try {
-      await ref.read(apiClientProvider).post('/api/v1/ideas/$parentId/releases', body: {'name': nameCtrl.text.trim()});
+      await ref
+          .read(apiClientProvider)
+          .post(
+            '/api/v1/ideas/$parentId/releases',
+            body: {'name': nameCtrl.text.trim()},
+          );
       if (mounted) _loadDetail();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
   Future<void> _moveChildToRelease(String childId, String releaseId) async {
     try {
-      await ref.read(apiClientProvider).patch('/api/v1/releases/$releaseId/assign', body: {'idea_id': childId});
+      await ref
+          .read(apiClientProvider)
+          .patch(
+            '/api/v1/releases/$releaseId/assign',
+            body: {'idea_id': childId},
+          );
       if (mounted) _loadDetail();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
   Future<void> _completeRelease(String releaseId) async {
     try {
-      await ref.read(apiClientProvider).post('/api/v1/releases/$releaseId/complete');
+      await ref
+          .read(apiClientProvider)
+          .post('/api/v1/releases/$releaseId/complete');
       if (mounted) _loadDetail();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
@@ -1249,27 +1703,43 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       await ref.read(apiClientProvider).delete('/api/v1/releases/$releaseId');
       if (mounted) _loadDetail();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
   Future<void> _runReleasePipeline(String parentId, String releaseId) async {
     try {
-      await ref.read(apiClientProvider).post('/api/v1/releases/$releaseId/pipeline');
+      await ref
+          .read(apiClientProvider)
+          .post('/api/v1/releases/$releaseId/pipeline');
       ref.invalidate(pipelineStatusProvider);
       if (mounted) _loadDetail();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
   Future<void> _stopReleasePipeline(String releaseId) async {
     try {
-      await ref.read(apiClientProvider).post('/api/v1/releases/$releaseId/pipeline/stop');
+      await ref
+          .read(apiClientProvider)
+          .post('/api/v1/releases/$releaseId/pipeline/stop');
       ref.invalidate(pipelineStatusProvider);
       if (mounted) _loadDetail();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
@@ -1279,31 +1749,62 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(kind == 'enhancement' ? 'Suggest an improvement' : 'Report a problem'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title')),
-          TextField(controller: bodyCtrl, decoration: const InputDecoration(labelText: 'Description'), maxLines: 3),
-        ]),
+        title: Text(
+          kind == 'enhancement' ? 'Suggest an improvement' : 'Report a problem',
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleCtrl,
+              decoration: const InputDecoration(labelText: 'Title'),
+            ),
+            TextField(
+              controller: bodyCtrl,
+              decoration: const InputDecoration(labelText: 'Description'),
+              maxLines: 3,
+            ),
+          ],
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Create'),
+          ),
         ],
       ),
     );
     if (ok != true) return;
     try {
-      await ref.read(apiClientProvider).post('/api/v1/ideas', body: {
-        'prompt_title': titleCtrl.text.trim(),
-        'raw_content': bodyCtrl.text.trim().isEmpty ? titleCtrl.text.trim() : bodyCtrl.text.trim(),
-        'parent_id': parentId,
-        'child_kind': kind,
-      });
+      await ref
+          .read(apiClientProvider)
+          .post(
+            '/api/v1/ideas',
+            body: {
+              'prompt_title': titleCtrl.text.trim(),
+              'raw_content': bodyCtrl.text.trim().isEmpty
+                  ? titleCtrl.text.trim()
+                  : bodyCtrl.text.trim(),
+              'parent_id': parentId,
+              'child_kind': kind,
+            },
+          );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Created.')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Created.')));
         _loadDetail();
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
@@ -1327,8 +1828,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         'changed: ${(data['changed'] as List? ?? []).join(', ')}',
         '',
         for (final diff in (data['diffs'] as List? ?? const []))
-          ...((diff as Map)['lines'] as List? ?? const [])
-              .map((line) => line.toString()),
+          ...((diff as Map)['lines'] as List? ?? const []).map(
+            (line) => line.toString(),
+          ),
       ];
       await showDialog<void>(
         context: context,
@@ -1483,10 +1985,14 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     if (saved != true) return;
     try {
       final version = await repo.saveDocument(ideaId, kind, controller.text);
-      if (mounted) messenger.showSnackBar(SnackBar(content: Text('Saved v$version')));
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('Saved v$version')));
+      }
       setState(() {});
     } catch (e) {
-      if (mounted) messenger.showSnackBar(SnackBar(content: Text('Save failed: $e')));
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('Save failed: $e')));
+      }
     }
   }
 
@@ -1590,8 +2096,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
               children: [
                 Icon(icon, size: 16),
                 const SizedBox(width: AppSpacing.xs),
-                Text('Verification: $state',
-                    style: Theme.of(context).textTheme.titleSmall),
+                Text(
+                  'Verification: $state',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
                 const Spacer(),
                 TextButton(
                   key: const Key('refresh_verification'),
@@ -1615,13 +2123,17 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('What to do next:',
-                        style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      'What to do next:',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                     for (final step in data['next_steps'] as List)
                       Padding(
                         padding: const EdgeInsets.only(left: 12),
-                        child: Text('• $step',
-                            style: Theme.of(context).textTheme.bodySmall),
+                        child: Text(
+                          '• $step',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       ),
                   ],
                 ),
@@ -1652,10 +2164,14 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                       label: const Text('Copy fix'),
                       onPressed: () {
                         final lines = data['suggested_requirements'] is List
-                            ? List<String>.from(data['suggested_requirements'] as List)
+                            ? List<String>.from(
+                                data['suggested_requirements'] as List,
+                              )
                             : <String>[];
                         if (lines.isNotEmpty) {
-                          Clipboard.setData(ClipboardData(text: lines.join('\n')));
+                          Clipboard.setData(
+                            ClipboardData(text: lines.join('\n')),
+                          );
                         }
                       },
                     ),
@@ -1677,16 +2193,19 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 data['log_tail'].toString().isNotEmpty)
               ExpansionTile(
                 key: const Key('verification_log'),
-                title: const Text('Log tail',
-                    style: TextStyle(fontSize: 12)),
+                title: const Text('Log tail', style: TextStyle(fontSize: 12)),
                 children: [
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.sm),
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
                     child: SelectableText(
                       data['log_tail'].toString(),
                       style: const TextStyle(
-                          fontFamily: 'monospace', fontSize: 11),
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                      ),
                     ),
                   ),
                 ],
@@ -1710,7 +2229,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('One-click run', style: Theme.of(context).textTheme.titleSmall),
+            Text(
+              'One-click run',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             const SizedBox(height: AppSpacing.xs),
             if (app == null)
               FilledButton.tonal(
@@ -1719,59 +2241,78 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
               )
             else ...[
               Text('Status: ${app['live']?['state'] ?? app['state']}'),
-              if (app['health_url'] != null) Text('Health: ${app['health_url']}'),
+              if (app['health_url'] != null)
+                Text('Health: ${app['health_url']}'),
               const SizedBox(height: AppSpacing.xs),
-              Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.xs, children: [
-                if ((app['live']?['state'] ?? app['state']) != 'running')
-                  FilledButton(
-                    onPressed: () => _startManagedApp(instanceId, app['id'].toString()),
-                    child: const Text('Start'),
-                  )
-                else
-                  FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: Colors.red),
-                    onPressed: () => _stopManagedApp(instanceId, app['id'].toString()),
-                    child: const Text('Stop'),
-                  ),
-                if (app['open_url'] != null)
-                  OutlinedButton(
-                    onPressed: () {
-                      final url = app['open_url'].toString();
-                      showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-                        title: const Text('App URL'),
-                        content: SelectableText(url),
-                        actions: [
-                          TextButton(
-                            onPressed: () => _copyText(context, url, 'App URL'),
-                            child: const Text('Copy'),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  if ((app['live']?['state'] ?? app['state']) != 'running')
+                    FilledButton(
+                      onPressed: () =>
+                          _startManagedApp(instanceId, app['id'].toString()),
+                      child: const Text('Start'),
+                    )
+                  else
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.red,
+                      ),
+                      onPressed: () =>
+                          _stopManagedApp(instanceId, app['id'].toString()),
+                      child: const Text('Stop'),
+                    ),
+                  if (app['open_url'] != null)
+                    OutlinedButton(
+                      onPressed: () {
+                        final url = app['open_url'].toString();
+                        showDialog<void>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('App URL'),
+                            content: SelectableText(url),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    _copyText(context, url, 'App URL'),
+                                child: const Text('Copy'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text('Close'),
+                              ),
+                            ],
                           ),
-                          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-                        ],
-                      ));
-                    },
-                    child: const Text('Open app'),
+                        );
+                      },
+                      child: const Text('Open app'),
+                    ),
+                  OutlinedButton(
+                    onPressed: () => _configureManagedApp(instanceId, idea.id),
+                    child: const Text('Update setup'),
                   ),
-                OutlinedButton(
-                  onPressed: () => _configureManagedApp(instanceId, idea.id),
-                  child: const Text('Update setup'),
-                ),
-                OutlinedButton(
-                  onPressed: () => _loadLogs(instanceId, app['id'].toString()),
-                  child: const Text('Refresh logs'),
-                ),
-                OutlinedButton(
-                  onPressed: () => _copyText(context, _appLogs ?? '', 'Logs'),
-                  child: const Text('Copy logs'),
-                ),
-                OutlinedButton(
-                  onPressed: () => _clearLogs(instanceId, app['id'].toString()),
-                  child: const Text('Clear logs'),
-                ),
-                OutlinedButton(
-                  onPressed: () => _diagnoseApp(instanceId, app['id'].toString()),
-                  child: const Text('Diagnose failures'),
-                ),
-              ]),
+                  OutlinedButton(
+                    onPressed: () =>
+                        _loadLogs(instanceId, app['id'].toString()),
+                    child: const Text('Refresh logs'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => _copyText(context, _appLogs ?? '', 'Logs'),
+                    child: const Text('Copy logs'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () =>
+                        _clearLogs(instanceId, app['id'].toString()),
+                    child: const Text('Clear logs'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () =>
+                        _diagnoseApp(instanceId, app['id'].toString()),
+                    child: const Text('Diagnose failures'),
+                  ),
+                ],
+              ),
               if (_appLogs != null) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Container(
@@ -1782,7 +2323,11 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                   ),
                   child: SelectableText(
                     _appLogs!,
-                    style: const TextStyle(fontFamily: 'monospace', fontSize: 10, color: Colors.greenAccent),
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 10,
+                      color: Colors.greenAccent,
+                    ),
                   ),
                 ),
               ],
@@ -1795,81 +2340,129 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
 
   Future<void> _loadLogs(String instanceId, String appId) async {
     try {
-      final data = await ref.read(apiClientProvider).get('/api/v1/instances/$instanceId/managed-apps/$appId/logs');
+      final data = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/instances/$instanceId/managed-apps/$appId/logs');
       if (mounted) setState(() => _appLogs = logsFromPayload(data));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
   Future<void> _clearLogs(String instanceId, String appId) async {
     try {
-      final data = await ref.read(apiClientProvider).post(
-          '/api/v1/instances/$instanceId/managed-apps/$appId/logs/clear');
+      final data = await ref
+          .read(apiClientProvider)
+          .post('/api/v1/instances/$instanceId/managed-apps/$appId/logs/clear');
       final cleared = data is Map ? data['cleared'] == true : false;
       if (mounted) {
-        setState(() => _appLogs = cleared ? 'No output yet.' : 'No log file to clear.');
+        setState(
+          () => _appLogs = cleared ? 'No output yet.' : 'No log file to clear.',
+        );
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(cleared ? 'Logs cleared' : 'No log file to clear')),
+          SnackBar(
+            content: Text(cleared ? 'Logs cleared' : 'No log file to clear'),
+          ),
         );
       }
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
   Future<void> _diagnoseApp(String instanceId, String appId) async {
     try {
-      final data = await ref.read(apiClientProvider).post(
-          '/api/v1/instances/$instanceId/managed-apps/$appId/diagnose');
-      final diagnosis = (data is Map ? data['diagnosis'] : null)?.toString() ?? 'No diagnosis returned.';
+      final data = await ref
+          .read(apiClientProvider)
+          .post('/api/v1/instances/$instanceId/managed-apps/$appId/diagnose');
+      final diagnosis =
+          (data is Map ? data['diagnosis'] : null)?.toString() ??
+          'No diagnosis returned.';
       if (!mounted) return;
       showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Startup diagnosis'),
           content: SizedBox(width: 500, child: SelectableText(diagnosis)),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
         ),
       );
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
   Future<void> _writeBuildFiles(String ideaId, ActionResult result) async {
     try {
-      final targetId = result.targetId ?? result.output?['target_id']?.toString();
+      final targetId =
+          result.targetId ?? result.output?['target_id']?.toString();
       if (targetId == null) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No build target found.')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('No build target found.')));
         return;
       }
-      await ref.read(apiClientProvider).post('/api/v1/ideas/$ideaId/actions', body: {
-        'action_type': 'BUILD_CODE',
-        'target_id': targetId,
-        'confirm_build': true,
-      });
+      await ref
+          .read(apiClientProvider)
+          .post(
+            '/api/v1/ideas/$ideaId/actions',
+            body: {
+              'action_type': 'BUILD_CODE',
+              'target_id': targetId,
+              'confirm_build': true,
+            },
+          );
       final instanceId = _detail?.idea.instanceId;
       if (instanceId != null) {
         try {
-          await ref.read(apiClientProvider).post('/api/v1/instances/$instanceId/managed-apps', body: {
-            'idea_id': ideaId,
-            'target_id': targetId,
-          });
+          await ref
+              .read(apiClientProvider)
+              .post(
+                '/api/v1/instances/$instanceId/managed-apps',
+                body: {'idea_id': ideaId, 'target_id': targetId},
+              );
         } catch (_) {}
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Build written.')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Build written.')));
         _loadDetail();
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
-  Future<Map<String, dynamic>?> _loadManagedApp(String instanceId, String ideaId) async {
+  Future<Map<String, dynamic>?> _loadManagedApp(
+    String instanceId,
+    String ideaId,
+  ) async {
     try {
-      final data = await ref.read(apiClientProvider).get('/api/v1/instances/$instanceId/managed-apps');
+      final data = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/instances/$instanceId/managed-apps');
       final apps = (data is Map ? data['apps'] : null) as List? ?? const [];
       for (final a in apps) {
         if (a is Map && a['idea_id']?.toString() == ideaId) {
@@ -1877,44 +2470,87 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         }
       }
       return null;
-    } catch (_) { return null; }
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _configureManagedApp(String instanceId, String ideaId) async {
     // Upsert using the latest written build's target.
     final detail = _detail;
-    final buildResults = detail?.actions.where((a) => a.actionType == 'BUILD_CODE').toList() ?? const [];
-    final targetId = buildResults.isNotEmpty ? buildResults.first.targetId : null;
+    final buildResults =
+        detail?.actions.where((a) => a.actionType == 'BUILD_CODE').toList() ??
+        const [];
+    final targetId = buildResults.isNotEmpty
+        ? buildResults.first.targetId
+        : null;
     if (targetId == null) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Confirm a build first.')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Confirm a build first.')));
+      }
       return;
     }
     try {
-      await ref.read(apiClientProvider).post('/api/v1/instances/$instanceId/managed-apps', body: {
-        'idea_id': ideaId,
-        'target_id': targetId,
-      });
-      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Configured.'))); _loadDetail(); }
+      await ref
+          .read(apiClientProvider)
+          .post(
+            '/api/v1/instances/$instanceId/managed-apps',
+            body: {'idea_id': ideaId, 'target_id': targetId},
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Configured.')));
+        _loadDetail();
+      }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
   Future<void> _startManagedApp(String instanceId, String appId) async {
     try {
-      await ref.read(apiClientProvider).post('/api/v1/instances/$instanceId/managed-apps/$appId/start');
-      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Started.'))); _loadDetail(); }
+      await ref
+          .read(apiClientProvider)
+          .post('/api/v1/instances/$instanceId/managed-apps/$appId/start');
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Started.')));
+        _loadDetail();
+      }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
   Future<void> _stopManagedApp(String instanceId, String appId) async {
     try {
-      await ref.read(apiClientProvider).post('/api/v1/instances/$instanceId/managed-apps/$appId/stop');
-      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Stopped.'))); _loadDetail(); }
+      await ref
+          .read(apiClientProvider)
+          .post('/api/v1/instances/$instanceId/managed-apps/$appId/stop');
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Stopped.')));
+        _loadDetail();
+      }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
@@ -1931,20 +2567,97 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       'REFINE',
       'FULL_PIPELINE',
     };
-    final analysisActions = detail.actions.where((a) => !lifecycle.contains(a.actionType)).toList();
+    final analysisActions = detail.actions
+        .where((a) => !lifecycle.contains(a.actionType))
+        .toList();
     if (analysisActions.isEmpty) {
       return const Center(child: Text('No analyses yet.'));
     }
-    return ListView.builder(
+    return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
-      itemCount: analysisActions.length,
-      itemBuilder: (context, i) {
-        final action = analysisActions[i];
+      children: [
+        _ideaUsageCard(context, detail),
+        ...[
+          for (final action in analysisActions)
+            Card(
+              child: ListTile(
+                title: Text(
+                  '${_actionLabelMap[action.actionType] ?? action.actionType} v${action.version}${action.isCurrent ? ' (current)' : ''}',
+                ),
+                subtitle: Text(
+                  _analysisSummary(action.output),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () => _showAnalysis(context, action),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  // ---------- AI usage (per idea, per provider/model) ----------
+
+  Future<Map<String, dynamic>> _ideaUsageFuture(
+    BuildContext context,
+    IdeaDetail detail,
+  ) async {
+    final instanceId = detail.idea.instanceId;
+    if (instanceId == null) {
+      return const {};
+    }
+    try {
+      final data = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/instances/$instanceId/ideas/${detail.idea.id}/usage');
+      if (data is Map<String, dynamic>) {
+        return data;
+      }
+      return const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Widget _ideaUsageCard(BuildContext context, IdeaDetail detail) {
+    final instanceId = detail.idea.instanceId;
+    if (instanceId == null) {
+      return const SizedBox.shrink();
+    }
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _ideaUsageFuture(context, detail),
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        if (data == null || data.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final costCents = (data['cost_cents'] as num?)?.toInt() ?? 0;
+        final byModel = (data['by_model'] as List? ?? const [])
+            .whereType<Map>()
+            .toList();
+        if (byModel.isEmpty) {
+          return const SizedBox.shrink();
+        }
         return Card(
-          child: ListTile(
-            title: Text('${_actionLabelMap[action.actionType] ?? action.actionType} v${action.version}${action.isCurrent ? ' (current)' : ''}'),
-            subtitle: Text(_analysisSummary(action.output), maxLines: 2, overflow: TextOverflow.ellipsis),
-            onTap: () => _showAnalysis(context, action),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'AI usage',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text('Cost: \$${(costCents / 100).toStringAsFixed(2)}'),
+                for (final m in byModel)
+                  Text(
+                    '${m['provider']} · ${m['model']}: \$${(m['cost_cents'] / 100).toStringAsFixed(2)} · ${m['prompt_tokens']} prompt + ${m['completion_tokens']} completion tokens',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -1964,9 +2677,17 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           Text('Chat', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: AppSpacing.md),
           if (list.isEmpty) const Text('No chat sessions yet.'),
-          for (final s in list) ListTile(title: Text('Session ${s.id.substring(0, 8)} (${s.turns.length} turns)')),
+          for (final s in list)
+            ListTile(
+              title: Text(
+                'Session ${s.id.substring(0, 8)} (${s.turns.length} turns)',
+              ),
+            ),
           const SizedBox(height: AppSpacing.md),
-          TextField(controller: _chatDraft, decoration: const InputDecoration(hintText: 'Message...')),
+          TextField(
+            controller: _chatDraft,
+            decoration: const InputDecoration(hintText: 'Message...'),
+          ),
           if (_streamingChatText.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -1976,7 +2697,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
               ),
             ),
           const SizedBox(height: AppSpacing.sm),
-          FilledButton(onPressed: _sendingChat ? null : _sendChat, child: const Text('Send')),
+          FilledButton(
+            onPressed: _sendingChat ? null : _sendChat,
+            child: const Text('Send'),
+          ),
         ],
       ),
     );
@@ -1990,7 +2714,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       children: [
         Row(
           children: [
-            Text('Similar ideas', style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'Similar ideas',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const Spacer(),
             if (_similarLoading)
               const SizedBox(
@@ -2028,7 +2755,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             ListTile(
               dense: true,
               key: ValueKey('similar_${row['idea_id']}'),
-              title: Text('${row['reference_code'] ?? ''} ${row['title'] ?? ''}'),
+              title: Text(
+                '${row['reference_code'] ?? ''} ${row['title'] ?? ''}',
+              ),
               subtitle: Text(
                 'match ${((row['similarity_score'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}',
               ),
@@ -2046,12 +2775,23 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   Widget _actionsSection(BuildContext context) {
     final available = ref.watch(_actionsProvider(widget.ideaId));
     return available.when(
-      loading: () => const Padding(padding: EdgeInsets.symmetric(vertical: AppSpacing.sm), child: LinearProgressIndicator()),
-      error: (e, _) => Align(alignment: Alignment.centerLeft, child: Text('Actions unavailable: $e')),
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: LinearProgressIndicator(),
+      ),
+      error: (e, _) => Align(
+        alignment: Alignment.centerLeft,
+        child: Text('Actions unavailable: $e'),
+      ),
       data: (payload) {
-        final actions = (payload['actions'] as List? ?? const []).whereType<Map<String, dynamic>>().toList();
+        final actions = (payload['actions'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
         if (actions.isEmpty) {
-          return const Align(alignment: Alignment.centerLeft, child: Text('No actions available at this stage.'));
+          return const Align(
+            alignment: Alignment.centerLeft,
+            child: Text('No actions available at this stage.'),
+          );
         }
         final lifecycleKeys = {
           'PRD_DOC',
@@ -2059,35 +2799,60 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           'BUILD_CODE',
           'BUILD_REVIEW',
         };
-        final lifecycleActions = actions.where((a) => lifecycleKeys.contains(a['key'])).toList();
-        final analysisActions = actions.where((a) => !lifecycleKeys.contains(a['key'])).toList();
+        final lifecycleActions = actions
+            .where((a) => lifecycleKeys.contains(a['key']))
+            .toList();
+        final analysisActions = actions
+            .where((a) => !lifecycleKeys.contains(a['key']))
+            .toList();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (lifecycleActions.isNotEmpty) ...[
               Text('Key steps', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: AppSpacing.xs),
-              Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
-                for (final action in lifecycleActions)
-                  FilledButton(
-                    key: Key('idea_action_${action['key']}'),
-                    onPressed: () => _runAction((action['key'] ?? '').toString(), (action['label'] ?? action['key'] ?? '').toString()),
-                    child: Text((action['label'] ?? action['key'] ?? '').toString()),
-                  ),
-              ]),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (final action in lifecycleActions)
+                    FilledButton(
+                      key: Key('idea_action_${action['key']}'),
+                      onPressed: () => _runAction(
+                        (action['key'] ?? '').toString(),
+                        (action['label'] ?? action['key'] ?? '').toString(),
+                      ),
+                      child: Text(
+                        (action['label'] ?? action['key'] ?? '').toString(),
+                      ),
+                    ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.md),
             ],
             if (analysisActions.isNotEmpty) ...[
-              Text('Secondary analysis', style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                'Secondary analysis',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               const SizedBox(height: AppSpacing.xs),
-              Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
-                for (final action in analysisActions)
-                  OutlinedButton(
-                    key: Key('idea_action_${action['key']}'),
-                    onPressed: () => _runAction((action['key'] ?? '').toString(), (action['label'] ?? action['key'] ?? '').toString()),
-                    child: Text((action['label'] ?? action['key'] ?? '').toString()),
-                  ),
-              ]),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (final action in analysisActions)
+                    OutlinedButton(
+                      key: Key('idea_action_${action['key']}'),
+                      onPressed: () => _runAction(
+                        (action['key'] ?? '').toString(),
+                        (action['label'] ?? action['key'] ?? '').toString(),
+                      ),
+                      child: Text(
+                        (action['label'] ?? action['key'] ?? '').toString(),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ],
         );
@@ -2102,10 +2867,18 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Run full pipeline?'),
-        content: const Text('This will run Brief, Design and Build (preview) automatically, skipping any that already exist. It may take several minutes.'),
+        content: const Text(
+          'This will run Brief, Design and Build (preview) automatically, skipping any that already exist. It may take several minutes.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Run')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Run'),
+          ),
         ],
       ),
     );
@@ -2115,14 +2888,20 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Full pipeline queued. Status is shown at the bottom.'),
+            content: Text(
+              'Full pipeline queued. Status is shown at the bottom.',
+            ),
           ),
         );
       }
       ref.invalidate(pipelineStatusProvider);
       await _loadDetail();
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -2131,10 +2910,19 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Run $label?'),
-        content: const Text('This queues a background AI run. Results show in the Analysis tab when it finishes.'),
+        content: const Text(
+          'This queues a background AI run. Results show in the Analysis tab when it finishes.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          FilledButton(key: const Key('idea_action_confirm'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Run')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('idea_action_confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Run'),
+          ),
         ],
       ),
     );
@@ -2144,17 +2932,23 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       ref.invalidate(_actionsProvider(widget.ideaId));
       await _loadDetail();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label started.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$label started.')));
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
   Future<void> _vote(String id, int direction) async {
     setState(() => _sendingVote = true);
     try {
-      final result = await ref.read(ideasRepositoryProvider).vote(id, direction);
+      final result = await ref
+          .read(ideasRepositoryProvider)
+          .vote(id, direction);
       if (mounted && _detail != null) {
         setState(() {
           _detail = _detail!.copyWith(
@@ -2168,7 +2962,11 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         });
       }
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vote failed — try again')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Vote failed — try again')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _sendingVote = false);
     }
@@ -2182,14 +2980,22 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         title: const Text('Edit title'),
         content: TextField(controller: controller),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Save'),
+          ),
         ],
       ),
     );
     if (save != true) return;
     try {
-      await ref.read(ideasRepositoryProvider).updateContent(idea.id, {'prompt_title': controller.text.trim()});
+      await ref.read(ideasRepositoryProvider).updateContent(idea.id, {
+        'prompt_title': controller.text.trim(),
+      });
       await _loadDetail();
     } catch (_) {}
   }
@@ -2199,7 +3005,11 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       await ref.read(ideasRepositoryProvider).changeStatus(id, status);
       await _loadDetail();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
@@ -2209,9 +3019,15 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     try {
       await ref.read(ideasRepositoryProvider).postComment(widget.ideaId, text);
       _commentDraft.clear();
-      ref.invalidate(_commentsProvider((id: widget.ideaId, phase: _phaseFilter)));
+      ref.invalidate(
+        _commentsProvider((id: widget.ideaId, phase: _phaseFilter)),
+      );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
     }
   }
 
@@ -2242,7 +3058,11 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       _chatDraft.clear();
       ref.invalidate(_chatSessionsProvider(widget.ideaId));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Chat failed: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Chat failed: $e')));
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -2258,8 +3078,13 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('${_actionLabelMap[action.actionType] ?? action.actionType} v${action.version}'),
-        content: SizedBox(width: 600, child: SingleChildScrollView(child: MarkdownBody(text: md))),
+        title: Text(
+          '${_actionLabelMap[action.actionType] ?? action.actionType} v${action.version}',
+        ),
+        content: SizedBox(
+          width: 600,
+          child: SingleChildScrollView(child: MarkdownBody(text: md)),
+        ),
         actions: [
           TextButton.icon(
             key: const Key('copy_analysis'),
@@ -2273,7 +3098,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             label: const Text('Export .md'),
             onPressed: () => _exportAnalysis(ctx, md, action),
           ),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
         ],
       ),
     );
@@ -2297,14 +3125,15 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     ActionResult action,
   ) async {
     final reference = _detail?.idea.referenceCode ?? 'idea';
-    final filename = '${reference}_${action.actionType.toLowerCase()}_v${action.version}.md';
+    final filename =
+        '${reference}_${action.actionType.toLowerCase()}_v${action.version}.md';
     await exportMarkdownWeb(md, filename);
     if (ctx.mounted) {
       Navigator.of(ctx).pop();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Exported $filename')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Exported $filename')));
       }
     }
   }
@@ -2324,14 +3153,18 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     );
   }
 
-  Future<void> _copyText(BuildContext context, String value, String label) async {
+  Future<void> _copyText(
+    BuildContext context,
+    String value,
+    String label,
+  ) async {
     if (value.trim().isEmpty) return;
     try {
       await Clipboard.setData(ClipboardData(text: value));
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$label copied')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('$label copied')));
       }
     } catch (_) {
       if (!context.mounted) return;
@@ -2340,14 +3173,21 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         builder: (ctx) => AlertDialog(
           title: Text(label),
           content: SizedBox(width: 500, child: SelectableText(value)),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
         ),
       );
     }
   }
 
   Widget _commentsList() {
-    final comments = ref.watch(_commentsProvider((id: widget.ideaId, phase: _phaseFilter)));
+    final comments = ref.watch(
+      _commentsProvider((id: widget.ideaId, phase: _phaseFilter)),
+    );
     return comments.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Text('Comments failed: $e'),
@@ -2355,7 +3195,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         children: [
           for (final c in items) _commentTile(c, 0),
           const SizedBox(height: AppSpacing.sm),
-          TextField(controller: _commentDraft, decoration: const InputDecoration(hintText: 'Add a comment...')),
+          TextField(
+            controller: _commentDraft,
+            decoration: const InputDecoration(hintText: 'Add a comment...'),
+          ),
           const SizedBox(height: AppSpacing.sm),
           FilledButton(onPressed: _postComment, child: const Text('Post')),
         ],

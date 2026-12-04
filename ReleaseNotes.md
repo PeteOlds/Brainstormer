@@ -19,11 +19,23 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.128.1 — 2026-12-04
+
+### Bug fixes
+
+- **Local Ollama usage now reaches the spend ledger.** **What changed:** the local generation paths — the LLM backend's Ollama branch and the Ollama calls in the generation tasks — now write a zero-cost `ai_spend_ledger` row carrying the token counts Ollama reports (`prompt_eval_count` / `eval_count`) and the attributed prompt run, before returning. **Why:** the v0.128.0 release wired ledger attribution and token capture, but the Ollama paths returned before `record_spend()` ran, so local generations were never counted — the v0.128.0 release note overstated what was delivered. **What the user now sees:** local model usage shows in the Admin Settings → Spend tab breakdowns, per-idea and per-release usage views and `/api/v1/instances/<id>/spend` totals (cost stays 0 while the model runs locally). **Configuration:** none. **Migration:** none. **Verification:** `tests/tasks/test_ollama_tasks.py` extended — the mocked Ollama response now returns `prompt_eval_count: 42` / `eval_count: 17` and asserts the ledger row is written with those token counts and `cost_cents == 0`; full backend suite green, black/isort clean.
+
+### Features
+
+- **REQ.079 follow-through — per-idea AI usage panel on the Analysis tab.** **What changed:** the Idea Detail → Analysis tab now leads with an AI usage card that fetches the per-idea usage breakdown (total cost plus per-provider / per-model token and cost detail) from the per-idea usage endpoint and renders it. **Why:** the usage endpoints and ledger attribution shipped in v0.128.0, but the product UI did not yet surface per-idea spend on the idea timeline. **What the user now sees:** an "AI usage" card at the top of the Analysis tab listing the idea's cost and each provider / model with cost and prompt + completion token counts. **Configuration:** none. **Migration:** none. **Verification:** `flutter analyze` clean, full Flutter test suite green (74 tests).
+
+---
+
 ## v0.128.0 — 2026-12-04
 
 ### Features
 
-- **REQ.079 — per-idea, per-release and windowed AI usage tracking.** **What changed:** the AI spend ledger now records the prompt run it came from, local Ollama token usage (`prompt_eval_count` / `eval_count`) is captured, and the instance spend endpoint accepts `days` (default 30, clamp 1..365) plus `provider` and `model` filters and returns per-provider (with per-model) and per-model breakdowns. **Why:** users could see provider-level spend but not which idea, release, or model consumed what, and local generations were never counted. **What the user now sees:** an Admin Settings → Spend tab with a 7 / 30 / 90 day window selector and per-provider/per-model cost and token breakdowns, plus new per-idea and per-release usage endpoints backing the upcoming Analysis tab detail. **Configuration:** none required; no migration for behaviour, the `ai_spend_ledger.run_id` column is additive (migration `ww0e1f2a3b4c`). **Verification:** full backend suite green (75.78%), Flutter analyze clean, 74 Flutter tests, all guardrails pass, web build OK; new tests for breakdown grouping, window/provider/model filtering, per-idea and per-release usage.
+- **REQ.079 — per-idea, per-release and windowed AI usage tracking.** **What changed:** the AI spend ledger now records the prompt run it came from, local Ollama token usage (`prompt_eval_count` / `eval_count`) is captured, and the instance spend endpoint accepts `days` (default 30, clamp 1..365) plus `provider` and `model` filters and returns per-provider (with per-model) and per-model breakdowns. **Why:** users could see provider-level spend but not which idea, release, or model consumed what, and local generations were never counted. **What the user now sees:** an Admin Settings → Spend tab with a 7 / 30 / 90 day window selector and per-provider/per-model cost and token breakdowns, plus new per-idea and per-release usage endpoints. **Configuration:** none required; no migration for behaviour, the `ai_spend_ledger.run_id` column is additive (migration `ww0e1f2a3b4c`). **Verification:** full backend suite green (75.78%), Flutter analyze clean, 74 Flutter tests, all guardrails pass, web build OK; new tests for breakdown grouping, window/provider/model filtering, per-idea and per-release usage. **Correction (v0.128.1):** the local Ollama branch now writes the spend row — see v0.128.1 below. The Analysis tab usage panel also shipped in v0.128.1.
 
 ---
 
