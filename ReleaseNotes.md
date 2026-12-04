@@ -19,6 +19,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.128.2 — 2026-12-04
+
+### Documentation
+
+- **REQ.066–REQ.075 design and rollout plans.** **What changed:** design sections added to `docs/Design.md` (§6i–§6m) covering notification delivery and bookmarks, email identity delivery (password reset and invites), the Google (Gmail) connection, outbound notification guardrails, and AI cost/token reporting design notes; implementation plans added at `docs/plans/REQ-066-075-rollout-2026-12-04.md` with per-item plans and rollout order. **Why:** the outstanding email/notification/cost roadmap rows need design and plan artefacts before build slices land. **What the user now sees:** none (internal planning artefacts); the outstanding REQ.066–075 rows remain in the roadmap. **Configuration:** none. **Migration:** none. **Verification:** docs-only change; PR #157 checks green (fast-checks, guardrails, flutter-integration, flutter-integration-chrome, drill); web build unchanged.
+
+---
+
 ## v0.128.1 — 2026-12-04
 
 ### Bug fixes
