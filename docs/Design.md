@@ -445,6 +445,74 @@ remain for manual control.
 - **Assignment**: `PATCH /releases/<id>/assign` already took a list; the UI
   now exposes multi-select so several children can join a release at once.
 
+## 6i. Notification delivery and bookmarks (2026-12-04, design)
+
+Outstanding **REQ.066** (bookmark issues → auto-notify) and **REQ.070**
+(Slack/email notifications). Implemented baseline: **REQ.062** in-app fan-out
+(v0.123.0–v0.124.0, branch `feat/notifications`).
+
+- **Current state (v0.128.1):** `app/services/notifications.py` owns the
+  in-app fan-out. `emit()` writes one `Notification` per subscribed member;
+  `NotificationSubscription` rows hold per (user, instance, event_type)
+  enablement. Event types: `new_idea`, `idea_update`, `new_comment`,
+  `new_release`, `new_analysis`, `verification_failed`. No email/Slack
+  delivery, no bookmarks.
+- **Design — delivery channels:** keep `emit()` as the single source of
+  truth; add a delivery fan-out that resolves recipients from subscriptions
+  and dispatches per channel: in-app row write, email via
+  `app/services/email.send_email` with per-event templates, Slack via
+  `app/services/slack_service` idea blocks. Channel preference lives on the
+  subscription (override) with a user-level default.
+- **Design — bookmarks (REQ.066):** add a `bookmarks` table (user_id,
+  instance_id, idea_id, label, created_at; unique user+idea). On bookmark,
+  subscribe the user to the event types that can fire on that idea; on
+  unbookmark, disable. Dashboard shows bookmark shortcuts/filters.
+- **Design — content rules:** bodies carry entity references only; raw
+  content stays in the idea/activity streams (Guardrail §4/§6).
+
+## 6j. Email identity delivery — password reset and invites (2026-12-04, design)
+
+Outstanding **REQ.071** (password reset email) and **REQ.072** (invite email).
+
+- **Current state:** `PasswordResetToken` model and `app/services/email.py
+  send_email` exist; the auth reset route sends through `send_email`
+  (dev mode logs the body). Invite delivery does not exist yet.
+- **Design:** shared outbound email service over `send_email` (SMTP or
+  console) with a small template registry (password_reset, invite).
+  Password reset: single-use token, 1h expiry (existing), generic errors,
+  rate limit. Invites: hashed single-use tokens (expiry), email with accept
+  link, accept endpoint creates the membership.
+
+## 6k. Google (Gmail) connection (2026-12-04, design)
+
+Outstanding **REQ.069**.
+
+- **Design:** Google joins the existing social/OAuth provider set through
+  `tenant_oauth_configs` and the `social_auth` PKCE flows (state carries
+  tenant, verified email, JIT least-privilege linking). Instance-admin scope;
+  optional capability (instance opt-in). MVP is connection-only; mailbox read
+  only if the scope widens.
+
+## 6l. Outbound notification guardrails (2026-12-04, design)
+
+Outstanding **REQ.073**.
+
+- **Design:** outbound email/Slack rate limits (per recipient, per instance),
+  event+entity dedupe, disable/unsubscribe paths, refs-only content, audit
+  trail.
+
+## 6m. Instance/release AI cost & token reporting design notes (2026-12-04, design)
+
+Outstanding **REQ.074**/**REQ.075**, delivered under **REQ.079** (v0.128.0).
+
+- Instance-level: `GET /api/v1/instances/<id>/spend` (window, provider/model
+  filters) + `instance_spend_cents`. Release-level: ledger rollup over run
+  attribution (`GET /api/v1/instances/<id>/releases/<release_id>/usage`) with
+  parent/child rollup. Design notes: 7/30/90 windows, budget alerts, per-model
+  breakdowns.
+
+---
+
 ## 7. Open questions
 
 1. RLS performance on hot tables (ideas/comments) — measure under seed load;
