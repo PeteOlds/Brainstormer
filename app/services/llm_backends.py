@@ -636,14 +636,26 @@ def generate_for_prompt(
             )
             # Ollama reports token usage in the response body; keep it so
             # local generations are counted (cost stays 0 — local models
-            # are not billed).
-            return GenerationResult(
+            # are not billed), then log the spend row so local usage shows
+            # up in per-idea / per-release / per-model breakdowns.
+            result = GenerationResult(
                 text=response["response"],
                 model=model,
                 prompt_tokens=int(response.get("prompt_eval_count") or 0),
                 completion_tokens=int(response.get("eval_count") or 0),
                 run_id=run_id,
             )
+            record_spend(
+                prompt.instance_id,
+                user_id,
+                provider,
+                model,
+                result.prompt_tokens,
+                result.completion_tokens,
+                result.cost_cents,
+                run_id=run_id,
+            )
+            return result
         finally:
             pass
     config = get_provider_config(prompt.instance_id, provider)
