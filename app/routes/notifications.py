@@ -1,5 +1,7 @@
 """Notification inbox, subscription, and bookmark APIs."""
 
+from typing import Any
+
 from flask import Blueprint, request
 
 from app.extensions import db
@@ -107,7 +109,7 @@ def set_subscription(user, event_type):
     return api_ok({"event_type": event_type, "enabled": enabled})
 
 
-def _set_all_subscriptions(user_id, instance_id, *, enabled: bool) -> None:
+def _set_all_subscriptions(user_id: Any, instance_id: Any, *, enabled: bool) -> None:
     """Enable/disable all event subscriptions for a user in an instance."""
     rows = NotificationSubscription.query.filter_by(
         user_id=user_id, instance_id=instance_id
@@ -125,7 +127,7 @@ def _set_all_subscriptions(user_id, instance_id, *, enabled: bool) -> None:
 
 @bp.route("/bookmarks", methods=["GET"])
 @token_required
-def list_bookmarks(user):
+def list_bookmarks(user: Any) -> Any:
     instance_id = current_instance_id()
     query = Bookmark.query.filter_by(user_id=user.id)
     if instance_id is not None:
@@ -157,7 +159,7 @@ def list_bookmarks(user):
 
 @bp.route("/bookmarks", methods=["POST"])
 @token_required
-def create_bookmark(user):
+def create_bookmark(user: Any) -> Any:
     instance_id = current_instance_id()
     if instance_id is None:
         return api_error("Pick an instance first.", status_code=400)
@@ -193,7 +195,7 @@ def create_bookmark(user):
 
 @bp.route("/bookmarks/<uuid:idea_id>", methods=["DELETE"])
 @token_required
-def delete_bookmark(user, idea_id):
+def delete_bookmark(user: Any, idea_id: Any) -> Any:
     instance_id = current_instance_id()
     query = Bookmark.query.filter_by(user_id=user.id, idea_id=idea_id)
     if instance_id is not None:
