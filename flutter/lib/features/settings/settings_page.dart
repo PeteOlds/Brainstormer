@@ -6,6 +6,8 @@ import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/app_shell.dart';
 import '../admin/admin_repository.dart';
+import 'oauth_linking_stub.dart'
+    if (dart.library.html) 'oauth_linking_web.dart';
 
 const _providers = ['ollama', 'openai', 'anthropic', 'gemini', 'opencode'];
 const _stages = ['SPARK', 'SCOPE', 'MAP', 'SHIP', 'SCALE'];
@@ -86,6 +88,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       label: Text('Branding'),
                       icon: Icon(Icons.palette_outlined),
                     ),
+                    ButtonSegment(
+                      value: 5,
+                      label: Text('Connected accounts'),
+                      icon: Icon(Icons.vpn_key_outlined),
+                    ),
                   ],
                   selected: {_tab},
                   onSelectionChanged: (v) => setState(() => _tab = v.first),
@@ -102,6 +109,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   2 => _SpendTab(spend: spend),
                   3 => _GuidesTab(instanceId: iid),
                   4 => _BrandingTab(instanceId: iid),
+                  5 => _ConnectedAccountsTab(
+                    instanceId: iid,
+                    onSaved: () => _refresh(iid),
+                  ),
                   _ => _ProvidersTab(
                     instanceId: iid,
                     configs: configs,
@@ -1325,6 +1336,152 @@ class _BrandingTabState extends ConsumerState<_BrandingTab> {
             padding: const EdgeInsets.only(top: AppSpacing.sm),
             child: Text(_message!),
           ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Connected accounts
+// ---------------------------------------------------------------------------
+
+class _ConnectedAccountsTab extends ConsumerStatefulWidget {
+  const _ConnectedAccountsTab({
+    required this.instanceId,
+    required this.onSaved,
+  });
+
+  final String instanceId;
+  final VoidCallback onSaved;
+
+  @override
+  ConsumerState<_ConnectedAccountsTab> createState() =>
+      _ConnectedAccountsTabState();
+}
+
+class _ConnectedAccountsTabState extends ConsumerState<_ConnectedAccountsTab> {
+  List<Map<String, dynamic>>? _configs;
+  final _clientIdController = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final repo = ref.read(adminRepositoryProvider);
+    final configs = await repo.oauthConfigs(widget.instanceId);
+    if (!mounted) return;
+    setState(() => _configs = configs);
+  }
+
+  Future<void> _connectGoogle() async {
+    final repo = ref.read(adminRepositoryProvider);
+    final baseUrl = repo.api.baseUrl;
+    final uri = Uri.parse('$baseUrl/api/v1/oauth/google/start')
+      ..queryParameters['instance_id'] = widget.instanceId;
+    final opened = await openExternalUrl(uri.toString());
+    if (!mounted) return;
+    if (!opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open the browser sign-in flow.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _saveGoogleClientId() async {
+    final clientId = _clientIdController.text.trim();
+    if (clientId.isEmpty) return;
+    final repo = ref.read(adminRepositoryProvider);
+    setState(() => _saving = true);
+    try {
+      await repo.saveOauthConfig(widget.instanceId, {
+        'provider': 'google',
+        'client_id': clientId,
+      });
+      _clientIdController.clear();
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Google connection saved.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save the Google connection: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      children: [
+        const Text(
+          'Connected accounts let this instance accept social sign-in, such as '
+          'Google, for ideas and notifications.',
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (_configs == null)
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.md),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_configs!.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.md),
+            child: Text('No connected accounts yet.'),
+          )
+        else
+          for (final config in _configs!)
+            Card(
+              child: ListTile(
+                title: Text(config['provider_name']?.toString() ?? 'unknown'),
+                subtitle: Text(
+                  (config['client_id']?.toString() ?? '').isNotEmpty
+                      ? 'Configured'
+                      : 'Not configured',
+                ),
+              ),
+            ),
+        const SizedBox(height: AppSpacing.md),
+        FilledButton.tonalIcon(
+          key: const Key('connect_google'),
+          icon: const Icon(Icons.link, size: 18),
+          label: const Text('Connect Google'),
+          onPressed: _connectGoogle,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _clientIdController,
+                decoration: const InputDecoration(
+                  labelText: 'Google OAuth client ID',
+                  hintText: 'Google Cloud Console client ID',
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            FilledButton.tonal(
+              onPressed: _saving ? null : _saveGoogleClientId,
+              child: Text(_saving ? 'Saving…' : 'Save'),
+            ),
+          ],
+        ),
       ],
     );
   }
