@@ -142,6 +142,20 @@ class IdeasRepository {
     return IdeaDetail.fromJson(data as Map<String, dynamic>);
   }
 
+  Future<bool> isBookmarked(String ideaId) async {
+    final data = await api.get('/api/v1/bookmarks');
+    final items = (data as Map<String, dynamic>)['bookmarks'] as List? ?? const [];
+    return items.any((e) => e is Map && e['idea_id']?.toString() == ideaId);
+  }
+
+  Future<void> bookmarkIdea(String ideaId) async {
+    await api.post('/api/v1/bookmarks', body: {'idea_id': ideaId});
+  }
+
+  Future<void> unbookmarkIdea(String ideaId) async {
+    await api.delete('/api/v1/bookmarks/$ideaId');
+  }
+
   /// Secondary actions available for this idea at its current stage, plus
   /// the results already produced for it.
   Future<Map<String, dynamic>> availableActions(String id) async {
