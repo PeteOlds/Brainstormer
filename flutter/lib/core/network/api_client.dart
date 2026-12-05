@@ -28,8 +28,8 @@ class ApiClient {
     http.Client? httpClient,
     OfflineCache? cache,
     this.instanceId,
-  })  : _http = httpClient ?? http.Client(),
-        _cache = cache ?? OfflineCache();
+  }) : _http = httpClient ?? http.Client(),
+       _cache = cache ?? OfflineCache();
 
   final String baseUrl;
   final AuthStore store;
@@ -56,10 +56,9 @@ class ApiClient {
   }
 
   Map<String, String> _headers(String? token) => {
-        'Content-Type': 'application/json',
-        if (token != null && token.isNotEmpty)
-          'Authorization': 'Bearer $token',
-      };
+    'Content-Type': 'application/json',
+    if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+  };
 
   /// Unwraps the {success, data|message} envelope. Throws ApiException
   /// on transport errors, envelope failures and auth expiry.
@@ -76,11 +75,10 @@ class ApiClient {
     Duration? cacheFor,
     String? invalidatePrefix,
   }) async {
-    final uri = Uri.parse('$baseUrl$path').replace(
-      queryParameters: query?.isEmpty ?? true ? null : query,
-    );
-    final cacheKey =
-        _cache.keyFor(method, path, uri.query);
+    final uri = Uri.parse(
+      '$baseUrl$path',
+    ).replace(queryParameters: query?.isEmpty ?? true ? null : query);
+    final cacheKey = _cache.keyFor(method, path, uri.query);
     if (method == 'GET' && cacheFor != null) {
       final cached = _cache.get(cacheKey);
       if (cached != null) return cached;
@@ -113,12 +111,19 @@ class ApiClient {
         retryAuth &&
         !_isAnonymous(path)) {
       if (await _refresh()) {
-        return request(method, path,
-            query: query, body: body, retryAuth: false);
+        return request(
+          method,
+          path,
+          query: query,
+          body: body,
+          retryAuth: false,
+        );
       }
       await store.clear();
-      throw ApiException('Session expired. Please sign in again.',
-          statusCode: 401);
+      throw ApiException(
+        'Session expired. Please sign in again.',
+        statusCode: 401,
+      );
     }
     if (response.statusCode == 401 && retryAuth) {
       if (_isAnonymous(path)) {
@@ -128,12 +133,19 @@ class ApiClient {
         return _unwrap(response);
       }
       if (await _refresh()) {
-        return request(method, path,
-            query: query, body: body, retryAuth: false);
+        return request(
+          method,
+          path,
+          query: query,
+          body: body,
+          retryAuth: false,
+        );
       }
       await store.clear();
-      throw ApiException('Session expired. Please sign in again.',
-          statusCode: 401);
+      throw ApiException(
+        'Session expired. Please sign in again.',
+        statusCode: 401,
+      );
     }
     if (invalidatePrefix != null) {
       _cache.invalidatePrefix(invalidatePrefix);
@@ -158,7 +170,11 @@ class ApiClient {
       path.endsWith('/refresh');
 
   Future<http.Response> _send(
-      String method, Uri uri, String? token, Map<String, dynamic>? body) {
+    String method,
+    Uri uri,
+    String? token,
+    Map<String, dynamic>? body,
+  ) {
     final headers = _headers(token);
     final payload = body == null ? null : jsonEncode(body);
     switch (method.toUpperCase()) {
@@ -243,19 +259,26 @@ class ApiClient {
     return false;
   }
 
-  Future<dynamic> get(String path,
-          {Map<String, String>? query, Duration? cacheFor}) =>
-      request('GET', path, query: query, cacheFor: cacheFor);
-  Future<dynamic> post(String path,
-          {Map<String, dynamic>? body, String? invalidatePrefix}) =>
-      request('POST', path, body: body, invalidatePrefix: invalidatePrefix);
+  Future<dynamic> get(
+    String path, {
+    Map<String, String>? query,
+    Duration? cacheFor,
+  }) => request('GET', path, query: query, cacheFor: cacheFor);
+  Future<dynamic> post(
+    String path, {
+    Map<String, dynamic>? body,
+    String? invalidatePrefix,
+  }) => request('POST', path, body: body, invalidatePrefix: invalidatePrefix);
 
-  /// Multipart upload. Returns the unwrapped data envelope.
+  /// Multipart upload. Returns the unwrapped data envelope. Optional
+  /// [confirm] is sent as a form field (destructive-action confirmation,
+  /// e.g. a restore typed by the operator).
   Future<dynamic> postMultipart(
     String path, {
     required List<int> bytes,
     required String filename,
     String field = 'file',
+    String? confirm,
   }) async {
     final token = await store.readAccessToken();
     final uri = Uri.parse('$baseUrl$path');
@@ -263,18 +286,43 @@ class ApiClient {
     if (token != null && token.isNotEmpty) {
       req.headers['Authorization'] = 'Bearer $token';
     }
-    req.files.add(http.MultipartFile.fromBytes(field, bytes,
-        filename: filename));
+    req.files.add(
+      http.MultipartFile.fromBytes(field, bytes, filename: filename),
+    );
+    if (confirm != null && confirm.isNotEmpty) {
+      req.fields['confirm'] = confirm;
+    }
     final streamed = await req.send();
     final response = await http.Response.fromStream(streamed);
     return _unwrap(response);
   }
-  Future<dynamic> patch(String path,
-          {Map<String, dynamic>? body, String? invalidatePrefix}) =>
-      request('PATCH', path, body: body, invalidatePrefix: invalidatePrefix);
-  Future<dynamic> put(String path,
-          {Map<String, dynamic>? body, String? invalidatePrefix}) =>
-      request('PUT', path, body: body, invalidatePrefix: invalidatePrefix);
+
+  /// Download a file (for example a backup bundle) as raw bytes.
+  Future<List<int>> download(String path, {Map<String, String>? query}) async {
+    final uri = Uri.parse(
+      '$baseUrl$path',
+    ).replace(queryParameters: query?.isEmpty ?? true ? null : query);
+    final token = await store.readAccessToken();
+    final response = await _send('GET', uri, token, null);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        'Download failed with status ${response.statusCode}',
+        statusCode: response.statusCode,
+      );
+    }
+    return response.bodyBytes;
+  }
+
+  Future<dynamic> patch(
+    String path, {
+    Map<String, dynamic>? body,
+    String? invalidatePrefix,
+  }) => request('PATCH', path, body: body, invalidatePrefix: invalidatePrefix);
+  Future<dynamic> put(
+    String path, {
+    Map<String, dynamic>? body,
+    String? invalidatePrefix,
+  }) => request('PUT', path, body: body, invalidatePrefix: invalidatePrefix);
   Future<dynamic> delete(String path, {String? invalidatePrefix}) =>
       request('DELETE', path, invalidatePrefix: invalidatePrefix);
 

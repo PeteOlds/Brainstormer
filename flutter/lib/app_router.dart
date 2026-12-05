@@ -5,6 +5,7 @@ import '../core/auth_helpers.dart';
 import '../core/providers.dart';
 import '../features/admin/activity_page.dart';
 import '../features/admin/admin_pages.dart';
+import '../features/admin/backup_page.dart';
 import '../features/admin/internal_prompts_page.dart';
 import '../features/dashboard/dashboard_page.dart';
 import '../features/admin/prompt_dashboard_page.dart';
@@ -82,6 +83,8 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
       );
     case '/admin/internal-prompts':
       page = const _SiteAdminGate(child: InternalPromptsPage());
+    case '/admin/backup':
+      page = const _AdminGate(child: BackupRestorePage());
     case '/admin/prompts/detail':
       page = _AdminGate(
         child: PromptDashboardPage(

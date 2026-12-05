@@ -221,6 +221,92 @@ class AdminRepository {
       for (final e in list) (e as Map).map((k, v) => MapEntry(k.toString(), v)),
     ];
   }
+
+  /// Backup & restore overview. Site admins see site-wide data; instance
+  /// admins see the instances they administer.
+  Future<Map<String, dynamic>> backupOverview() async {
+    final data = await api.get('/api/v1/admin/backup');
+    return Map<String, dynamic>.from(data as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> runSiteBackup() async {
+    final data = await api.post('/api/v1/admin/backup/site/run');
+    return Map<String, dynamic>.from(data as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> updateBackupSettings({
+    required bool siteBackupAutomated,
+  }) async {
+    final data = await api.put(
+      '/api/v1/admin/backup/settings',
+      body: {'site_backup_automated': siteBackupAutomated},
+    );
+    return Map<String, dynamic>.from(data as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> verifySiteBackup({
+    required List<int> bytes,
+    required String filename,
+  }) async {
+    return Map<String, dynamic>.from(
+      await api.postMultipart(
+        '/api/v1/admin/backup/site/verify',
+        bytes: bytes,
+        filename: filename,
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> restoreSiteBackup({
+    required List<int> bytes,
+    required String filename,
+    required String confirm,
+  }) async {
+    return Map<String, dynamic>.from(
+      await api.postMultipart(
+        '/api/v1/admin/backup/site/restore',
+        bytes: bytes,
+        filename: filename,
+        confirm: confirm,
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> verifyInstanceBackup(
+    String instanceId, {
+    required List<int> bytes,
+    required String filename,
+  }) async {
+    return Map<String, dynamic>.from(
+      await api.postMultipart(
+        '/api/v1/instances/$instanceId/backup/verify',
+        bytes: bytes,
+        filename: filename,
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> restoreInstanceBackup(
+    String instanceId, {
+    required List<int> bytes,
+    required String filename,
+    required String confirm,
+  }) async {
+    return Map<String, dynamic>.from(
+      await api.postMultipart(
+        '/api/v1/instances/$instanceId/backup/restore',
+        bytes: bytes,
+        filename: filename,
+        confirm: confirm,
+      ),
+    );
+  }
+
+  Future<List<int>> downloadSiteBackup() async =>
+      api.download('/api/v1/admin/backup/site/download');
+
+  Future<List<int>> downloadBackupFile(String name) async =>
+      api.download('/api/v1/admin/backup/files/$name');
 }
 
 final adminRepositoryProvider = Provider<AdminRepository>(
