@@ -6,6 +6,7 @@ from .ai_config import (
     InstanceAIConfig,
 )
 from .artefact_embedding import ArtefactEmbedding
+from .bookmark import Bookmark
 from .build_target import InstanceBuildTarget
 from .chat import CHAT_KINDS, CHAT_ROLES, ChatSession, ChatTurn, content_hash
 from .comment import Comment
@@ -80,6 +81,7 @@ __all__ = [
     "TestType",
     "TestStatus",
     "PasswordResetToken",
+    "Bookmark",
     "ActionType",
     "IdeaStatusHistory",
     "SystemSettings",

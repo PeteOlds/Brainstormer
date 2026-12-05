@@ -114,6 +114,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   IdeaDetail? _detail;
   bool _loading = true;
   String? _error;
+  bool _bookmarked = false;
+  bool _bookmarkBusy = false;
   String? _phaseFilter;
   final _commentDraft = TextEditingController();
   final _chatDraft = TextEditingController();
@@ -173,9 +175,17 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       final detail = await ref
           .read(ideasRepositoryProvider)
           .detail(widget.ideaId);
+      bool bookmarked = _bookmarked;
+      try {
+        bookmarked =
+            await ref.read(ideasRepositoryProvider).isBookmarked(widget.ideaId);
+      } catch (_) {
+        // Keep existing state if bookmark lookup fails.
+      }
       if (mounted) {
         setState(() {
           _detail = detail;
+          _bookmarked = bookmarked;
           _loading = false;
           _rebuildTabs(detail);
           _managePoll(detail);
@@ -190,6 +200,28 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           _loading = false;
         });
       }
+    }
+  }
+
+  Future<void> _toggleBookmark() async {
+    if (_bookmarkBusy || _detail == null) return;
+    setState(() => _bookmarkBusy = true);
+    try {
+      final repo = ref.read(ideasRepositoryProvider);
+      if (_bookmarked) {
+        await repo.unbookmarkIdea(_detail!.idea.id);
+      } else {
+        await repo.bookmarkIdea(_detail!.idea.id);
+      }
+      if (mounted) setState(() => _bookmarked = !_bookmarked);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Bookmark failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _bookmarkBusy = false);
     }
   }
 
@@ -402,6 +434,13 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
               idea: idea,
               busy: _sendingVote,
               onVote: (d) => _vote(idea.id, d),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            IconButton(
+              key: const Key('idea_bookmark_toggle'),
+              tooltip: _bookmarked ? 'Remove bookmark' : 'Bookmark',
+              onPressed: _bookmarkBusy ? null : _toggleBookmark,
+              icon: Icon(_bookmarked ? Icons.bookmark : Icons.bookmark_border),
             ),
             if (isAdmin &&
                 idea.status != 'DROP' &&

@@ -165,6 +165,24 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       Text('Total ideas: ${_data?['total_ideas'] ?? 0}',
                           style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: AppSpacing.lg),
+                      Text('Bookmarked',
+                          style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: AppSpacing.sm),
+                      if (((_data?['bookmarks'] as List?) ?? const []).isEmpty)
+                        const Text('No bookmarks yet.')
+                      else
+                        for (final b in (_data?['bookmarks'] as List? ?? []))
+                          ListTile(
+                            leading: const Icon(Icons.bookmark),
+                            title: Text(
+                                '${b['reference_code'] ?? ''}: ${b['prompt_title'] ?? ''}'),
+                            subtitle: Text(b['status']?.toString() ?? ''),
+                            onTap: () => Navigator.of(context).pushNamed(
+                              '/ideas/detail',
+                              arguments: b['id'],
+                            ),
+                          ),
+                      const SizedBox(height: AppSpacing.lg),
                       Text('Most voted',
                           style: Theme.of(context).textTheme.titleLarge),
                       const SizedBox(height: AppSpacing.sm),

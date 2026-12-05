@@ -310,12 +310,50 @@ def dashboard(user):
             }
         )
 
+    from app.models import Bookmark
+
+    bookmark_rows = Bookmark.query.filter_by(user_id=user.id)
+    if iid is not None:
+        bookmark_rows = bookmark_rows.filter_by(instance_id=iid)
+    bookmark_rows = bookmark_rows.order_by(Bookmark.created_at.desc()).limit(10).all()
+    bookmarked_ids = [row.idea_id for row in bookmark_rows]
+    bookmarked_ideas = (
+        {
+            str(i.id): i
+            for i in Idea.query.filter(Idea.id.in_(bookmarked_ids)).all()
+            if check_access(i) is None
+        }
+        if bookmarked_ids
+        else {}
+    )
+    bookmarks_data = []
+    for row in bookmark_rows:
+        idea = bookmarked_ideas.get(str(row.idea_id))
+        if idea is None:
+            continue
+        bookmarks_data.append(
+            {
+                "id": str(idea.id),
+                "reference_code": idea.reference_code,
+                "prompt_title": idea.prompt_title,
+                "status": (
+                    idea.status.value
+                    if hasattr(idea.status, "value")
+                    else str(idea.status)
+                ),
+                "bookmarked_at": (
+                    row.created_at.isoformat() if row.created_at else None
+                ),
+            }
+        )
+
     return api_ok(
         {
             "by_status": by_status,
             "most_voted": most_voted_data,
             "most_commented": most_commented_data,
             "recent_runs": recent_runs_data,
+            "bookmarks": bookmarks_data,
             "total_ideas": idea_q.count(),
         }
     )
@@ -1063,7 +1101,7 @@ def get_idea(user, idea_id):
     # Child count for parent ideas (used by the detail view).
     child_count = Idea.query.filter_by(parent_id=idea.id).count()
 
-    from app.models import IdeaEdit
+    from app.models import Bookmark, IdeaEdit
 
     edit_history = [
         e.to_dict()
@@ -1071,6 +1109,9 @@ def get_idea(user, idea_id):
         .order_by(IdeaEdit.edited_at.desc())
         .all()
     ]
+    bookmarked = (
+        Bookmark.query.filter_by(user_id=user.id, idea_id=idea.id).first() is not None
+    )
 
     payload = {
         "idea": idea.to_dict(
@@ -1081,6 +1122,7 @@ def get_idea(user, idea_id):
         "parent": parent_context_data,
         "child_count": child_count,
         "edit_history": edit_history,
+        "bookmarked": bookmarked,
     }
 
     # Per-idea generation time is an operational metric: admins only.
