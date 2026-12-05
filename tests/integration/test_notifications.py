@@ -1,5 +1,7 @@
 """Notification fan-out and inbox APIs."""
 
+from unittest.mock import patch
+
 from app.extensions import db
 from app.models import EVENT_TYPES, Notification, NotificationSubscription
 from app.services.notifications import emit
@@ -110,3 +112,45 @@ def test_inbox_and_subscription_endpoints(app, client):
     )
     assert res.status_code == 200
     assert res.get_json()["data"]["enabled"] is False
+
+
+def test_emit_delivery_failure_does_not_fail_in_app_write(app):
+    """REQ.070: email delivery failures are logged, never fatal."""
+    inst_id, actor_id, other_id = _instance(app)
+    with app.app_context():
+        with patch(
+            "app.services.email.send_email",
+            side_effect=RuntimeError("smtp down"),
+        ):
+            created = emit(
+                inst_id,
+                "new_comment",
+                "idea",
+                "IDEA-3",
+                {"body": "hello"},
+                actor_id=actor_id,
+            )
+        assert created == 1
+        assert Notification.query.one().recipient_id == other_id
+
+
+def test_emit_fans_out_email_delivery(app):
+    """REQ.070: an emitted event fans out to the email channel."""
+    inst_id, actor_id, other_id = _instance(app)
+    with app.app_context():
+        with patch("app.services.email.send_email") as mock_send:
+            created = emit(
+                inst_id,
+                "new_idea",
+                "idea",
+                "IDEA-9",
+                {"reference_code": "IDEA-9"},
+                actor_id=actor_id,
+            )
+        assert created == 1
+        assert mock_send.call_count == 1
+        kwargs = mock_send.call_args.kwargs
+        assert kwargs["to"] == "notify-other@t.test"
+        assert "New idea" in kwargs["subject"]
+        row = Notification.query.one()
+        assert row.recipient_id == other_id
