@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.128.3 · **Date:** 2026-12-05 · **Branch:** `main`
+**Version:** 0.129.0 · **Date:** 2026-12-06 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -59,9 +59,6 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | RM050 | HOLD | **Updated README** | HOLD |
 | BUG.010 | HOLD | **Spend/budget tab duplication** | If AI Provider Spend tab is different from AI Providers / Configure / Monthly budgets, then remove the duplication |
 | BUG.070 | HOLD | **System settings tile wording** | On the Admin Panel, update the System settings tile to read "System Settings Platform, location, build location" (old BUG.001 was reused for a different fix) |
-| REQ.066 | planned | **Bookmark issues** | Ability to bookmark ISSUES — automatically set all notifications; show shortcuts on the dashboard. |
-| REQ.070 | planned | **Slack/email notifications** | Send notifications via Slack or email. |
-| REQ.071 | planned | **Password resets via email** | Send password resets via email. |
 | REQ.072 | planned | **Invites via email** | Send invites via email. |
 | REQ.073 | planned | **Guardrails** | Guardrails. |
 | REQ.074 | planned | **Cost and tokens per instance** | Cost and tokens per instance. |
@@ -219,10 +216,10 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **REQ.076** — User stories use numbered US1/AC1 format in the prompt, schema and Markdown renderer. Issue: #150 *(v0.127.0)*
 - **REQ.077** — Profile page edits name, email and avatar through /me/settings and /me/avatar. Issue: #150 *(v0.127.0)*
 - **REQ.079** — Per-idea, per-release and rolling-window (7 / 30 / 90 days) AI token and cost tracking per provider and model; spend rows now attribute to prompt runs and local Ollama usage is captured; per-idea AI usage panel added to the Analysis tab. *(v0.128.1)*
-- **REQ.066** — Bookmark issues: automatically set all notifications and show shortcuts on the dashboard. *(outstanding)*
+- **REQ.066** — Bookmark issues: automatically set all notifications and show shortcuts on the dashboard. *(v0.129.0)*
 - **REQ.069** — Optional capability for Site admin to connect to Gmail. *(v0.128.3)*
-- **REQ.070** — Send notifications via Slack or email. *(outstanding)*
-- **REQ.071** — Send password resets via email. *(outstanding)*
+- **REQ.070** — Send notifications via Slack or email. *(v0.129.0)*
+- **REQ.071** — Send password resets via email. *(v0.129.0)*
 - **REQ.072** — Send invites via email. *(outstanding)*
 - **REQ.073** — Guardrails. *(outstanding)*
 - **REQ.074** — Cost and tokens per instance. *(outstanding)*

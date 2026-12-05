@@ -19,7 +19,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
-## v0.128.3 — 2026-12-05
+## v0.129.0 — 2026-12-06
+
+### Features
+
+- **REQ.070 — Slack/email notification fan-out.** **What changed:** in-app notification writes now also fan out to outbound email (SMTP/console, via the existing email service) and to the idea's posted Slack thread when a Slack channel is configured. **Why:** notifications were only visible in the in-app inbox, so users missed updates unless they were actively looking. **What the user now sees:** when a notification is emitted (e.g. comment/status events they are subscribed to), an email is sent to the recipient's address and, for idea-scoped events, a message is posted to the idea's Slack thread; the in-app notification is still written as before. **Migration/configuration:** no migration. Email uses existing SMTP settings (`SMTP_HOST`/`MAIL_*` / console fallback as already configured); Slack uses the instance's configured Slack channel/token. If email or Slack is not configured or delivery fails, the in-app notification still succeeds (best-effort fan-out). **Verification:** unit/integration coverage added for fan-out behaviour (`tests/integration/test_notifications.py` and related service tests); full Python suite green on PR #162 (coverage >=75%); CI checks green on merged PR #162.
+
+- **REQ.071 — Password resets via email (shared template registry).** **What changed:** outbound emails now render through a shared email template registry (`app/services/email.py`), and the forgot-password flow sends the reset email via that registry. Notification fan-out emails also use the same registry. **Why:** password reset delivery needed a consistent, maintainable email path and the notification work needed a shared template mechanism rather than ad-hoc message bodies. **What the user now sees:** when a user requests a password reset, they receive the reset email rendered from the shared `password_reset` template (subject/body consistent with the registry). **Migration/configuration:** no migration. Uses existing SMTP/email configuration; in non-SMTP/dev setups the console email fallback applies as before. **Verification:** `tests/unit/test_email_service.py` and `tests/integration/test_forgot_password.py` updated/added; targeted tests passed and full Python suite green on PR #163 (coverage 75.81%); CI checks green on merged PR #163.
+
+- **REQ.066 — Idea bookmarks with dashboard shortcuts.** **What changed:** users can bookmark an idea (per user, per instance). Bookmarking enables all notification event subscriptions for that user in the current instance; removing the last bookmark disables them. The dashboard and idea detail now surface bookmarks. **Why:** users needed a quick way to follow issues they care about and jump back to them from the dashboard. **What the user now sees:** an Idea detail bookmark toggle, and a “Bookmarked” shortcuts section on the Dashboard listing bookmarked ideas (reference code, title, status) that link to the idea. **Migration/configuration:** run `flask db upgrade` (migration `xx1a2b3c4d5e6_bookmarks.py`, adds `bookmarks` table). No new env vars. **Verification:** `tests/integration/test_bookmarks.py` added (create/list/delete/idempotent, cross-instance scoping, subscription enable/disable on bookmark lifecycle, dashboard payload); Flutter analyze clean and Flutter tests passed (77) on PR #164; full Python suite green (coverage 76.11%); CI checks green on merged PR #164.
+
+
 
 ### Features
 
