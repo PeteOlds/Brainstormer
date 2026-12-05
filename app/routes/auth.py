@@ -242,21 +242,10 @@ def forgot_password():
         raw, _row = PasswordResetToken.create(user.id)
         base = current_app.config.get("APP_BASE_URL", "http://localhost:8000")
         link = f"{base.rstrip('/')}/reset-password?token={raw}"
-        email_svc.send_email(
+        email_svc.send_email_template(
+            "password_reset",
             to=user.email,
-            subject="Reset your Brainstormer password",
-            text_body=(
-                "You requested a password reset.\n\n"
-                f"Reset your password: {link}\n\n"
-                "This link expires in 1 hour. If you did not request this, "
-                "ignore this email."
-            ),
-            html_body=(
-                f"<p>You requested a password reset.</p>"
-                f'<p><a href="{link}">Reset your password</a></p>'
-                "<p>This link expires in 1 hour. If you did not request this, "
-                "ignore this email.</p>"
-            ),
+            link=link,
         )
 
     return api_ok(
