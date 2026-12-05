@@ -1,5 +1,7 @@
 """Forgotten password flow."""
 
+from unittest.mock import patch
+
 import pytest
 
 from app.extensions import db
@@ -20,6 +22,22 @@ def _user(app, email="reset@example.com"):
 def test_forgot_password_unknown_email_returns_200(client, app):
     res = client.post("/api/v1/forgot-password", json={"email": "nobody@example.com"})
     assert res.status_code == 200
+
+
+def test_forgot_password_sends_reset_email_via_template(app, client):
+    _user(app)
+    with patch("app.services.email.send_email") as mock_send:
+        res = client.post(
+            "/api/v1/forgot-password", json={"email": "reset@example.com"}
+        )
+
+    assert res.status_code == 200
+    assert mock_send.call_count == 1
+    kwargs = mock_send.call_args.kwargs
+    assert kwargs["to"] == "reset@example.com"
+    assert kwargs["subject"] == "Reset your Brainstormer password"
+    assert "reset-password?token=" in kwargs["text_body"]
+    assert kwargs["html_body"]
 
 
 def test_forgot_and_reset_happy_path(client, app, caplog):

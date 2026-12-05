@@ -63,6 +63,38 @@ def test_send_email_skips_tls_and_auth_when_not_configured(app):
     smtp.send_message.assert_called_once()
 
 
+def test_render_email_password_reset_fills_link(app):
+    from app.services.email import render_email
+
+    with app.app_context():
+        subject, text_body, html_body = render_email(
+            "password_reset",
+            link="http://localhost:8000/reset-password?token=abc123",
+        )
+
+    assert subject == "Reset your Brainstormer password"
+    assert "reset-password?token=abc123" in text_body
+    assert "reset-password?token=abc123" in html_body
+
+
+def test_send_email_template_renders_then_sends(app):
+    from app.services.email import send_email_template
+
+    app.config["SMTP_HOST"] = None
+    with patch("app.services.email.send_email") as mock_send:
+        with app.app_context():
+            send_email_template(
+                "password_reset", to="to@example.com", link="http://x/y"
+            )
+
+    mock_send.assert_called_once()
+    kwargs = mock_send.call_args.kwargs
+    assert kwargs["to"] == "to@example.com"
+    assert kwargs["subject"] == "Reset your Brainstormer password"
+    assert "http://x/y" in kwargs["text_body"]
+    assert kwargs["html_body"] is not None
+
+
 def test_config_falls_back_to_environment_outside_app_context(monkeypatch):
     from app.services.email import _config
 

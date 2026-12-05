@@ -152,5 +152,6 @@ def test_emit_fans_out_email_delivery(app):
         kwargs = mock_send.call_args.kwargs
         assert kwargs["to"] == "notify-other@t.test"
         assert "New idea" in kwargs["subject"]
+        assert "new idea" in kwargs["text_body"]
         row = Notification.query.one()
         assert row.recipient_id == other_id

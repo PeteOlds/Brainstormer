@@ -7,6 +7,9 @@ event.
 REQ.070: every created notification also fans out to the email channel and,
 for idea-scoped events, the Slack channel — best effort. Delivery failures
 are logged and never fail the in-app notification write.
+
+REQ.071: email subjects and bodies come from the shared outbound template
+registry (app/services/email.py).
 """
 
 from __future__ import annotations
@@ -30,30 +33,12 @@ def is_subscribed(user_id: Any, instance_id: Any, event_type: str) -> bool:
     return True if row is None else bool(row.enabled)
 
 
-_EVENT_SUBJECTS = {
-    "new_idea": "New idea",
-    "idea_update": "Idea update",
-    "new_comment": "New comment",
-    "new_release": "New release",
-    "new_analysis": "New analysis ready",
-    "verification_failed": "Verification failed",
-}
-
-
-def _subject_for(event_type: str) -> str:
-    return _EVENT_SUBJECTS.get(event_type, event_type.replace("_", " ").title())
-
-
-def _body_for(
-    event_type: str,
-    entity_type: Any,
-    entity_id: Any,
-    payload: dict | None,
-) -> str:
-    return (
-        f"{event_type.replace('_', ' ')} — {entity_type} {entity_id}: "
-        f"{payload or {}}"
-    )
+def _is_uuid(value: Any) -> bool:
+    try:
+        uuid.UUID(str(value))
+        return True
+    except (ValueError, TypeError, AttributeError):
+        return False
 
 
 def _deliver_email(
@@ -64,15 +49,20 @@ def _deliver_email(
     payload: dict | None,
 ) -> None:
     from app.models import User
-    from app.services.email import send_email
+    from app.services.email import send_email_template
 
     user = db.session.get(User, user_id) if user_id is not None else None
     if user is None or not getattr(user, "email", None):
         return
-    subject = _subject_for(event_type)
-    text_body = _body_for(event_type, entity_type, entity_id, payload)
     try:
-        send_email(to=str(user.email), subject=subject, text_body=text_body)
+        send_email_template(
+            event_type,
+            to=str(user.email),
+            event_label=event_type.replace("_", " "),
+            entity_type=str(entity_type or ""),
+            entity_id=str(entity_id),
+            payload=str(payload or {}),
+        )
     except Exception as exc:
         logger.warning(
             "notification_email_failed",
@@ -188,11 +178,3 @@ def emit(
     for user_id, event_type, entity_type, entity_id, payload in delivered:
         _deliver(user_id, instance_id, event_type, entity_type, entity_id, payload)
     return created
-
-
-def _is_uuid(value: Any) -> bool:
-    try:
-        uuid.UUID(str(value))
-        return True
-    except (ValueError, TypeError, AttributeError):
-        return False
