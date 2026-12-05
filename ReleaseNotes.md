@@ -19,6 +19,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.128.3 — 2026-12-05
+
+### Features
+
+- **REQ.069 — Gmail connection via the Instance settings UI.** **What changed:** the Instance settings page gained a **Connected accounts** tab where an instance admin can connect a Google (Gmail) account for social sign-in, open the Google OAuth sign-in flow in a browser tab, and save a Google OAuth client ID. **Why:** the backend Google OAuth flow (start / callback / link) was already implemented and covered by integration tests, but the product UI never exposed the connection, so the capability could not be used end-to-end. **What the user now sees:** Instance Settings → **Connected accounts** → **Connect Google** opens the browser sign-in flow for the instance; configured provider credentials are listed for the instance admin. **Configuration:** the instance admin supplies the Google OAuth client ID (from the Google Cloud Console) through the new field; no server-side migration required. **Migration:** none. **Verification:** `flutter analyze` clean, `dart format --set-exit-if-changed` clean, full Flutter test suite green (75 tests, including the new connected-accounts tab widget test), PR #159 checks green (fast-checks, guardrails, flutter-integration, flutter-integration-chrome, drill); web build unchanged pending deploy.
+
+---
+
 ## v0.128.2 — 2026-12-04
 
 ### Documentation
