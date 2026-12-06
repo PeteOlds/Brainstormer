@@ -32,11 +32,23 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.all(AppSpacing.md),
-            child: Text('Users',
-                style: TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.bold)),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text('Users',
+                      style: TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.bold)),
+                ),
+                FilledButton.icon(
+                  key: const Key('invite_user_button'),
+                  onPressed: () => _invite(context, iid),
+                  icon: const Icon(Icons.mail_outline),
+                  label: const Text('Invite by email'),
+                ),
+              ],
+            ),
           ),
           Expanded(
             child: members.when(
@@ -94,6 +106,76 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _invite(BuildContext context, String iid) async {
+    final emailCtrl = TextEditingController();
+    String role = 'USER';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Invite by email'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: emailCtrl,
+                key: const Key('invite_email_field'),
+                decoration: const InputDecoration(labelText: 'Email'),
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: role,
+                decoration: const InputDecoration(labelText: 'Role'),
+                items: const [
+                  DropdownMenuItem(value: 'USER', child: Text('User')),
+                  DropdownMenuItem(
+                      value: 'PRODUCT_MANAGER',
+                      child: Text('Product manager')),
+                  DropdownMenuItem(
+                      value: 'INSTANCE_ADMIN', child: Text('Instance admin')),
+                ],
+                onChanged: (v) => setLocal(() => role = v ?? 'USER'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel')),
+            FilledButton(
+                key: const Key('invite_send_button'),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Send invite')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) {
+      emailCtrl.dispose();
+      return;
+    }
+    final email = emailCtrl.text.trim();
+    emailCtrl.dispose();
+    if (email.isEmpty) return;
+    final api = ref.read(apiClientProvider);
+    try {
+      await api.post('/api/v1/instances/$iid/invites',
+          body: {'email': email, 'role': role});
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Invite sent to $email')),
+        );
+      }
+    } on ApiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    }
   }
 
   Future<void> _act(BuildContext context, String iid, String memberId,

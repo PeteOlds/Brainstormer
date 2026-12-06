@@ -32,6 +32,7 @@ from .instance import (
     Membership,
 )
 from .instance_branding import InstanceBranding
+from .invite import InviteToken
 from .managed_app import ManagedApp
 from .message import Message
 from .notification import EVENT_TYPES, Notification, NotificationSubscription
@@ -81,6 +82,7 @@ __all__ = [
     "TestType",
     "TestStatus",
     "PasswordResetToken",
+    "InviteToken",
     "Bookmark",
     "ActionType",
     "IdeaStatusHistory",

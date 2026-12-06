@@ -78,6 +78,7 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
     # Register blueprints
     from .routes.prompts import bp as prompts_bp
     from .routes.releases import bp as releases_bp
+    from .routes.invites import bp as invites_bp
 
     flutter_root = (app.config.get("FLUTTER_WEB_ROOT") or "").strip()
     app.register_blueprint(health_bp)
@@ -93,6 +94,7 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
     app.register_blueprint(oauth_bp, url_prefix="/api/v1")
     app.register_blueprint(billing_bp, url_prefix="/api/v1")
     app.register_blueprint(releases_bp, url_prefix="/api/v1")
+    app.register_blueprint(invites_bp, url_prefix="/api/v1")
 
     if flutter_root:
         flutter_path = os.path.abspath(flutter_root)

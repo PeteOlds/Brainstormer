@@ -65,6 +65,22 @@ EMAIL_TEMPLATES: dict[str, dict[str, str]] = {
         "subject": "Verification failed",
         "text_body": "{event_label} — {entity_type} {entity_id}: {payload}",
     },
+    # REQ.072 — instance invite.
+    "invite": {
+        "subject": "You have been invited to Brainstormer",
+        "text_body": (
+            "You have been invited to join {instance_name} on Brainstormer.\n\n"
+            "{link}\n\n"
+            "This invite expires in {expires_hours} hours. If you did not expect this, "
+            "ignore this email."
+        ),
+        "html_body": (
+            "<p>You have been invited to join <strong>{instance_name}</strong> on Brainstormer.</p>"
+            '<p><a href="{link}">Accept invite</a></p>'
+            "<p>This invite expires in {expires_hours} hours. If you did not expect this, "
+            "ignore this email.</p>"
+        ),
+    },
 }
 
 DEFAULT_EMAIL_TEMPLATE = "password_reset"

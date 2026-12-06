@@ -1261,6 +1261,72 @@ def list_members(user, instance_id):
     return api_ok({"members": [_member_entry(m) for m in memberships]})
 
 
+@bp.route("/instances/<uuid:instance_id>/invites", methods=["POST"])
+@token_required
+def create_invite(user, instance_id):
+    """Create and email an instance invite (single-use token)."""
+    from app.models import ASSIGNABLE_ROLES
+    from app.models import InviteToken as InviteTokenModel
+    from app.models import Membership as MembershipModel
+    from app.models import User as UserModel
+    from app.services.email import send_email_template
+
+    instance, err = _require_instance_admin(user, instance_id)
+    if err:
+        return err
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    role = data.get("role", "USER")
+    if not email or "@" not in email:
+        return api_error("A valid email is required.", 400)
+    if role not in ASSIGNABLE_ROLES:
+        return api_error(f"role must be one of {ASSIGNABLE_ROLES}.", 400)
+
+    target = UserModel.query.filter_by(email=email).first()
+    if target is not None:
+        existing = MembershipModel.query.filter_by(
+            user_id=target.id, instance_id=instance.id
+        ).first()
+        if existing is not None:
+            return api_error("User is already a member of this instance.", 409)
+
+    # Invalidate previous unused invites for the same email+instance.
+    stale = InviteTokenModel.query.filter_by(
+        instance_id=instance.id, email=email, used_at=None
+    ).all()
+    for row in stale:
+        row.used_at = datetime.now(timezone.utc)
+
+    raw, invite = InviteTokenModel.create(
+        instance_id=instance.id,
+        email=email,
+        role=role,
+        invited_by=user.id,
+        hours=72,
+    )
+    db.session.commit()
+
+    origin = (current_app.config.get("APP_BASE_URL") or "").strip().rstrip("/")
+    if not origin:
+        origin = request.headers.get("Origin", request.host_url.rstrip("/")).rstrip("/")
+    link = f"{origin}/accept-invite?token={raw}"
+    send_email_template(
+        "invite",
+        to=email,
+        instance_name=instance.name,
+        link=link,
+        expires_hours="72",
+    )
+    return api_ok(
+        {
+            "invite": invite.to_dict(),
+            "email_sent": True,
+        },
+        "Invite sent.",
+        201,
+    )
+
+
 @bp.route("/instances/<uuid:instance_id>/members", methods=["POST"])
 @token_required
 def add_member(user, instance_id):

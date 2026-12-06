@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.129.0 · **Date:** 2026-12-06 · **Branch:** `main`
+**Version:** 0.130.0 · **Date:** 2026-12-06 · **Branch:** `main`
 
 Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -59,7 +59,6 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | RM050 | HOLD | **Updated README** | HOLD |
 | BUG.010 | HOLD | **Spend/budget tab duplication** | If AI Provider Spend tab is different from AI Providers / Configure / Monthly budgets, then remove the duplication |
 | BUG.070 | HOLD | **System settings tile wording** | On the Admin Panel, update the System settings tile to read "System Settings Platform, location, build location" (old BUG.001 was reused for a different fix) |
-| REQ.072 | planned | **Invites via email** | Send invites via email. |
 | REQ.073 | planned | **Guardrails** | Guardrails. |
 | REQ.074 | planned | **Cost and tokens per instance** | Cost and tokens per instance. |
 | REQ.075 | planned | **Cost and tokens per release** | Cost and tokens per release. |
@@ -220,7 +219,7 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **REQ.069** — Optional capability for Site admin to connect to Gmail. *(v0.128.3)*
 - **REQ.070** — Send notifications via Slack or email. *(v0.129.0)*
 - **REQ.071** — Send password resets via email. *(v0.129.0)*
-- **REQ.072** — Send invites via email. *(outstanding)*
+- **REQ.072** — Send invites via email. *(v0.130.0)*
 - **REQ.073** — Guardrails. *(outstanding)*
 - **REQ.074** — Cost and tokens per instance. *(outstanding)*
 - **REQ.075** — Cost and tokens per release. *(outstanding)*
