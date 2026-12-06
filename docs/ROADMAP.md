@@ -20,7 +20,6 @@ Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decision
 
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
-| RM-001 | blocked | **Device CI maiden run (Chrome)** | Workflow now builds with `./scripts/build_web.sh`; a confirmed green GitHub Actions run is still required. |
 | RM-002 | in-progress | **Coverage ratchet to 85%** | Gate restored to 75% with tests for release and supervision wrappers; the ratchet to 85% remains. |
 
 ## R2 — User-visible bug sweep
@@ -257,7 +256,6 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **REQ.037** — REQ.037: Idea detail titles now show the idea number before the title, for example `IDEA-9401: Title check idea`. *(v0.101.0)*
 - **REQ.038** — Bookkeeping: the v0.100.0 status-bar items were renumbered to REQ.038/REQ.039, the duplicated v0.96.21 release block was merged, and the roadmap regained RM-005. *(v0.101.0)*
 - **REQ.039** — Bookkeeping: the v0.100.0 status-bar items were renumbered to REQ.038/REQ.039, the duplicated v0.96.21 release block was merged, and the roadmap regained RM-005. *(v0.101.0)*
-- **RM-001** — Device CI maiden run (Chrome). Workflow now builds with `./scripts/build_web.sh`; a confirmed green GitHub Actions run is still required. *(outstanding)*
 - **RM-002** — Coverage ratchet to 85%. Gate restored to 75% with tests for release and supervision wrappers; the ratchet to 85% remains. *(outstanding)*
 - **RM-003** — Added a local git clone/commit/push round-trip plus a live scratch-repo test gated by `CI_TEST_PAT`; PAT stays out of argv and output. *(v0.109.7)*
 - **RM-004** — OpenCode attach-mode auth. Investigate and fix LAN attach-mode auth: `OPENCODE_PASSWORD`/server password from `~/.config/opencode/service.json` is rejected by the v2 CLI client. Replace the current Ollama workaround for SHIP/SCALE once verified. *(outstanding)*
