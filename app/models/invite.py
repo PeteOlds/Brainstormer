@@ -6,7 +6,6 @@ import hashlib
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
-
 from typing import Any
 
 from app.extensions import db

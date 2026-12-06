@@ -70,6 +70,7 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
     from .routes.health import bp as health_bp
     from .routes.ideas import bp as ideas_bp
     from .routes.instances import bp as instances_bp
+    from .routes.invites import bp as invites_bp
     from .routes.messages import bp as messages_bp
     from .routes.notifications import bp as notifications_bp
     from .routes.oauth import bp as oauth_bp
@@ -78,7 +79,6 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
     # Register blueprints
     from .routes.prompts import bp as prompts_bp
     from .routes.releases import bp as releases_bp
-    from .routes.invites import bp as invites_bp
 
     flutter_root = (app.config.get("FLUTTER_WEB_ROOT") or "").strip()
     app.register_blueprint(health_bp)
