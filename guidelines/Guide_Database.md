@@ -1,5 +1,5 @@
 
-> **Status: Adopted (with BS deltas).** Applies to Brainstormer today: SQLAlchemy + Flask-Migrate (Alembic), SQLite locally, PostgreSQL in production. "BS baseline" means root `AGENTS.md`, `Guardrail.md`, and `PRD.md`. On conflict, `AGENTS.md`/`Guardrail.md` win.
+> **Status: Adopted (with BS deltas).** Applies to Brainstormer today: SQLAlchemy + Flask-Migrate (Alembic), SQLite locally, PostgreSQL in production. "BS baseline" means root `AGENTS.md`, `Guardrail.md`, and `docs/Design.md`. On conflict, `AGENTS.md`/`Guardrail.md` win.
 
 This document defines the constraints and best practices for all database-related code, schema design, and migration generation in this repository. All automated agents and developers must strictly adhere to these rules before modifying database states or writing query logic.
 

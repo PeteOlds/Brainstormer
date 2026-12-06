@@ -4,7 +4,7 @@ Revision ID: 2c3d4e5f6a70
 Revises: 1b2c3d4e5f60
 Create Date: 2026-09-15
 
-Per-prompt Slack channel for auto-posting new ideas (PRD §10.3).
+Per-prompt Slack channel for auto-posting new ideas.
 """
 from alembic import op
 import sqlalchemy as sa

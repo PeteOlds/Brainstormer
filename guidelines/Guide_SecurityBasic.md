@@ -1,4 +1,4 @@
-> **Status: Adopted.** Applies to Brainstormer today. This guide complements root `Guardrail.md`, which remains authoritative on security and privacy. On any conflict, `Guardrail.md` wins. "BS baseline" means root `AGENTS.md`, `Guardrail.md`, and `PRD.md`.
+> **Status: Adopted.** Applies to Brainstormer today. This guide complements root `Guardrail.md`, which remains authoritative on security and privacy. On any conflict, `Guardrail.md` wins. "BS baseline" means root `AGENTS.md`, `Guardrail.md`, and `docs/Design.md`.
 
 ## 1. Requirements and Threat Modeling
 

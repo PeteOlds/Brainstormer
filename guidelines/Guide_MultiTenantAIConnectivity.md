@@ -1,4 +1,4 @@
-> **Status: Template.** Brainstormer today calls local Ollama directly (`app/services/ollama_client.py`) with no proxy, no virtual keys, and no per-tenant billing. Apply this guide only if multi-tenant hosted-model routing is adopted. "BS baseline" means root `AGENTS.md`, `Guardrail.md`, and `PRD.md`.
+> **Status: Template.** Brainstormer today calls local Ollama directly (`app/services/ollama_client.py`) with no proxy, no virtual keys, and no per-tenant billing. Apply this guide only if multi-tenant hosted-model routing is adopted. "BS baseline" means root `AGENTS.md`, `Guardrail.md`, and `docs/Design.md`.
 
 ## Best Practice Guide: Multi-Tenant AI Connectivity & Cost Management
 

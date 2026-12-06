@@ -21,7 +21,7 @@ Closes #<issue number>
 ## Release bookkeeping
 
 - [ ] `VERSION` bumped (patch / minor / major)
-- [ ] `ReleaseNotes.md` updated with the version and date
+- [ ] `docs/ReleaseNotes.md` updated with the version and date
 - [ ] Shipped items removed from `docs/ROADMAP.md`
 
 Merge with squash once `guardrails` and `drill` are green.

@@ -4,7 +4,7 @@ Revision ID: 1b2c3d4e5f60
 Revises: 0a4b6c8d2e10
 Create Date: 2026-09-15
 
-Admin content edits on ideas with who/when/what (PRD §10.2).
+Admin content edits on ideas with who/when/what.
 """
 from alembic import op
 import sqlalchemy as sa

@@ -1,8 +1,8 @@
-> **Status: Adopted (selectively).** Container, migration, and rollback practices apply to Brainstormer today (Docker + Alembic + Celery). Tool-specific notes marked **[Optional]** (Shorebird, PostHog, Supabase CLI/Atlas) are template options for other projects — not adopted in Brainstormer. "BS baseline" means root `AGENTS.md`, `Guardrail.md`, and `PRD.md`.
+> **Status: Adopted (selectively).** Container, migration, and rollback practices apply to Brainstormer today (Docker + Alembic + Celery). Tool-specific notes marked **[Optional]** (Shorebird, PostHog, Supabase CLI/Atlas) are template options for other projects — not adopted in Brainstormer. "BS baseline" means root `AGENTS.md`, `Guardrail.md`, and `docs/Design.md`.
 
 ## 1. Core Architecture & Documentation
 
-Establish the application's foundational rules, API routing, and architectural baseline in the project's baseline documents (`AGENTS.md`, supplemented by `Guardrail.md` and `PRD.md`).
+Establish the application's foundational rules, API routing, and architectural baseline in the project's baseline documents (`AGENTS.md`, supplemented by `Guardrail.md` and `docs/Design.md`).
 
 * **Instruction Files:** Maintain `AGENTS.md` at the repository root to guide AI context with startup instructions, coding standards, and environment requirements.
 * **Secret Management:** Store environment variables and API keys in `.env` (gitignored, never committed) with safe defaults documented in `.env.example`, and enforce strict `.gitignore` rules to keep sensitive data out of version control. Never store real secrets under `docs/` or any committed directory.
