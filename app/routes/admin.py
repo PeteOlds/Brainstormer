@@ -171,7 +171,7 @@ def admin_create_user(user):
 @admin_api_bp.route("/admin/prompts/health", methods=["GET"])
 @admin_required
 def prompts_health(user):
-    """Per-prompt health over the trailing 7 days (PRD §9.2).
+    """Per-prompt health over the trailing 7 days.
 
     Flags direct human attention; nothing here mutates prompts.
     """

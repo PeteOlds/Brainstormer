@@ -1,13 +1,13 @@
 # Brainstormer — Roadmap
 
-**Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `ReleaseNotes.md`).
-**Version:** 0.130.0 · **Date:** 2026-12-06 · **Branch:** `main`
+**Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
+**Version:** 0.130.1 · **Date:** 2026-12-06 · **Branch:** `main`
 
-Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
+Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
 ## How to use this roadmap
 
-- **No completed items** live here. Shipped work is documented in [`ReleaseNotes.md`](../ReleaseNotes.md) (and per-release notes in `docs/release-notes/` where applicable).
+- **No completed items** live here. Shipped work is documented in [`docs/ReleaseNotes.md`](docs/ReleaseNotes.md) (and per-release notes in `docs/release-notes/` where applicable).
 - Every item has a **unique ID** (`RM-xxx`) that must not be reused. When scope changes, update the item; when shipped, remove it and add a release note.
 - Items are grouped into **phased releases** (`R1`, `R2`, …). Phases are delivery targets, not deadlines: items may move between phases, but the ID stays the same.
 - Status: `planned` (default), `in-progress`, or `blocked` (with blocker noted).
@@ -20,13 +20,14 @@ Spec baselines: `PRD_V2.md`, `docs/Design.md`, `Guardrail.md`. Standing decision
 
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
-| RM-001 | blocked | **Device CI maiden run (Chrome)** | Workflow now builds with `./scripts/build_web.sh`; a confirmed green GitHub Actions run is still required. |
 | RM-002 | in-progress | **Coverage ratchet to 85%** | Gate restored to 75% with tests for release and supervision wrappers; the ratchet to 85% remains. |
 
 ## R2 — User-visible bug sweep
 
-| ID      | Status  | Item                                     | Notes / acceptance                                                                                                                                                                                                             |
-| ------- | ------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ID | Status | Item | Notes / acceptance |
+| --- | --- | --- | --- |
+| BUG.099 | planned | **Branding/Guides upload buttons not working** | Upload buttons under Branding or Guides do not work (reported; confirm scope and affected flows). Acceptance: instance admin can upload branding assets and guides successfully from the UI, with clear errors on failure. |
+| BUG.100 | planned | **Connect Google button not working** | "Connect Google" (Connected accounts / Gmail) action does not work (reported; confirm scope). Acceptance: clicking Connect Google starts the Google OAuth flow and returns to a connected state when completed. |
 
 ## R3 — Features
 
@@ -62,7 +63,7 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | REQ.073 | planned | **Guardrails** | Guardrails. |
 | REQ.074 | planned | **Cost and tokens per instance** | Cost and tokens per instance. |
 | REQ.075 | planned | **Cost and tokens per release** | Cost and tokens per release. |
-| BUG.099 | planned | | |
+| BUG.101 | planned | | |
 | REQ.078 | planned | | |
 
 ---
@@ -86,7 +87,7 @@ Guidance applied to both generated apps and brainstormer itself. These are stand
 
 ## ID index — full descriptions
 
-Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped IDs show the release they landed in; outstanding IDs show the roadmap status. This is an index only — it adds no work items.
+Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Shipped IDs show the release they landed in; outstanding IDs show the roadmap status. This is an index only — it adds no work items.
 
 - **BUG.001** — BUG.001: clicking an analysis now opens a dialog showing its full content. *(v0.96.1)*
 - **BUG.002** — BUG.002: ideas list now shows a spinner and "analyzing…" while a secondary analysis is running. *(v0.96.1)*
@@ -210,6 +211,8 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **REQ.065** — Autonomous agent defaults: no-questions prompt wording, Guide_Autonomous, stage-level default guidelines and an Apply-autonomous-defaults action. Issue: #145 *(v0.126.0)*
 - **BUG.097** — Any analysis can be copied to the clipboard or exported as Markdown. Issue: #149 *(v0.127.0)*
 - **BUG.098** — Branding hint only says "Paid instances only" for free instances; paid instances see a neutral scoped-files hint. Issue: #149 *(v0.127.0)*
+- **BUG.099** — Branding/Guides upload buttons not working (reported). *(outstanding)*
+- **BUG.100** — Connect Google button not working (reported). *(outstanding)*
 - **REQ.067** — Instance edit uses a Paid switch, future-only renewal date picker and currency-formatted amount. Issue: #149 *(v0.127.0)*
 - **REQ.068** — Site-admin People page lists users by site and sites by users with password reset. Issue: #149 *(v0.127.0)*
 - **REQ.076** — User stories use numbered US1/AC1 format in the prompt, schema and Markdown renderer. Issue: #150 *(v0.127.0)*
@@ -257,7 +260,6 @@ Cross-reference of every ID used in `ReleaseNotes.md` or this roadmap. Shipped I
 - **REQ.037** — REQ.037: Idea detail titles now show the idea number before the title, for example `IDEA-9401: Title check idea`. *(v0.101.0)*
 - **REQ.038** — Bookkeeping: the v0.100.0 status-bar items were renumbered to REQ.038/REQ.039, the duplicated v0.96.21 release block was merged, and the roadmap regained RM-005. *(v0.101.0)*
 - **REQ.039** — Bookkeeping: the v0.100.0 status-bar items were renumbered to REQ.038/REQ.039, the duplicated v0.96.21 release block was merged, and the roadmap regained RM-005. *(v0.101.0)*
-- **RM-001** — Device CI maiden run (Chrome). Workflow now builds with `./scripts/build_web.sh`; a confirmed green GitHub Actions run is still required. *(outstanding)*
 - **RM-002** — Coverage ratchet to 85%. Gate restored to 75% with tests for release and supervision wrappers; the ratchet to 85% remains. *(outstanding)*
 - **RM-003** — Added a local git clone/commit/push round-trip plus a live scratch-repo test gated by `CI_TEST_PAT`; PAT stays out of argv and output. *(v0.109.7)*
 - **RM-004** — OpenCode attach-mode auth. Investigate and fix LAN attach-mode auth: `OPENCODE_PASSWORD`/server password from `~/.config/opencode/service.json` is rejected by the v2 CLI client. Replace the current Ollama workaround for SHIP/SCALE once verified. *(outstanding)*

@@ -2,7 +2,7 @@ from enum import Enum
 
 
 class IdeaStatus(str, Enum):
-    """V2 lifecycle (PRD_V2 §5). Values are the canonical state names."""
+    """V2 lifecycle state names (Design §2). Values are the canonical state names."""
 
     SPARK = "SPARK"
     SCOPE = "SCOPE"

@@ -1,11 +1,11 @@
 # Design — Brainstormer V2
 
 **Status:** Draft for review (decisions locked 2026-09-29).
-**Implements:** `PRD_V2.md` (whole-V2 scope).
+**Implements:** the whole-V2 scope (design doc).
 **Decisions locked:** LiteLLM proxy · Riverpod state management ·
 defence-in-depth Postgres RLS · Docker volume / filesystem backups ·
 fresh mermaid diagrams (this document replaces the missing status image).
-**Baseline:** v0.27.1. Related: `PRD_V2.md`, `docs/architecture.md` (V1, stale),
+**Baseline:** v0.27.1. Related: `docs/architecture.md` (V1, stale),
 `docs/erd.md` (V1, stale — §4 supersedes it for V2), `Guardrail.md`,
 `guidelines/` (SocialLogin + MultiTenantAIConnectivity Adopted-for-V2).
 
@@ -84,7 +84,7 @@ health, similarity, Slack mapping and spend queries are all instance-scoped.
 
 ## 2. Lifecycle states
 
-Fresh diagram (normative with `PRD_V2.md` §5.2; admin-only moves, UI confirms
+Fresh diagram (normative with Design §2; admin-only moves, UI confirms
 every change, no gates, Archive reversible):
 
 ```mermaid
@@ -305,7 +305,7 @@ Rate limits (extends Guardrail §5): login/social-start 5/min/IP, run-now
 - `LEGACY_WEB_ENABLED` and the 410 retirement path were removed with them;
   old `/jinja/*` bookmarks now fall through to the Flutter SPA.
 
-Order riskiest-first (mirrors `PRD_V2.md` §15):
+Order riskiest-first (mirrors Design §6):
 
 1. **Phase 0 safety net:** versioned JSON export schema v1 + manifest +
    checksum; backup/restore CLI; restore drill in CI (backup → wipe →
@@ -522,12 +522,12 @@ Outstanding **REQ.074**/**REQ.075**, delivered under **REQ.079** (v0.128.0).
 3. Golden-file storage (git-lfs threshold) once Flutter lands.
 4. Backup volume sizing/rotation (no retention policy required — monitor
    only).
-5. Deferred items from `PRD_V2.md` §14 (enforcement semantics, payments,
+5. Deferred items from Design §7 (enforcement semantics, payments,
    role matrix, push/offline) — tracked, not blocking.
 
 ---
 
-*Traceability: §1←PRD_V2 §3§7 + MultiTenantAIConnectivity; §2←PRD_V2 §5;
-§3←PRD_V2 §9 + Flutter/UITesting/ProjectOverview guides; §4←PRD_V2 §3§4§6 +
-SocialLogin/Database guides; §5←PRD_V2 §4§7§8§11 + SocialLogin guide;
-§6←PRD_V2 §15 + Upgrades guide; §7←PRD_V2 §14.*
+*Traceability: §1←Design §1 + MultiTenantAIConnectivity; §2←Design §2;
+§3←Design §3 + Flutter/UITesting/ProjectOverview guides; §4←Design §4 +
+SocialLogin/Database guides; §5←Design §5 + SocialLogin guide;
+§6←Design §6 + Upgrades guide; §7←Design §7.*

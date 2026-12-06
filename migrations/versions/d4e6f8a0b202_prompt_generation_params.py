@@ -4,7 +4,7 @@ Revision ID: d4e6f8a0b202
 Revises: c3d5e7a9b101
 Create Date: 2026-09-12
 
-Per-prompt Ollama sampling params (PRD §8.5): top_p, repeat_penalty,
+Per-prompt Ollama sampling params: top_p, repeat_penalty,
 num_predict, seed (nullable = random), keep_alive.
 """
 from alembic import op

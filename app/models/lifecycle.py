@@ -1,4 +1,4 @@
-"""V2 lifecycle transition matrix (PRD_V2 §5.2, Design §2).
+"""V2 lifecycle transition matrix (Design §2).
 
 Admin-only moves, no gates, UI confirms every change. Archive is reversible:
 restore returns an idea to the stage it left (see Idea.archived_from).
@@ -21,7 +21,7 @@ ALLOWED_TRANSITIONS: dict[IdeaStatus, frozenset] = {
     S.ARCHIVE: frozenset({S.SPARK, S.SCOPE, S.MAP, S.SHIP, S.SCALE, S.DROP, S.FREEZE}),
 }
 
-# Secondary-action gates per stage (PRD_V2 §5.4). Doc actions unlock as
+# Secondary-action gates per stage (Design §2). Doc actions unlock as
 # the idea matures; dropped/archived ideas are read-only history.
 ACTIONS_BLOCKED_STATES = frozenset({S.DROP, S.ARCHIVE})
 PRD_MIN_STATES = frozenset({S.SCOPE, S.MAP, S.SHIP, S.SCALE, S.FREEZE})

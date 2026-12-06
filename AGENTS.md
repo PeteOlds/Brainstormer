@@ -6,10 +6,11 @@ Flask + Celery + Ollama idea pipeline. SQLite for dev/tests, PostgreSQL in prod.
 
 ```bash
 source venv/bin/activate
-pytest                              # full suite (~4 min, coverage gate 35%)
+pytest                              # full suite (~4 min, coverage gate 75%)
 pytest tests/unit/ -q --no-cov      # fast subset
 pytest path/to/test.py -k name -q --no-cov
 python scripts/check_no_external_calls.py
+python scripts/check_version_sync.py   # VERSION must match flutter/lib/core/theme/tokens.dart
 ```
 
 Restart containers after any `.py` change:
@@ -83,17 +84,17 @@ Enum values (`ideastatus`, `actiontype`) need `ALTER TYPE ... ADD VALUE` via psq
 ## Build and release
 
 - Run the full test suite before committing. If tests cannot run or failures are pre-existing, document why.
-- Bump `VERSION` for every build (semantic: patch for fixes, minor for features, major for breaking).
-- Update `ReleaseNotes.md` on every release: add version/date and list features and bug fixes shipped.
-- Keep `docs/ROADMAP.md` as outstanding work only — no completed items. Every item must have a unique ID and belong to a phased release; remove items when shipped and record them in `ReleaseNotes.md`.
+- Bump `VERSION` for every build (semantic: patch for fixes, minor for features, major for breaking) and keep `flutter/lib/core/theme/tokens.dart` in sync (`check_version_sync.py` enforces this).
+- Update `docs/ReleaseNotes.md` on every release: add version/date and list features and bug fixes shipped with what/why/user impact/config+migration/verification.
+- Keep `docs/ROADMAP.md` as outstanding work only — no completed items. Every item must have a unique ID and belong to a phased release; remove items when shipped and record them in `docs/ReleaseNotes.md`.
 
 ## Git
 
 - `main` is protected: no direct commits or pushes. These project rules override the global agent defaults.
 - Work on short-lived, issue-scoped branches (`feat/`, `fix/`, `agent/`) in a `git worktree`; one slice per branch, atomic commits at verified checkpoints, squash merge via PR. Tag a stable point before risky refactors.
 - Semantic commit prefixes.
-- Commit code, tests, migrations, `VERSION`, and release records: include `ReleaseNotes.md` (and `docs/ROADMAP.md` when outstanding work changes) in the release commit. Keep `CHANGELOG.md` working-tree only unless a release explicitly requires it. Never commit `.env`, secrets, or private keys (e.g. `certs/`).
-- Bump `VERSION` for every build: patch, minor, or major.
+- Before committing, run lint/checks that apply (`black`, `isort`, `python scripts/check_no_external_calls.py`, and others as relevant; pre-commit is configured in `.pre-commit-config.yaml`).
+- Commit code, tests, migrations, `VERSION`, and release records: include `docs/ReleaseNotes.md` (and `docs/ROADMAP.md` when outstanding work changes) in the release commit. Never commit `.env`, secrets, or private keys (e.g. `certs/`).
 - Full session/branch/PR workflow: `docs/opencode-workflow.md`.
 
 ## Verification

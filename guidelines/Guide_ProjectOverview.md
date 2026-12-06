@@ -1,6 +1,6 @@
 ### Overall Project Guide
 
-> **Status: Adopted (with BS deltas).** This guide applies to Brainstormer today. "BS baseline" means the Brainstormer project baseline: root `AGENTS.md`, `Guardrail.md`, and `PRD.md`. When reusing this guide as a template, substitute the target project's own baseline documents. On any conflict, `AGENTS.md`/`Guardrail.md` win.
+> **Status: Adopted (with BS deltas).** This guide applies to Brainstormer today. "BS baseline" means the Brainstormer project baseline: root `AGENTS.md`, `Guardrail.md`, and `docs/Design.md`. When reusing this guide as a template, substitute the target project's own baseline documents. On any conflict, `AGENTS.md`/`Guardrail.md` win.
 >
 > **Applicability:** Sections referencing Flutter/Dart are **Aspirational** (current frontend is Jinja2 + Alpine.js) and apply only if/when a Flutter client is built. The backend-contract principles apply regardless of client.
 

@@ -6,7 +6,7 @@ from app.models.types import GUID
 
 
 class IdeaEdit(db.Model):
-    """Audit trail of admin content edits (PRD §10.2)."""
+    """Audit trail of admin content edits on ideas."""
 
     __tablename__ = "idea_edits"
 

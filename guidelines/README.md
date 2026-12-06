@@ -6,7 +6,7 @@ There is no second `Guides/` copy: reference paths in specs and docs use `guidel
 
 ## Key terms
 
-- **BS** = Brainstormer. Where a guide says "check the BS baseline", it means the Brainstormer project baseline: `AGENTS.md` (root), `Guardrail.md` (root), and `PRD.md` (root) for V1 work, or `PRD_V2.md` (root) for V2 (multi-tenant / multi-provider / Flutter) work. When reusing these guides as templates in another project, substitute that project's own baseline documents.
+- **BS** = Brainstormer. Where a guide says "check the BS baseline", it means the Brainstormer project baseline: `AGENTS.md` (root), `Guardrail.md` (root), and `docs/Design.md` (root) for V1 work, or `docs/Design.md` for V2 (multi-tenant / multi-provider / Flutter) work. When reusing these guides as templates in another project, substitute that project's own baseline documents.
 - **Canonical project standards** always win on conflict: root `AGENTS.md` (venv layout, black/isort/mypy, pytest) and `Guardrail.md` (security controls). If a guide disagrees with them, follow `AGENTS.md`/`Guardrail.md` and raise the discrepancy.
 
 ## Status labels
@@ -28,12 +28,12 @@ Each guide carries a status header:
 | `Guide_Database.md` | Adopted (with BS deltas) | Yes — ORM-first, SQLite/Postgres, safe migrations |
 | `Guide_SecurityBasic.md` | Adopted | Yes — complements `Guardrail.md` (which remains authoritative) |
 | `Guide_Upgrades.md` | Adopted (selectively) | Container, migration, and rollback practices — yes; Flutter/Supabase-specific tooling — no (see Aspirational) |
-| `Policy_Privacy.md` | Template (placeholder) | No — placeholder text; tailor + legal review before any release relies on it (required gate before any hosted-AI or social-login rollout per `PRD_V2.md` §12) |
+| `Policy_Privacy.md` | Template (placeholder) | No — placeholder text; tailor + legal review before any release relies on it (required gate before any hosted-AI or social-login rollout per `docs/Design.md` §12) |
 | `Guide_Flutter.md` | Adopted | Yes — the `flutter/` client (Riverpod, dumb widgets, tokens) |
 | `Guide_UITesting.md` | Adopted | Yes — pytest owns API behaviour; widget/golden/integration in `flutter/test/` |
 | `Guide_Autonomous.md` | Adopted | Yes — default guideline for unattended runs; no questions, typed output, verified results |
-| `Guide_SocialLogin.md` | Adopted-for-V2 (Template otherwise) | V2 only — social login + multi-tenancy per `PRD_V2.md` §4; no social login in V1 |
-| `Guide_MultiTenantAIConnectivity.md` | Adopted-for-V2 (Template otherwise) | V2 only — proxy, virtual keys, budgets per `PRD_V2.md` §7; V1 calls local Ollama directly |
+| `Guide_SocialLogin.md` | Adopted-for-V2 (Template otherwise) | V2 only — social login + multi-tenancy per `docs/Design.md` §4; no social login in V1 |
+| `Guide_MultiTenantAIConnectivity.md` | Adopted-for-V2 (Template otherwise) | V2 only — proxy, virtual keys, budgets per `docs/Design.md` §7; V1 calls local Ollama directly |
 | `Guide_SecuringWithSSL.md` | Adopted | Yes — local self-signed TLS and production certificate guidance |
 | `Guide_FullStack.md` | Template | Reusable full-stack pattern; not an as-built Brainstormer description |
 | `Guide_FullStack2.md` | Template | Alternative full-stack pattern; not an as-built Brainstormer description |
