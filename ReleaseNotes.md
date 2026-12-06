@@ -19,6 +19,12 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.130.0 — 2026-12-06
+
+### Features
+
+- **REQ.072 — Invites via email.** **What changed:** instance admins can create an email invite for a person to join an instance; the invite is a single-use, time-limited token delivered via the shared email template registry. The accept flow creates the membership (and creates the user account when the email is new). **Why:** admins could only add users who already had accounts; there was no way to invite someone by email. **What the user now sees:** on the Admin → Users page, an **Invite by email** button opens a dialog (email + role) and sends the invite; the recipient opens `/accept-invite?token=...`, sees the instance/role, and accepts (new users set name/password, existing users are added to the instance and signed in). **Migration/configuration:** run `flask db upgrade` (migration `yy2b3c4d5e6f7_invite_tokens.py`, adds `invite_tokens`). Uses existing email/SMTP configuration (console fallback in dev when `SMTP_HOST` is unset); set `APP_BASE_URL` if the server cannot infer the correct public origin for invite links. **Verification:** `tests/integration/test_invites.py` added (admin create + email sent with token link, existing-member conflict, accept for existing user creates membership, accept for new user creates user+membership+tokens, invalid/expired/single-use rejected); targeted invite + email/password-reset tests passed; full Python suite to be run before merge; black/isort/check_no_external_calls/check_types clean.
+
 ## v0.129.0 — 2026-12-06
 
 ### Features

@@ -70,6 +70,7 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
     from .routes.health import bp as health_bp
     from .routes.ideas import bp as ideas_bp
     from .routes.instances import bp as instances_bp
+    from .routes.invites import bp as invites_bp
     from .routes.messages import bp as messages_bp
     from .routes.notifications import bp as notifications_bp
     from .routes.oauth import bp as oauth_bp
@@ -93,6 +94,7 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
     app.register_blueprint(oauth_bp, url_prefix="/api/v1")
     app.register_blueprint(billing_bp, url_prefix="/api/v1")
     app.register_blueprint(releases_bp, url_prefix="/api/v1")
+    app.register_blueprint(invites_bp, url_prefix="/api/v1")
 
     if flutter_root:
         flutter_path = os.path.abspath(flutter_root)

@@ -22,13 +22,19 @@ import '../features/settings/settings_page.dart';
 import '../features/admin/site_instances_page.dart';
 import '../features/admin/people_page.dart';
 import '../features/profile/profile_page.dart';
+import '../features/auth/accept_invite_page.dart';
 
 /// Named routes with auth/admin guards. Deep-link parity with the web
 /// UI: /ideas understands ?status&prompt&model&idea, /admin/activity
 /// ?run_status&model, /prompts ?edit= (consumed in main via Uri.base).
 Route<dynamic>? generateRoute(RouteSettings settings) {
+  final uri = Uri.parse(settings.name ?? '/');
+  final name = uri.path;
   Widget page;
-  switch (settings.name) {
+  switch (name) {
+    case '/accept-invite':
+      page = AcceptInvitePage(token: uri.queryParameters['token'] ?? '');
+      break;
     case '/login':
       page = const LoginPage();
     case '/register':
