@@ -4,7 +4,7 @@ Revision ID: 0a4b6c8d2e10
 Revises: f6a8b0c2d404
 Create Date: 2026-09-15
 
-Threaded idea comments (PRD §10.1). Deletes are soft (is_deleted stub)
+Threaded idea comments. Deletes are soft (is_deleted stub)
 so child replies survive; reparenting handled in application code.
 """
 from alembic import op

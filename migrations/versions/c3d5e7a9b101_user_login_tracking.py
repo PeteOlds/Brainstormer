@@ -4,7 +4,7 @@ Revision ID: c3d5e7a9b101
 Revises: a91f3c7b2e44
 Create Date: 2026-09-12
 
-Admin users table shows Last Login + Number of Logins (PRD §8.4).
+Admin users table shows Last Login + Number of Logins.
 Existing rows keep NULL / 0 (displayed as "Never").
 """
 from alembic import op

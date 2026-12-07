@@ -218,7 +218,7 @@ def _idea_pitch(idea) -> str:
 
 
 def _prompt_memory(prompt_config, limit_avoid=10, limit_explore=3):
-    """Avoid/explore memory for a prompt (PRD §9.1).
+    """Avoid/explore memory for a prompt.
 
     Recomputed per run, never stored: recent titles to steer away from,
     top-voted themes to explore. "none yet" keeps new prompts unaffected.

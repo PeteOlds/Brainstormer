@@ -112,8 +112,8 @@ running: launch `<name>-new` alongside where ports allow, verify, then swap.
 Exception: the V2 lifecycle migration (`f1a2b3c4d5e6`) rebuilds the
 `ideastatus` type (create new → convert with CASE → drop → rename) and
 runs fine inside one transaction — no psql workaround needed. It maps
-V1 values per PRD_V2 §5.3, promoting SCOPE ideas with a current PRD to
-MAP.
+V1 values per the V2 lifecycle design, promoting SCOPE ideas with a current
+Brief document to MAP.
 
 ## Backups (Phase 0)
 

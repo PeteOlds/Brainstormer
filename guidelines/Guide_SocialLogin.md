@@ -1,4 +1,4 @@
-> **Status: Template.** Brainstormer has no social login or multi-tenancy today (auth is email/password with JWT + rotating refresh tokens). Apply this guide only if those capabilities are adopted, e.g. during replatforming. "BS baseline" means root `AGENTS.md`, `Guardrail.md`, and `PRD.md`.
+> **Status: Template.** Brainstormer has no social login or multi-tenancy today (auth is email/password with JWT + rotating refresh tokens). Apply this guide only if those capabilities are adopted, e.g. during replatforming. "BS baseline" means root `AGENTS.md`, `Guardrail.md`, and `docs/Design.md`.
 >
 > Implementing a secure multi-tenant social login system requires a decoupled architecture that bridges global identity with instance-scoped authorization. This guide details the unified standards for infrastructure, security, and database design to support seamless OAuth 2.0 integrations across multiple tenant environments.
 
@@ -6,7 +6,7 @@
 
 * **Context Resolution:** The system must definitively establish the tenant context before initiating the authentication flow via dynamic domain detection or explicit organizational identifiers at a centralized portal.
 * **Identity Boundaries:** Utilize a shared global identity pool mapped strictly to isolated tenant profiles, ensuring the database engine enforces rigid data boundaries (RLS where supported — Postgres/Supabase; server-side tenant scoping otherwise, per the BS baseline `Guardrail.md`).
-* **Architectural Baselines:** Align this infrastructure with the BS baseline (root `AGENTS.md`, `Guardrail.md`, `PRD.md`).
+* **Architectural Baselines:** Align this infrastructure with the BS baseline (root `AGENTS.md`, `Guardrail.md`, `docs/Design.md`).
 
 ## Database Schema Design
 

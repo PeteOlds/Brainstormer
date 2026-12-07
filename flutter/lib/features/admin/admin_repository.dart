@@ -214,6 +214,21 @@ class AdminRepository {
     await api.put('/api/v1/instances/$instanceId/oauth', body: body);
   }
 
+  /// Start one social login attempt and return the provider authorisation
+  /// URL. The backend answers with the PKCE-bound Google (etc.) auth URL; the
+  /// caller opens it in the external browser.
+  Future<String> oauthStartUrl(
+    String provider,
+    String instanceId,
+  ) async {
+    final data = await api.get(
+      '/api/v1/oauth/$provider/start',
+      query: {'instance_id': instanceId},
+    );
+    final map = data as Map<String, dynamic>;
+    return (map['auth_url'] ?? '').toString();
+  }
+
   Future<List<Map<String, dynamic>>> members(String instanceId) async {
     final data = await api.get('/api/v1/instances/$instanceId/members');
     final list = ((data as Map<String, dynamic>)['members'] as List? ?? []);

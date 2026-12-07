@@ -31,7 +31,7 @@ PATTERNS = {
 }
 
 SKIP_DIRS = ("venv/", ".git/", "__pycache__/", ".mypy_cache/", ".pytest_cache/")
-SKIP_FILES = {".env.example", "CHANGELOG.md"}
+SKIP_FILES = {".env.example"}
 
 
 def tracked_files():

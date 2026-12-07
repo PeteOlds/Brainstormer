@@ -4,10 +4,10 @@ Revision ID: f1a2b3c4d5e6
 Revises: e0f1a2b3c4d5
 Create Date: 2026-09-29
 
-PRD_V2 §5.3: NEW->SPARK, CONSIDERATION->SCOPE, HOLD->FREEZE,
-DESIGN->SCOPE (or MAP with a current PRD), BUILD->SHIP,
+V2 lifecycle Design §2: NEW->SPARK, CONSIDERATION->SCOPE, HOLD->FREEZE,
+DESIGN->SCOPE (or MAP with a current Brief), BUILD->SHIP,
 COMPLETE->ARCHIVE, DISCARDED->DROP. History rows map the same way
-(DESIGN->SCOPE; audit has no PRD context).
+(DESIGN->SCOPE; audit has no Brief context).
 
 Postgres cannot ADD/DROP enum values transactionally and cannot rename
 labels, so the type is rebuilt (create new -> convert with CASE ->

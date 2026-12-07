@@ -5,7 +5,7 @@ Revises: f1a2b3c4d5e6
 Create Date: 2026-09-29
 
 Phase 2: every comment records the V2 phase it was made in (existing
-rows backfill to SCOPE per PRD_V2) and gains the admin-only is_ignored
+rows backfill to SCOPE per the V2 lifecycle) and gains the admin-only is_ignored
 flag. The (instance_id, idea_id, phase) composite index serves the
 per-phase thread filter — the deliberate required-by-filter exception
 to the no-speculative-indexes rule.

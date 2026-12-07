@@ -5,7 +5,7 @@ Revises: d0e1f2a3b4c5
 Create Date: 2026-09-24
 
 Add DESIGN to the ideastatus enum. Pipeline: CONSIDERATION -> DESIGN
-(PRD + Design document built here) -> DEVELOPMENT -> (Build, undefined).
+(Brief + Design document built here) -> DEVELOPMENT -> (Build, undefined).
 NOTE: Postgres forbids ADD VALUE inside a transaction block — apply
 with psql directly (autocommit), not via transactional migrate.
 """

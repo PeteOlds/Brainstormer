@@ -85,8 +85,7 @@ worktrees and lands via squash-merged PRs — see
 - [User guide](docs/user-guide.md)
 - [OpenCode workflow](docs/opencode-workflow.md)
 - [Security & privacy guardrails](Guardrail.md)
-- [Product requirements (V2)](PRD_V2.md)
-- [Roadmap](docs/ROADMAP.md) · [Release notes](ReleaseNotes.md)
+- [Roadmap](docs/ROADMAP.md) · [Release notes](docs/ReleaseNotes.md)
 
 ## API reference (selected)
 
