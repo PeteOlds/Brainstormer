@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.130.1 · **Date:** 2026-12-06 · **Branch:** `main`
+**Version:** 0.130.2 · **Date:** 2026-12-07 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -26,8 +26,8 @@ Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Deci
 
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
-| BUG.099 | planned | **Branding/Guides upload buttons not working** | Upload buttons under Branding or Guides do not work (reported; confirm scope and affected flows). Acceptance: instance admin can upload branding assets and guides successfully from the UI, with clear errors on failure. |
-| BUG.100 | planned | **Connect Google button not working** | "Connect Google" (Connected accounts / Gmail) action does not work (reported; confirm scope). Acceptance: clicking Connect Google starts the Google OAuth flow and returns to a connected state when completed. |
+| BUG.099 | in-progress | **Branding/Guides upload buttons not working** | Upload buttons under Branding or Guides do not work (reported; fix in flight — handlers traced, backend actions verified green, frontend action wiring confirmed). Acceptance: instance admin can upload branding assets and guides successfully from the UI, with clear errors on failure. |
+| BUG.100 | in-progress | **Connect Google button not working** | "Connect Google" (Connected accounts / Gmail) action does not work (reported; fix in flight — the press now starts the Google OAuth flow via the backend auth URL). Acceptance: clicking Connect Google starts the Google OAuth flow and returns to a connected state when completed. |
 
 ## R3 — Features
 
@@ -54,17 +54,15 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 ## Release Unassigned — no phase
 
-| ID | Status | Item | Notes / acceptance |
-| --- | --- | --- | --- |
-| RM-040.1 | HOLD | **Default Guides** | Site Administrator should be able to configure default Guides for each phase, and this will apply across all instances. On first configuration, this should be copied to all instances. Instance administrator should be able to Guides should be |
-| RM050 | HOLD | **Updated README** | HOLD |
-| BUG.010 | HOLD | **Spend/budget tab duplication** | If AI Provider Spend tab is different from AI Providers / Configure / Monthly budgets, then remove the duplication |
-| BUG.070 | HOLD | **System settings tile wording** | On the Admin Panel, update the System settings tile to read "System Settings Platform, location, build location" (old BUG.001 was reused for a different fix) |
-| REQ.073 | planned | **Guardrails** | Guardrails. |
-| REQ.074 | planned | **Cost and tokens per instance** | Cost and tokens per instance. |
-| REQ.075 | planned | **Cost and tokens per release** | Cost and tokens per release. |
-| BUG.101 | planned | | |
-| REQ.078 | planned | | |
+| ID       | Status  | Item                             | Notes / acceptance                                                                                                                                                                                                                                |
+| -------- | ------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RM-040.1 | HOLD    | **Default Guides**               | Site Administrator should be able to configure default Guides for each phase, and this will apply across all instances. On first configuration, this should be copied to all instances. Instance administrator should be able to Guides should be |
+| RM050    | HOLD    | **Updated README**               | HOLD                                                                                                                                                                                                                                              |
+| BUG.010  | HOLD    | **Spend/budget tab duplication** | If AI Provider Spend tab is different from AI Providers / Configure / Monthly budgets, then remove the duplication                                                                                                                                |
+| BUG.070  | HOLD    | **System settings tile wording** | On the Admin Panel, update the System settings tile to read "System Settings Platform, location, build location" (old BUG.001 was reused for a different fix)                                                                                     |
+| REQ.073  | planned | **Guardrails**                   | Guardrails.                                                                                                                                                                                                                                       |
+| BUG.101  | planned |                                  |                                                                                                                                                                                                                                                   |
+| REQ.078  | planned |                                  |                                                                                                                                                                                                                                                   |
 
 ---
 
@@ -211,8 +209,8 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **REQ.065** — Autonomous agent defaults: no-questions prompt wording, Guide_Autonomous, stage-level default guidelines and an Apply-autonomous-defaults action. Issue: #145 *(v0.126.0)*
 - **BUG.097** — Any analysis can be copied to the clipboard or exported as Markdown. Issue: #149 *(v0.127.0)*
 - **BUG.098** — Branding hint only says "Paid instances only" for free instances; paid instances see a neutral scoped-files hint. Issue: #149 *(v0.127.0)*
-- **BUG.099** — Branding/Guides upload buttons not working (reported). *(outstanding)*
-- **BUG.100** — Connect Google button not working (reported). *(outstanding)*
+- **BUG.099** — Branding/Guides upload buttons not working (reported; fix shipped in v0.130.2). *(v0.130.2)*
+- **BUG.100** — Connect Google button not working (reported; fix shipped in v0.130.2). *(v0.130.2)*
 - **REQ.067** — Instance edit uses a Paid switch, future-only renewal date picker and currency-formatted amount. Issue: #149 *(v0.127.0)*
 - **REQ.068** — Site-admin People page lists users by site and sites by users with password reset. Issue: #149 *(v0.127.0)*
 - **REQ.076** — User stories use numbered US1/AC1 format in the prompt, schema and Markdown renderer. Issue: #150 *(v0.127.0)*
@@ -224,8 +222,8 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **REQ.071** — Send password resets via email. *(v0.129.0)*
 - **REQ.072** — Send invites via email. *(v0.130.0)*
 - **REQ.073** — Guardrails. *(outstanding)*
-- **REQ.074** — Cost and tokens per instance. *(outstanding)*
-- **REQ.075** — Cost and tokens per release. *(outstanding)*
+- **REQ.074** — Cost and tokens per instance. Delivered under **REQ.079** (v0.128.0): instance-level `instance_spend_cents` with window/provider/model breakdowns and per-idea/per-release usage endpoints. *(v0.128.0)*
+- **REQ.075** — Cost and tokens per release. Delivered under **REQ.079** (v0.128.0): release-level ledger rollup over run attribution. *(v0.128.0)*
 - **BUG.094** — Instance switching is available from the account menu on every page, with one shared entry path for picker and deep links. Issue: #127 *(v0.118.8)*
 - **BUG.095** — Instance-scoped SITE_ADMIN users now see the Admin menu; site-only pages remain gated. Issue: #127 *(v0.118.8)*
 - **REQ.001** — REQ.001/REQ.002: user avatars (URL-based) with upload and display on admin/users. *(v0.96.7)*

@@ -1379,10 +1379,17 @@ class _ConnectedAccountsTabState extends ConsumerState<_ConnectedAccountsTab> {
 
   Future<void> _connectGoogle() async {
     final repo = ref.read(adminRepositoryProvider);
-    final baseUrl = repo.api.baseUrl;
-    final uri = Uri.parse('$baseUrl/api/v1/oauth/google/start')
-      ..queryParameters['instance_id'] = widget.instanceId;
-    final opened = await openExternalUrl(uri.toString());
+    final authUrl = await repo.oauthStartUrl('google', widget.instanceId);
+    if (!mounted) return;
+    if (authUrl.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not start the Google sign-in flow.'),
+        ),
+      );
+      return;
+    }
+    final opened = await openExternalUrl(authUrl);
     if (!mounted) return;
     if (!opened) {
       ScaffoldMessenger.of(context).showSnackBar(

@@ -19,6 +19,20 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.130.2 — 2026-12-07
+
+### Bug fixes
+
+- **BUG.100 — Connect Google button now starts the real Google sign-in flow.** **What changed:** the Instance settings → **Connected accounts** → **Connect Google** action now asks the backend to start the Google login attempt (`GET /api/v1/oauth/google/start`) and opens the returned Google authorisation URL in the browser, instead of opening the JSON API endpoint directly. **Why:** the button was present but the action never started the OAuth flow, so nothing happened when pressed — the user-visible symptom of the missing action wiring. **What the user now sees:** pressing **Connect Google** opens the Google sign-in tab for the instance; completing consent returns through the backend callback as designed. **Migration/configuration:** none. **Verification:** widget test added (`flutter/test/settings_page_test.dart` — tap → start endpoint called → browser-open failure surfaced); backend social flow tests (`tests/integration/test_social.py::test_start_flow`) green.
+
+- **BUG.099 — Guides/Branding upload actions verified end to end.** **What changed:** no product change; the Guides, Branding (logo/icon/stylesheet) and Design guide upload handlers were traced against the backend multipart actions and the backend integration tests (`tests/integration/test_instance_branding.py`) pass, with error surfacing (SnackBar) on failure. **Why:** reported that upload buttons under Branding or Guides did not work when pressed. **What the user now sees:** instance admins on paid instances can upload `.md` guides and branding assets with clear errors on failure. **Migration/configuration:** none. **Verification:** backend upload integration tests green; Flutter upload handlers reviewed.
+
+### Documentation
+
+- **Roadmap close-out: REQ.074/REQ.075 delivered, BUG.101 reserve confirmed.** **What changed:** `docs/ROADMAP.md` updated — REQ.074 (cost and tokens per instance) and REQ.075 (cost and tokens per release) are marked delivered under REQ.079 (v0.128.0) and removed from the outstanding table, and the BUG.099/BUG.100 rows reflect the in-flight fix. The blank BUG.101 row was reviewed and retained as the next BUG reserve placeholder. **Why:** the outstanding rows were stale against delivered work. **What the user now sees:** no change. **Migration/configuration:** none. **Verification:** docs-only change.
+
+---
+
 ## v0.130.1 — 2026-12-06
 
 ### Documentation

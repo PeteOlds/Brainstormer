@@ -28,6 +28,9 @@ Map<String, dynamic> _emptyBundle() => {
 class _FakeAdminRepository extends AdminRepository {
   _FakeAdminRepository({required super.api});
 
+  final List<String> startCalls = <String>[];
+  final List<String> startUrls = <String>[];
+
   @override
   Future<List<Map<String, dynamic>>> oauthConfigs(String instanceId) async => [
     {
@@ -40,9 +43,21 @@ class _FakeAdminRepository extends AdminRepository {
       'updated_at': null,
     },
   ];
+
+  @override
+  Future<String> oauthStartUrl(
+    String provider,
+    String instanceId,
+  ) async {
+    startCalls.add('$provider:$instanceId');
+    const url =
+        'https://accounts.google.com/o/oauth2/v2/auth?client_id=client-abc';
+    startUrls.add(url);
+    return url;
+  }
 }
 
-Widget _settingsApp() {
+Widget _settingsApp({AdminRepository? adminRepository}) {
   final client = ApiClient(
     baseUrl: 'http://x',
     store: FakeAuthStore(),
@@ -57,7 +72,7 @@ Widget _settingsApp() {
         (ref, instanceId) async => _emptyBundle(),
       ),
       adminRepositoryProvider.overrideWith(
-        (ref) => _FakeAdminRepository(api: client),
+        (ref) => adminRepository ?? _FakeAdminRepository(api: client),
       ),
     ],
     child: const MaterialApp(home: SettingsPage()),
@@ -79,6 +94,32 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Connect Google'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'connect google starts the backend oauth flow',
+    (tester) async {
+      final repo = _FakeAdminRepository(
+        api: ApiClient(
+          baseUrl: 'http://x',
+          store: FakeAuthStore(),
+          httpClient: MockClient((request) async => _ok(<String, dynamic>{})),
+        ),
+      );
+      await tester.pumpWidget(_settingsApp(adminRepository: repo));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Connected accounts'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Connect Google'));
+      // Explicit pumps: let the async start + open settle.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(repo.startCalls, <String>['google:inst-1']);
+      expect(repo.startUrls.single, contains('accounts.google.com'));
     },
   );
 }
