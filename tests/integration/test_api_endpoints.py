@@ -2357,6 +2357,73 @@ class TestCommentEndpoints:
         bodies = sorted([c["body"] for c in tree])
         assert bodies == ["Child", "[deleted]"]
 
+    def test_vote_comment_flow(self, client, app, admin_user, admin_prompt):
+        token = self._auth(client, "commentvoter@test.com")
+        with app.app_context():
+            idea_id = self._make_idea(app, ref="IDEA-CV1")
+
+        r = client.post(
+            f"/api/v1/ideas/{idea_id}/comments",
+            json={"body": "To vote on"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert r.status_code == 201
+        comment_id = r.get_json()["data"]["comment"]["id"]
+
+        resp = client.post(
+            f"/api/v1/ideas/{idea_id}/comments/{comment_id}/vote",
+            json={"direction": 1},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert resp.status_code == 200
+        data = resp.get_json()["data"]
+        assert data["comment_id"] == str(comment_id)
+        assert data["user_vote"] == 1
+        assert data["upvotes_count"] == 1
+        assert data["net_votes"] == 1
+
+        resp = client.post(
+            f"/api/v1/ideas/{idea_id}/comments/{comment_id}/vote",
+            json={"direction": -1},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert resp.status_code == 200
+        data = resp.get_json()["data"]
+        assert data["user_vote"] == -1
+        assert data["downvotes_count"] == 1
+        assert data["net_votes"] == -1
+
+        resp = client.post(
+            f"/api/v1/ideas/{idea_id}/comments/{comment_id}/vote",
+            json={"direction": -1},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert resp.status_code == 200
+        data = resp.get_json()["data"]
+        assert data["user_vote"] == 0
+        assert data["net_votes"] == 0
+
+    def test_vote_comment_requires_direction(
+        self, client, app, admin_user, admin_prompt
+    ):
+        token = self._auth(client, "commentvoter2@test.com")
+        with app.app_context():
+            idea_id = self._make_idea(app, ref="IDEA-CV2")
+
+        r = client.post(
+            f"/api/v1/ideas/{idea_id}/comments",
+            json={"body": "Body"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        comment_id = r.get_json()["data"]["comment"]["id"]
+
+        resp = client.post(
+            f"/api/v1/ideas/{idea_id}/comments/{comment_id}/vote",
+            json={"direction": 2},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert resp.status_code == 400
+
 
 class TestIdeaEditEndpoints:
     def _make_idea(self, app, ref="IDEA-E1"):
