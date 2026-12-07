@@ -26,6 +26,15 @@ class Vote(db.Model):
         nullable=False,
         index=True,
     )
+    # Comment target for comment votes (None for idea votes). One comment
+    # vote per user per comment; idea votes keep their own (user_id, idea_id)
+    # unique constraint.
+    comment_id = db.Column(
+        GUID(),
+        db.ForeignKey("comments.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
     value = db.Column(db.SmallInteger, nullable=False)  # +1 or -1
     created_at = db.Column(
         db.DateTime(timezone=True),
@@ -39,9 +48,10 @@ class Vote(db.Model):
         nullable=False,
     )
 
-    # Unique constraint: one vote per user per idea
+    # Unique constraints: one vote per user per idea, and one per user per comment.
     __table_args__ = (
         db.UniqueConstraint("user_id", "idea_id", name="uq_user_idea_vote"),
+        db.UniqueConstraint("user_id", "comment_id", name="uq_user_comment_vote"),
     )
 
     def to_dict(self):

@@ -1482,6 +1482,92 @@ def vote_idea(user, idea_id):
         )
 
 
+@bp.route("/ideas/<uuid:idea_id>/comments/<uuid:comment_id>/vote", methods=["POST"])
+@token_required
+def vote_comment(user, idea_id, comment_id):
+    """Upvote or downvote a comment (toggle)."""
+    from app.models import Comment, Vote
+
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+
+    comment = Comment.query.get_or_404(comment_id)
+    if comment.idea_id != idea.id:
+        return api_error("Comment must belong to the idea.", status_code=404)
+
+    data = request.get_json() or {}
+    direction = data.get("direction")
+    if direction not in (1, -1):
+        return api_error(
+            "direction must be 1 (upvote) or -1 (downvote).", status_code=400
+        )
+
+    def _comment_tally() -> tuple:
+        upvotes = (
+            db.session.query(func.count(Vote.id))
+            .filter(Vote.comment_id == comment.id, Vote.value == 1)
+            .scalar()
+        )
+        downvotes = (
+            db.session.query(func.count(Vote.id))
+            .filter(Vote.comment_id == comment.id, Vote.value == -1)
+            .scalar()
+        )
+        return upvotes or 0, downvotes or 0
+
+    existing = Vote.query.filter_by(user_id=user.id, comment_id=comment.id).first()
+    if existing:
+        if existing.value == direction:
+            db.session.delete(existing)
+            db.session.flush()
+            upvotes, downvotes = _comment_tally()
+            db.session.commit()
+            return api_ok(
+                {
+                    "message": "Vote removed.",
+                    "user_vote": 0,
+                    "comment_id": str(comment.id),
+                    "upvotes_count": upvotes,
+                    "downvotes_count": downvotes,
+                    "net_votes": upvotes - downvotes,
+                }
+            )
+        existing.value = direction
+        db.session.flush()
+        upvotes, downvotes = _comment_tally()
+        db.session.commit()
+        return api_ok(
+            {
+                "message": f"Vote changed to {'upvote' if direction == 1 else 'downvote'}.",
+                "user_vote": direction,
+                "comment_id": str(comment.id),
+                "upvotes_count": upvotes,
+                "downvotes_count": downvotes,
+                "net_votes": upvotes - downvotes,
+            }
+        )
+
+    vote = Vote(
+        user_id=user.id, idea_id=idea.id, comment_id=comment.id, value=direction
+    )
+    db.session.add(vote)
+    db.session.flush()
+    upvotes, downvotes = _comment_tally()
+    db.session.commit()
+    return api_ok(
+        {
+            "message": f"Vote recorded: {'upvote' if direction == 1 else 'downvote'}.",
+            "user_vote": direction,
+            "comment_id": str(comment.id),
+            "upvotes_count": upvotes,
+            "downvotes_count": downvotes,
+            "net_votes": upvotes - downvotes,
+        }
+    )
+
+
 @bp.route("/actions", methods=["GET"])
 @token_required
 def list_actions(user):
@@ -1904,7 +1990,7 @@ def list_doc_comments(user, result_id):
     page = request.args.get("page", 1, type=int)
     limit = min(request.args.get("limit", 50, type=int), 100)
 
-    from app.models import Comment
+    from app.models import Comment, Vote
 
     query = (
         Comment.query.filter_by(idea_id=result.idea_id, action_result_id=result.id)
@@ -1917,23 +2003,43 @@ def list_doc_comments(user, result_id):
     for c in pagination.items:
         if c.action_result_id is not None and str(c.action_result_id) != str(result_id):
             continue
-        comments.append(
-            {
-                "id": str(c.id),
-                "body": c.body,
-                "user_id": str(c.user_id),
-                "user_email": c.user.email if c.user else None,
-                "created_at": c.created_at.isoformat() if c.created_at else None,
-                "phase": c.phase,
-                "is_ignored": c.is_ignored,
-                "is_deleted": c.is_deleted,
-                "parent_id": str(c.parent_id) if c.parent_id else None,
-                "depth": c.depth,
-                "action_result_id": (
-                    str(c.action_result_id) if c.action_result_id else None
-                ),
-            }
+        comment_dict = {
+            "id": str(c.id),
+            "body": c.body,
+            "user_id": str(c.user_id),
+            "user_email": c.user.email if c.user else None,
+            "created_at": c.created_at.isoformat() if c.created_at else None,
+            "phase": c.phase,
+            "is_ignored": c.is_ignored,
+            "is_deleted": c.is_deleted,
+            "parent_id": str(c.parent_id) if c.parent_id else None,
+            "depth": c.depth,
+            "action_result_id": (
+                str(c.action_result_id) if c.action_result_id else None
+            ),
+        }
+        comment_dict["user_vote"] = (
+            db.session.query(Vote.value)
+            .filter(Vote.comment_id == c.id, Vote.user_id == user.id)
+            .scalar()
+            or 0
         )
+        comment_dict["upvotes_count"] = (
+            db.session.query(func.count(Vote.id))
+            .filter(Vote.comment_id == c.id, Vote.value == 1)
+            .scalar()
+            or 0
+        )
+        comment_dict["downvotes_count"] = (
+            db.session.query(func.count(Vote.id))
+            .filter(Vote.comment_id == c.id, Vote.value == -1)
+            .scalar()
+            or 0
+        )
+        comment_dict["net_votes"] = (
+            comment_dict["upvotes_count"] - comment_dict["downvotes_count"]
+        )
+        comments.append(comment_dict)
 
     return api_ok(
         {
@@ -2003,7 +2109,7 @@ def list_idea_comments(user, idea_id):
         "admin",
     )
 
-    from app.models import Comment, IdeaStatus
+    from app.models import Comment, IdeaStatus, Vote
 
     phase = (request.args.get("phase") or "").strip().upper() or None
     if phase is not None and phase not in [st.value for st in IdeaStatus]:
@@ -2033,14 +2139,34 @@ def list_idea_comments(user, idea_id):
                     include_flag=is_admin, author_name=r.user.email if r.user else None
                 )
             )
-        comments.append(
-            c.to_dict(
-                include_flag=is_admin,
-                children=replies,
-                author_name=c.user.email if c.user else None,
-                action_result_id=c.action_result_id,
-            )
+        comment_dict = c.to_dict(
+            include_flag=is_admin,
+            children=replies,
+            author_name=c.user.email if c.user else None,
+            action_result_id=c.action_result_id,
         )
+        comment_dict["user_vote"] = (
+            db.session.query(Vote.value)
+            .filter(Vote.comment_id == c.id, Vote.user_id == user.id)
+            .scalar()
+            or 0
+        )
+        comment_dict["upvotes_count"] = (
+            db.session.query(func.count(Vote.id))
+            .filter(Vote.comment_id == c.id, Vote.value == 1)
+            .scalar()
+            or 0
+        )
+        comment_dict["downvotes_count"] = (
+            db.session.query(func.count(Vote.id))
+            .filter(Vote.comment_id == c.id, Vote.value == -1)
+            .scalar()
+            or 0
+        )
+        comment_dict["net_votes"] = (
+            comment_dict["upvotes_count"] - comment_dict["downvotes_count"]
+        )
+        comments.append(comment_dict)
 
     return api_ok({"comments": comments, "total": pagination.total})
 
