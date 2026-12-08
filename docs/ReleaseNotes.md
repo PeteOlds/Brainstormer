@@ -19,6 +19,20 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.0 — 2026-12-08
+
+### Features
+
+- **REQ.022 — Vote on comments (UI).** **What changed:** comments now support up/down voting. The idea detail comment thread renders a per-comment vote control (upvote/downvote buttons + live score); tapping fires the new `POST /api/v1/ideas/<idea_id>/comments/<comment_id>/vote` endpoint, which toggles the viewer's vote server-side (add / flip / remove) and returns the authoritative per-comment tally. **Why:** the backend vote surface had landed but there was no way to vote on comments from the app. **What the user now sees:** up/down arrows on each comment with the score, updating via the server. **Migration/configuration:** run `flask db upgrade` (migration `mm4c5d6e7f8a9_comment_votes.py`, adds `votes.comment_id` and the `uq_user_comment_vote` unique constraint). **Verification:** backend comment-vote integration tests green; Flutter `CommentVoteControl` widget tests and `IdeaComment` comment-vote parsing tests green; `flutter analyze` clean.
+
+- **REQ.023 — Comment votes on Dashboard.** **What changed:** the Dashboard **Most commented** list now shows the latest comment's vote control (score + up/down) for all user roles, voting through the same toggle endpoint; the dashboard payload now carries the latest comment's `id`, `user_vote`, `upvotes_count`, `downvotes_count` and `net_votes`. **Why:** comment voting was requested to be available on the Dashboard for all roles. **Migration/configuration:** run `flask db upgrade` (same migration as REQ.022). **Verification:** backend dashboard vote-fields integration test green; full Python suite before merge (coverage gate 75%).
+
+### Testing
+
+- Comment-vote slice: targeted backend comment/dashboard tests green (16 passed), full Python suite run before merge (only the pre-existing `test_full_pipeline_commits_build_target_before_the_child` failure), Flutter `flutter test` for comment models + vote control green, `flutter analyze` clean.
+
+---
+
 ## v0.130.2 — 2026-12-07
 
 ### Bug fixes

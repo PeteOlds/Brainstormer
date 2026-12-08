@@ -172,6 +172,20 @@ class IdeasRepository {
     return VoteResult.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Upvote or downvote a comment on an idea (toggle server-side).
+  Future<VoteResult> voteComment(
+    String ideaId,
+    String commentId,
+    int direction,
+  ) async {
+    final data = await api.post(
+      '/api/v1/ideas/$ideaId/comments/$commentId/vote',
+      body: {'direction': direction},
+      invalidatePrefix: '/api/v1/ideas',
+    );
+    return VoteResult.fromJson(data as Map<String, dynamic>);
+  }
+
   Future<IdeaSummary> create(String title, String content) async {
     final data =
         await api.post(

@@ -139,6 +139,10 @@ class IdeaComment with _$IdeaComment {
     bool? isIgnored,
     String? createdAt,
     @Default([]) List<IdeaComment> replies,
+    int? userVote,
+    @Default(0) int upvotes,
+    @Default(0) int downvotes,
+    @Default(0) int netScore,
   }) = _IdeaComment;
 
   factory IdeaComment.fromJson(Map<String, dynamic> json) => IdeaComment(
@@ -149,6 +153,10 @@ class IdeaComment with _$IdeaComment {
     phase: json['phase']?.toString(),
     isIgnored: _asBool(json['is_ignored']),
     createdAt: json['created_at']?.toString(),
+    userVote: _asInt(json['user_vote']),
+    upvotes: _asIntOr(json['upvotes_count'], 0),
+    downvotes: _asIntOr(json['downvotes_count'], 0),
+    netScore: _asIntOr(json['net_votes'] ?? json['net_score'], 0),
     replies: [
       for (final r in _asList(json['replies']))
         IdeaComment.fromJson(

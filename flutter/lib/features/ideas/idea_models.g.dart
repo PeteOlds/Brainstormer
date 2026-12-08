@@ -88,6 +88,10 @@ _$IdeaCommentImpl _$$IdeaCommentImplFromJson(Map<String, dynamic> json) =>
               ?.map((e) => IdeaComment.fromJson(e as Map<String, dynamic>))
               .toList() ??
           const [],
+      userVote: (json['userVote'] as num?)?.toInt(),
+      upvotes: (json['upvotes'] as num?)?.toInt() ?? 0,
+      downvotes: (json['downvotes'] as num?)?.toInt() ?? 0,
+      netScore: (json['netScore'] as num?)?.toInt() ?? 0,
     );
 
 Map<String, dynamic> _$$IdeaCommentImplToJson(_$IdeaCommentImpl instance) =>
@@ -100,4 +104,8 @@ Map<String, dynamic> _$$IdeaCommentImplToJson(_$IdeaCommentImpl instance) =>
       'isIgnored': instance.isIgnored,
       'createdAt': instance.createdAt,
       'replies': instance.replies,
+      'userVote': instance.userVote,
+      'upvotes': instance.upvotes,
+      'downvotes': instance.downvotes,
+      'netScore': instance.netScore,
     };
