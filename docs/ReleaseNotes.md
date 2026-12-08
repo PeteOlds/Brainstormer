@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.2 — 2026-12-08
+
+### Bug fixes
+
+- **REQ.078 — Similar ideas for a stored idea now work.** **What changed:** the backend now exposes `POST /api/v1/ideas/<uuid:idea_id>/similar` to find ideas similar to a stored idea via embedding similarity; the Flutter client (`IdeasRepository.similar`) calls that endpoint instead of the previously missing `GET /api/v1/ideas/<uuid:idea_id>/similar`. **Why:** the missing route made the request hit a Flask HTML error page, which the client surfaced as `ApiException(200): Server returned an HTML page instead of JSON`; the "Retry embedding" action re-ran the same failing call. **What the user now sees:** the Similar ideas section renders the JSON results normally, or shows the friendly unavailable state only when genuinely no similar ideas exist / the service is down. **Migration/configuration:** none. **Verification:** backend `test_similar_to_stored_idea_endpoint` added and green; full Python suite before merge (only the pre-existing full-pipeline failure), Flutter `flutter test` for similar-repo interactions green, `flutter analyze` clean.
+
+---
+
 ## v0.131.1 — 2026-12-08
 
 ### Bug fixes

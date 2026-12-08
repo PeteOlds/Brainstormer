@@ -84,3 +84,37 @@ def test_similar_to_text_endpoint(app, admin_client):
 def test_similar_to_text_requires_text(admin_client):
     res = admin_client.post("/api/v1/ideas/similar", json={"text": ""})
     assert res.status_code == 400
+
+
+def test_similar_to_stored_idea_endpoint(app, admin_client):
+    with app.app_context():
+        idea = _idea()
+        idea.embedding = [0.5] * 768
+        db.session.add(idea)
+        db.session.commit()
+        idea_id = str(idea.id)
+
+    with patch("app.services.embedding_service.get_embedding_service") as factory:
+        svc = MagicMock()
+        factory.return_value = svc
+        svc.find_similar_ideas.return_value = [
+            (
+                MagicMock(
+                    id=uuid.uuid4(),
+                    reference_code="IDEA-2",
+                    prompt_title="Other",
+                ),
+                0.88,
+            )
+        ]
+        # the route calls to_dict() on each match; make it JSON-serialisable
+        svc.find_similar_ideas.return_value[0][0].to_dict.return_value = {
+            "idea_id": str(uuid.uuid4()),
+            "reference_code": "IDEA-2",
+            "prompt_title": "Other",
+        }
+        res = admin_client.post(f"/api/v1/ideas/{idea_id}/similar")
+
+    assert res.status_code == 200
+    assert res.get_json()["data"]["ideas"][0]["similarity_score"] == 0.88
+    svc.find_similar_ideas.assert_called_once()
