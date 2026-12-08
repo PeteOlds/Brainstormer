@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.1 — 2026-12-08
+
+### Bug fixes
+
+- **REQ.108 — Idea Status dropdown now shows the current status by default.** **What changed:** the Status dropdown on the Idea screen now always includes the idea's current status as the selected entry, followed by the admin-legal transition targets; selecting the same status is ignored. **Why:** the dropdown only offered allowed *transitions*, so the current status was never part of the item list and rendered blank by default. **What the user now sees:** the Status dropdown opens on the idea's current status; admins can move to legal next statuses. **Migration/configuration:** none. **Verification:** `flutter analyze` clean; full `flutter test` suite green (83 passed).
+
+---
+
 ## v0.130.2 — 2026-12-07
 
 ### Bug fixes

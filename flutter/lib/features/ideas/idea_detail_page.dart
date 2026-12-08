@@ -412,6 +412,11 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           r.ideaId == idea.id &&
           ['PENDING', 'RUNNING'].contains(r.status.toUpperCase()),
     );
+    // The current status is always shown as the default selection; the
+    // remaining entries are the admin-legal transition targets.
+    final statusMoves = (allowedTransitions[idea.status] ?? const <String>[])
+        .where((s) => s != idea.status)
+        .toList();
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -480,11 +485,12 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
               const Text('Status: '),
               DropdownButton<String>(
                 value: idea.status,
-                items: (allowedTransitions[idea.status] ?? const <String>[])
-                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                    .toList(),
+                items: [
+                  for (final s in [idea.status, ...statusMoves])
+                    DropdownMenuItem(value: s, child: Text(s)),
+                ],
                 onChanged: (s) {
-                  if (s != null) _changeStatus(idea.id, s);
+                  if (s != null && s != idea.status) _changeStatus(idea.id, s);
                 },
               ),
             ],
