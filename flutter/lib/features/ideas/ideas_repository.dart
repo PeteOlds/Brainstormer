@@ -92,7 +92,7 @@ class IdeasRepository {
 
   /// Existing similar ideas for a stored idea, plus a retry for its embedding.
   Future<List<Map<String, dynamic>>> similar(String id) async {
-    final data = await api.get('/api/v1/ideas/$id/similar');
+    final data = await api.post('/api/v1/ideas/$id/similar');
     final list = (data as Map<String, dynamic>)['ideas'] as List? ?? [];
     return [
       for (final e in list)

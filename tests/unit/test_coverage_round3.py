@@ -54,7 +54,8 @@ def test_idea_validation_errors(client, auth_user, app, admin_user, admin_prompt
     res = client.post(f"/api/v1/ideas/{iid}/comments", json={}, headers=headers)
     assert res.status_code == 400
     res = client.get(f"/api/v1/ideas/{iid}/similar", headers=headers)
-    assert res.status_code == 404
+    # POST is the intended method now; a GET on the path is a 405, not 404.
+    assert res.status_code == 405
     res = client.patch(
         f"/api/v1/ideas/{iid}/status", json={"status": "BOGUS"}, headers=headers
     )

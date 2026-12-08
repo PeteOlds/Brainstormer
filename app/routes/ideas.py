@@ -1040,6 +1040,7 @@ def reembed_idea(user, idea_id):
     return api_ok({"stored": True})
 
 
+@bp.route("/ideas/<uuid:idea_id>/similar", methods=["POST"])
 @token_required
 def find_similar_ideas(user, idea_id):
     """Find ideas similar to the given idea using embedding similarity."""

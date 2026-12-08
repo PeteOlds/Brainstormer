@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.131.1 · **Date:** 2026-12-08 · **Branch:** `main`
+**Version:** 0.131.2 · **Date:** 2026-12-08 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -58,7 +58,6 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | BUG.070  | HOLD    | **System settings tile wording** | On the Admin Panel, update the System settings tile to read "System Settings Platform, location, build location" (old BUG.001 was reused for a different fix)                                                                                     |
 | REQ.073  | planned | **Guardrails**                   | Guardrails.                                                                                                                                                                                                                                       |
 | BUG.101  | planned |                                  |                                                                                                                                                                                                                                                   |
-| REQ.078  | planned |                                  |                                                                                                                                                                                                                                                   |
 
 ---
 
@@ -218,6 +217,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **REQ.071** — Send password resets via email. *(v0.129.0)*
 - **REQ.072** — Send invites via email. *(v0.130.0)*
 - **REQ.108** — Idea Status dropdown now shows the current status by default; the dropdown includes the current status followed by the admin-legal transition targets. *(v0.131.1)*
+- **REQ.078** — Similar ideas for a stored idea: backend `POST /api/v1/ideas/<uuid:idea_id>/similar` added and Flutter client switched to it, so the Similar ideas section renders JSON results instead of an HTML error. *(v0.131.2)*
 - **REQ.022** — Vote on comments. Comments now support up/down voting from the idea detail thread and the Dashboard Most-commented list; backend comment-vote endpoint and dashboard vote fields. *(v0.131.0)*
 - **REQ.023** — Comment votes on Dashboard for all roles. Dashboard comment voting UI for all user roles. *(v0.131.0)*
 - **REQ.073** — Guardrails. *(outstanding)*
