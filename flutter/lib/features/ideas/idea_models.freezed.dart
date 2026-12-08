@@ -1118,6 +1118,10 @@ mixin _$IdeaComment {
   bool? get isIgnored => throw _privateConstructorUsedError;
   String? get createdAt => throw _privateConstructorUsedError;
   List<IdeaComment> get replies => throw _privateConstructorUsedError;
+  int? get userVote => throw _privateConstructorUsedError;
+  int get upvotes => throw _privateConstructorUsedError;
+  int get downvotes => throw _privateConstructorUsedError;
+  int get netScore => throw _privateConstructorUsedError;
 
   /// Serializes this IdeaComment to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -1145,6 +1149,10 @@ abstract class $IdeaCommentCopyWith<$Res> {
     bool? isIgnored,
     String? createdAt,
     List<IdeaComment> replies,
+    int? userVote,
+    int upvotes,
+    int downvotes,
+    int netScore,
   });
 }
 
@@ -1171,6 +1179,10 @@ class _$IdeaCommentCopyWithImpl<$Res, $Val extends IdeaComment>
     Object? isIgnored = freezed,
     Object? createdAt = freezed,
     Object? replies = null,
+    Object? userVote = freezed,
+    Object? upvotes = null,
+    Object? downvotes = null,
+    Object? netScore = null,
   }) {
     return _then(
       _value.copyWith(
@@ -1206,6 +1218,22 @@ class _$IdeaCommentCopyWithImpl<$Res, $Val extends IdeaComment>
                 ? _value.replies
                 : replies // ignore: cast_nullable_to_non_nullable
                       as List<IdeaComment>,
+            userVote: freezed == userVote
+                ? _value.userVote
+                : userVote // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            upvotes: null == upvotes
+                ? _value.upvotes
+                : upvotes // ignore: cast_nullable_to_non_nullable
+                      as int,
+            downvotes: null == downvotes
+                ? _value.downvotes
+                : downvotes // ignore: cast_nullable_to_non_nullable
+                      as int,
+            netScore: null == netScore
+                ? _value.netScore
+                : netScore // ignore: cast_nullable_to_non_nullable
+                      as int,
           )
           as $Val,
     );
@@ -1230,6 +1258,10 @@ abstract class _$$IdeaCommentImplCopyWith<$Res>
     bool? isIgnored,
     String? createdAt,
     List<IdeaComment> replies,
+    int? userVote,
+    int upvotes,
+    int downvotes,
+    int netScore,
   });
 }
 
@@ -1255,6 +1287,10 @@ class __$$IdeaCommentImplCopyWithImpl<$Res>
     Object? isIgnored = freezed,
     Object? createdAt = freezed,
     Object? replies = null,
+    Object? userVote = freezed,
+    Object? upvotes = null,
+    Object? downvotes = null,
+    Object? netScore = null,
   }) {
     return _then(
       _$IdeaCommentImpl(
@@ -1290,6 +1326,22 @@ class __$$IdeaCommentImplCopyWithImpl<$Res>
             ? _value._replies
             : replies // ignore: cast_nullable_to_non_nullable
                   as List<IdeaComment>,
+        userVote: freezed == userVote
+            ? _value.userVote
+            : userVote // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        upvotes: null == upvotes
+            ? _value.upvotes
+            : upvotes // ignore: cast_nullable_to_non_nullable
+                  as int,
+        downvotes: null == downvotes
+            ? _value.downvotes
+            : downvotes // ignore: cast_nullable_to_non_nullable
+                  as int,
+        netScore: null == netScore
+            ? _value.netScore
+            : netScore // ignore: cast_nullable_to_non_nullable
+                  as int,
       ),
     );
   }
@@ -1307,6 +1359,10 @@ class _$IdeaCommentImpl implements _IdeaComment {
     this.isIgnored,
     this.createdAt,
     final List<IdeaComment> replies = const [],
+    this.userVote,
+    this.upvotes = 0,
+    this.downvotes = 0,
+    this.netScore = 0,
   }) : _replies = replies;
 
   factory _$IdeaCommentImpl.fromJson(Map<String, dynamic> json) =>
@@ -1336,8 +1392,20 @@ class _$IdeaCommentImpl implements _IdeaComment {
   }
 
   @override
+  final int? userVote;
+  @override
+  @JsonKey()
+  final int upvotes;
+  @override
+  @JsonKey()
+  final int downvotes;
+  @override
+  @JsonKey()
+  final int netScore;
+
+  @override
   String toString() {
-    return 'IdeaComment(id: $id, body: $body, author: $author, parentId: $parentId, phase: $phase, isIgnored: $isIgnored, createdAt: $createdAt, replies: $replies)';
+    return 'IdeaComment(id: $id, body: $body, author: $author, parentId: $parentId, phase: $phase, isIgnored: $isIgnored, createdAt: $createdAt, replies: $replies, userVote: $userVote, upvotes: $upvotes, downvotes: $downvotes, netScore: $netScore)';
   }
 
   @override
@@ -1355,7 +1423,14 @@ class _$IdeaCommentImpl implements _IdeaComment {
                 other.isIgnored == isIgnored) &&
             (identical(other.createdAt, createdAt) ||
                 other.createdAt == createdAt) &&
-            const DeepCollectionEquality().equals(other._replies, _replies));
+            const DeepCollectionEquality().equals(other._replies, _replies) &&
+            (identical(other.userVote, userVote) ||
+                other.userVote == userVote) &&
+            (identical(other.upvotes, upvotes) || other.upvotes == upvotes) &&
+            (identical(other.downvotes, downvotes) ||
+                other.downvotes == downvotes) &&
+            (identical(other.netScore, netScore) ||
+                other.netScore == netScore));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1370,6 +1445,10 @@ class _$IdeaCommentImpl implements _IdeaComment {
     isIgnored,
     createdAt,
     const DeepCollectionEquality().hash(_replies),
+    userVote,
+    upvotes,
+    downvotes,
+    netScore,
   );
 
   /// Create a copy of IdeaComment
@@ -1396,6 +1475,10 @@ abstract class _IdeaComment implements IdeaComment {
     final bool? isIgnored,
     final String? createdAt,
     final List<IdeaComment> replies,
+    final int? userVote,
+    final int upvotes,
+    final int downvotes,
+    final int netScore,
   }) = _$IdeaCommentImpl;
 
   factory _IdeaComment.fromJson(Map<String, dynamic> json) =
@@ -1417,6 +1500,14 @@ abstract class _IdeaComment implements IdeaComment {
   String? get createdAt;
   @override
   List<IdeaComment> get replies;
+  @override
+  int? get userVote;
+  @override
+  int get upvotes;
+  @override
+  int get downvotes;
+  @override
+  int get netScore;
 
   /// Create a copy of IdeaComment
   /// with the given fields replaced by the non-null parameter values.

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/app_shell.dart';
+import '../ideas/ideas_controller.dart';
+import '../ideas/widgets/comment_vote_control.dart';
 
 class DashboardPage extends ConsumerStatefulWidget {
   const DashboardPage({super.key});
@@ -17,6 +19,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   Map<String, dynamic>? _data;
   bool _loading = true;
   String? _error;
+  String? _commentVoteBusyId;
 
   @override
   void initState() {
@@ -69,6 +72,49 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         return Colors.brown;
       default:
         return Colors.blueGrey;
+    }
+  }
+
+  /// Comment vote row for a "most commented" dashboard entry, if the
+  /// backend supplied the latest comment's vote tally.
+  Widget _commentVoteRowFor(dynamic item) {
+    final latest = item is Map ? item['latest_comment'] : null;
+    if (latest is! Map) return const SizedBox.shrink();
+    final commentId = latest['id']?.toString();
+    if (commentId == null || commentId.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: CommentVoteControl(
+        commentId: commentId,
+        netScore: (latest['net_votes'] as num?)?.toInt() ?? 0,
+        userVote: (latest['user_vote'] as num?)?.toInt(),
+        upvotes: (latest['upvotes_count'] as num?)?.toInt() ?? 0,
+        downvotes: (latest['downvotes_count'] as num?)?.toInt() ?? 0,
+        busy: _commentVoteBusyId == commentId,
+        onVote: (d) => _voteDashboardComment(item, d),
+      ),
+    );
+  }
+
+  Future<void> _voteDashboardComment(dynamic item, int direction) async {
+    final latest = item is Map ? item['latest_comment'] : null;
+    final commentId = latest is Map ? latest['id']?.toString() : null;
+    final ideaId = item is Map ? item['id']?.toString() : null;
+    if (commentId == null || ideaId == null) return;
+    setState(() => _commentVoteBusyId = commentId);
+    try {
+      await ref
+          .read(ideasRepositoryProvider)
+          .voteComment(ideaId, commentId, direction);
+      await _load();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Vote failed — try again')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _commentVoteBusyId = null);
     }
   }
 
@@ -216,6 +262,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                                     '${_formatDate(m['latest_comment']['created_at'])} · ${m['latest_comment']['author'] ?? ''}: ${m['latest_comment']['body'] ?? ''}'),
                               if (m['latest_comment'] == null)
                                 Text('No comments'),
+                              _commentVoteRowFor(m),
                             ],
                           ),
                           trailing: Text('${m['comment_count']}'),

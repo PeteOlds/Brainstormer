@@ -22,6 +22,7 @@ import '../chat/chat_repository.dart';
 import 'idea_models.dart';
 import 'ideas_controller.dart';
 // (removed unused)
+import 'widgets/comment_vote_control.dart';
 import 'widgets/vote_control.dart';
 
 final _detailProvider = FutureProvider.family<IdeaDetail, String>((
@@ -122,6 +123,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   bool _sendingChat = false;
   String _streamingChatText = '';
   bool _sendingVote = false;
+  String? _commentSendingVoteId;
   Timer? _pollTimer;
   Timer? _scalePollTimer;
   String? _selectedBriefVersion;
@@ -3011,6 +3013,27 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     }
   }
 
+  Future<void> _voteComment(IdeaComment comment, int direction) async {
+    setState(() => _commentSendingVoteId = comment.id);
+    try {
+      await ref
+          .read(ideasRepositoryProvider)
+          .voteComment(widget.ideaId, comment.id, direction);
+      // Server is authoritative: refetch the thread to pick up the new tally.
+      ref.invalidate(
+        _commentsProvider((id: widget.ideaId, phase: _phaseFilter)),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Vote failed — try again')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _commentSendingVoteId = null);
+    }
+  }
+
   Future<void> _editTitle(IdeaSummary idea) async {
     final controller = TextEditingController(text: idea.promptTitle);
     final save = await showDialog<bool>(
@@ -3248,9 +3271,26 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   Widget _commentTile(IdeaComment comment, int depth) {
     return Padding(
       padding: EdgeInsets.only(left: depth * 16.0),
-      child: ListTile(
-        title: Text(comment.body),
-        subtitle: Text(comment.author ?? 'Unknown'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListTile(
+            title: Text(comment.body),
+            subtitle: Text(comment.author ?? 'Unknown'),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 56.0),
+            child: CommentVoteControl(
+              commentId: comment.id,
+              netScore: comment.netScore,
+              userVote: comment.userVote,
+              upvotes: comment.upvotes,
+              downvotes: comment.downvotes,
+              busy: _commentSendingVoteId == comment.id,
+              onVote: (d) => _voteComment(comment, d),
+            ),
+          ),
+        ],
       ),
     );
   }

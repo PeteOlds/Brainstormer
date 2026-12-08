@@ -78,6 +78,34 @@ void main() {
     });
   });
 
+  group('IdeaComment', () {
+    test('parses comment vote fields', () {
+      final comment = IdeaComment.fromJson({
+        'id': 'c1',
+        'body': 'Nice idea',
+        'author': 'ada@test.com',
+        'user_vote': 1,
+        'upvotes_count': 2,
+        'downvotes_count': 1,
+        'net_votes': 1,
+      });
+      expect(comment.id, 'c1');
+      expect(comment.body, 'Nice idea');
+      expect(comment.userVote, 1);
+      expect(comment.upvotes, 2);
+      expect(comment.downvotes, 1);
+      expect(comment.netScore, 1);
+    });
+
+    test('defaults comment vote fields when the payload lacks them', () {
+      final comment = IdeaComment.fromJson({'id': 'c2', 'body': 'hi'});
+      expect(comment.userVote, isNull);
+      expect(comment.upvotes, 0);
+      expect(comment.downvotes, 0);
+      expect(comment.netScore, 0);
+    });
+  });
+
   group('allowedTransitions (client mirror)', () {
     test('matches the server matrix for key moves', () {
       expect(allowedTransitions['SPARK'], contains('SCOPE'));

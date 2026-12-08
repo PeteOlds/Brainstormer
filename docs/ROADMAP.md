@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.130.2 · **Date:** 2026-12-07 · **Branch:** `main`
+**Version:** 0.131.0 · **Date:** 2026-12-08 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -26,15 +26,11 @@ Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Deci
 
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
-| BUG.099 | in-progress | **Branding/Guides upload buttons not working** | Upload buttons under Branding or Guides do not work (reported; fix in flight — handlers traced, backend actions verified green, frontend action wiring confirmed). Acceptance: instance admin can upload branding assets and guides successfully from the UI, with clear errors on failure. |
-| BUG.100 | in-progress | **Connect Google button not working** | "Connect Google" (Connected accounts / Gmail) action does not work (reported; fix in flight — the press now starts the Google OAuth flow via the backend auth URL). Acceptance: clicking Connect Google starts the Google OAuth flow and returns to a connected state when completed. |
 
 ## R3 — Features
 
 | ID      | Status  | Item                                         | Notes / acceptance                                                                                                                                                                                                                        |
 | ------- | ------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| REQ.022 | planned | **Vote on comments**                         | Allow voting on comments                                                                                                                                                                                                                  |
-| REQ.023 | planned | **Comment votes on Dashboard for all roles** | Include voting on comments on the Dashboard shown for all roles                                                                                                                                                                           |
 
 ## R4 — Platform follow-through
 
@@ -221,6 +217,8 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **REQ.070** — Send notifications via Slack or email. *(v0.129.0)*
 - **REQ.071** — Send password resets via email. *(v0.129.0)*
 - **REQ.072** — Send invites via email. *(v0.130.0)*
+- **REQ.022** — Vote on comments. Comments now support up/down voting from the idea detail thread and the Dashboard Most-commented list; backend comment-vote endpoint and dashboard vote fields. *(v0.131.0)*
+- **REQ.023** — Comment votes on Dashboard for all roles. Dashboard comment voting UI for all user roles. *(v0.131.0)*
 - **REQ.073** — Guardrails. *(outstanding)*
 - **REQ.074** — Cost and tokens per instance. Delivered under **REQ.079** (v0.128.0): instance-level `instance_spend_cents` with window/provider/model breakdowns and per-idea/per-release usage endpoints. *(v0.128.0)*
 - **REQ.075** — Cost and tokens per release. Delivered under **REQ.079** (v0.128.0): release-level ledger rollup over run attribution. *(v0.128.0)*

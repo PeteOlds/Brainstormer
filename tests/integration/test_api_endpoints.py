@@ -2424,6 +2424,43 @@ class TestCommentEndpoints:
         )
         assert resp.status_code == 400
 
+    def test_dashboard_most_commented_includes_vote_fields(
+        self, client, app, admin_user, admin_prompt
+    ):
+        token = self._auth(client, "dashvoter@test.com")
+        with app.app_context():
+            idea_id = self._make_idea(app, ref="IDEA-CD1")
+
+        r = client.post(
+            f"/api/v1/ideas/{idea_id}/comments",
+            json={"body": "Dashboard fodder"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert r.status_code == 201
+        comment_id = r.get_json()["data"]["comment"]["id"]
+
+        resp = client.post(
+            f"/api/v1/ideas/{idea_id}/comments/{comment_id}/vote",
+            json={"direction": 1},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert resp.status_code == 200
+
+        res = client.get(
+            "/api/v1/dashboard", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert res.status_code == 200
+        most = res.get_json()["data"]["most_commented"]
+        entry = next((m for m in most if m["id"] == str(idea_id)), None)
+        assert entry is not None
+        latest = entry["latest_comment"]
+        assert latest is not None
+        assert latest["id"] == str(comment_id)
+        assert latest["user_vote"] == 1
+        assert latest["upvotes_count"] == 1
+        assert latest["downvotes_count"] == 0
+        assert latest["net_votes"] == 1
+
 
 class TestIdeaEditEndpoints:
     def _make_idea(self, app, ref="IDEA-E1"):

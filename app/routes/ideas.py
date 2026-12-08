@@ -256,27 +256,44 @@ def dashboard(user):
             .order_by(_Comment.created_at.desc())
             .first()
         )
+        latest_comment = None
+        if latest is not None:
+            latest_comment = {
+                "id": str(latest.id),
+                "body": latest.body,
+                "created_at": (
+                    latest.created_at.isoformat() if latest.created_at else None
+                ),
+                "author": (
+                    latest.user.name or latest.user.email if latest.user else None
+                ),
+            }
+            upvotes = (
+                db.session.query(func.count(Vote.id))
+                .filter(Vote.comment_id == latest.id, Vote.value == 1)
+                .scalar()
+            )
+            downvotes = (
+                db.session.query(func.count(Vote.id))
+                .filter(Vote.comment_id == latest.id, Vote.value == -1)
+                .scalar()
+            )
+            latest_comment["user_vote"] = (
+                db.session.query(Vote.value)
+                .filter(Vote.comment_id == latest.id, Vote.user_id == user.id)
+                .scalar()
+                or 0
+            )
+            latest_comment["upvotes_count"] = upvotes or 0
+            latest_comment["downvotes_count"] = downvotes or 0
+            latest_comment["net_votes"] = (upvotes or 0) - (downvotes or 0)
         most_commented_data.append(
             {
                 "id": str(i.id),
                 "reference_code": i.reference_code,
                 "prompt_title": i.prompt_title,
                 "comment_count": i.comments_count,
-                "latest_comment": (
-                    {
-                        "body": latest.body,
-                        "created_at": (
-                            latest.created_at.isoformat() if latest.created_at else None
-                        ),
-                        "author": (
-                            latest.user.name or latest.user.email
-                            if latest.user
-                            else None
-                        ),
-                    }
-                    if latest
-                    else None
-                ),
+                "latest_comment": latest_comment,
                 "status": (
                     i.status.value if hasattr(i.status, "value") else str(i.status)
                 ),
