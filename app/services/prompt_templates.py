@@ -52,6 +52,7 @@ def get_prompt_template(action_type: str) -> PromptTemplate:
         "THREE_CS": "three_cs",
         "MARKET_SIZING": "market_sizing",
         "BUSINESS_MODEL_CANVAS": "business_model_canvas",
+        "UNIT_ECONOMICS": "unit_economics",
         "HYPOTHESIS_TEST": "hypothesis_test",
         "GTM_STRATEGY": "gtm_strategy",
         "BUILD_CODE": "build_code",

@@ -40,6 +40,7 @@ PROMPT_CATALOGUE: dict[str, tuple[str, str]] = {
     "three_cs": ("three_cs", "3Cs"),
     "market_sizing": ("market_sizing", "Market sizing"),
     "business_model_canvas": ("business_model_canvas", "Business model canvas"),
+    "unit_economics": ("unit_economics", "Unit Economics"),
     "hypothesis_test": ("hypothesis_test", "Hypothesis test"),
     "gtm_strategy": ("gtm_strategy", "GTM strategy"),
     "build_code": ("build_code", "Build code"),

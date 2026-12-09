@@ -10,6 +10,7 @@ from app.schemas.ollama_schemas import (
     MomTestOutput,
     PreMortemOutput,
     SwotOutput,
+    UnitEconomicsOutput,
     ValuePropositionCanvasOutput,
     get_action_schema,
 )
@@ -17,7 +18,14 @@ from app.services.prompt_templates import get_prompt_template
 from app.services.secondary_actions import get_action, list_actions
 from tests.integration.test_build import make_instance, seed_idea
 
-KEYS = ("PRE_MORTEM", "INVERSION", "MOM_TEST", "VALUE_PROPOSITION_CANVAS", "SWOT")
+KEYS = (
+    "PRE_MORTEM",
+    "INVERSION",
+    "MOM_TEST",
+    "VALUE_PROPOSITION_CANVAS",
+    "SWOT",
+    "UNIT_ECONOMICS",
+)
 
 
 def test_actions_are_registered_as_analysis():
@@ -50,6 +58,16 @@ def test_schemas_accept_minimal_model_output():
         '"mismatches":[]}'
     )
     assert SwotOutput.model_validate_json('{"strategic_insights":["Win the niche"]}')
+    assert UnitEconomicsOutput.model_validate_json(
+        '{"cac":"Customer acquisition cost is ten thousand dollars",'
+        '"arpu_aov":"Average revenue per user is twenty five dollars",'
+        '"gross_margin":"Gross margin is sixty percent",'
+        '"ltv":"Lifetime value is five hundred dollars",'
+        '"ltv_cac_ratio":"LTV to CAC ratio is three point three",'
+        '"cac_payback":"CAC payback period is eight months",'
+        '"burn_break_even":"Burn multiple is two point five",'
+        '"sensitivity":"Sensitivity varies by cohort"}'
+    )
 
 
 def test_value_proposition_canvas_action_runs_and_stores_result(celery_app):
@@ -133,3 +151,34 @@ def test_pre_mortem_action_runs_and_stores_result(celery_app):
         ).first()
         assert row is not None
         assert row.result_data["cause_of_death"] == "No urgent problem"
+
+
+def test_unit_economics_action_runs_and_stores_result(celery_app):
+    from app.tasks.ollama_tasks import run_secondary_action
+
+    with celery_app.app_context():
+        inst = make_instance(199, "UnitEcon")
+        idea = seed_idea(db, inst.id, email="ue@t.test", status="SPARK")
+        idea_id = str(idea.id)
+
+    payload = {
+        "cac": "Customer acquisition cost is ten thousand dollars",
+        "arpu_aov": "Average revenue per user is twenty five dollars",
+        "gross_margin": "Gross margin is sixty percent",
+        "ltv": "Lifetime value is five hundred dollars",
+        "ltv_cac_ratio": "LTV to CAC ratio is three point three",
+        "cac_payback": "CAC payback period is eight months",
+        "burn_break_even": "Burn multiple is two point five",
+        "sensitivity": "Sensitivity varies by cohort",
+    }
+    with celery_app.app_context():
+        with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+            mock_cls.return_value.generate_sync.return_value = {
+                "response": json.dumps(payload)
+            }
+            run_secondary_action(idea_id, "UNIT_ECONOMICS", run_id=None)
+        row = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="UNIT_ECONOMICS"
+        ).first()
+        assert row is not None
+        assert row.result_data["ltv"] == "Lifetime value is five hundred dollars"

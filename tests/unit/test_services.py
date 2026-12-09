@@ -8,6 +8,7 @@ from app.schemas.ollama_schemas import (
     FeasibilityOutput,
     RefineOutput,
     SwotOutput,
+    UnitEconomicsOutput,
     ValuePropositionCanvasOutput,
     Verdict,
     validate_ollama_output,
@@ -328,6 +329,35 @@ class TestOllamaSchemas:
     def test_swot_output_defaults(self):
         output = SwotOutput()
         assert output.strategic_insights == []
+
+    def test_unit_economics_prompt(self):
+        template = get_prompt_template("UNIT_ECONOMICS")
+        rendered = template.render(
+            ORIGINAL_IDEA_CONTENT="Test business idea",
+            SUPPORTING_MATERIAL="Extra context",
+        )
+        assert "Test business idea" in rendered
+        assert "OUTPUT JSON SCHEMA" in rendered
+        assert "ltv_cac_ratio" in rendered
+
+    def test_unit_economics_output_valid(self):
+        data = {
+            "cac": "Customer acquisition cost is ten thousand dollars",
+            "arpu_aov": "Average revenue per user is twenty five dollars",
+            "gross_margin": "Gross margin is sixty percent",
+            "ltv": "Lifetime value is five hundred dollars",
+            "ltv_cac_ratio": "LTV to CAC ratio is three point three",
+            "cac_payback": "CAC payback period is eight months",
+            "burn_break_even": "Burn multiple is two point five",
+            "sensitivity": "Sensitivity varies by cohort",
+        }
+        output = UnitEconomicsOutput(**data)
+        assert output.ltv == "Lifetime value is five hundred dollars"
+        assert output.sensitivity == "Sensitivity varies by cohort"
+
+    def test_unit_economics_output_invalid(self):
+        with pytest.raises(Exception):
+            UnitEconomicsOutput(cac="Short")
 
     def test_competitors_output_valid(self):
         data = {

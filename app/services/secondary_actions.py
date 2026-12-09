@@ -118,6 +118,14 @@ ACTION_REGISTRY = [
         "done_label": "Mapped",
     },
     {
+        "key": "UNIT_ECONOMICS",
+        "label": "Unit Economics",
+        "description": "Unit economics: CAC, ARPU/AOV, gross margin, LTV, LTV:CAC, CAC payback, burn/break-even and sensitivity.",
+        "template": "unit_economics",
+        "category": "analysis",
+        "done_label": "Analyzed",
+    },
+    {
         "key": "HYPOTHESIS_TEST",
         "label": "Hypothesis Test",
         "description": "Lean Startup experiment roadmap: risk-ranked assumptions, formal hypotheses, low-cost experiments, phased roadmap with pivot/persevere gates.",
