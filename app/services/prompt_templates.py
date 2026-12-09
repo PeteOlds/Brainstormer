@@ -64,6 +64,7 @@ def get_prompt_template(action_type: str) -> PromptTemplate:
         "VALUE_PROPOSITION_CANVAS": "value_proposition_canvas",
         "SWOT": "swot",
         "REGULATORY": "regulatory",
+        "RISK_REGISTER": "risk_register",
     }
     template_name = mapping.get(action_type)
     if not template_name:

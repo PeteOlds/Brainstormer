@@ -1,0 +1,26 @@
+### BUSINESS IDEA:
+${ORIGINAL_IDEA_CONTENT}
+
+---
+### SUPPORTING MATERIAL (comments, prior analyses, structured fields, votes):
+${SUPPORTING_MATERIAL}
+
+---
+### INSTRUCTIONS:
+1. You are an expert in risk management.
+2. Build a Risk Register & Mitigation Matrix: for each risk record likelihood, impact, early warning, mitigation and contingency plus owner.
+3. Output STRICTLY valid JSON matching the schema below.
+
+### OUTPUT JSON SCHEMA:
+{
+  "risks": [
+    {
+      "likelihood": "string (low/medium/high and why)",
+      "impact": "string (low/medium/high and why)",
+      "early_warning": "string (signal that a risk is emerging)",
+      "mitigation": "string (planned mitigation)",
+      "contingency": "string (fallback if mitigation fails)",
+      "owner": "string (who owns the mitigation)"
+    }
+  ]
+}

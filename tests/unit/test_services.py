@@ -8,6 +8,7 @@ from app.schemas.ollama_schemas import (
     FeasibilityOutput,
     RefineOutput,
     RegulatoryOutput,
+    RiskRegisterOutput,
     SwotOutput,
     UnitEconomicsOutput,
     ValuePropositionCanvasOutput,
@@ -377,6 +378,32 @@ class TestOllamaSchemas:
             counsel_questions=["Is the use case patentable"],
         )
         assert output.counsel_questions == ["Is the use case patentable"]
+
+    def test_risk_register_prompt(self):
+        template = get_prompt_template("RISK_REGISTER")
+        rendered = template.render(
+            ORIGINAL_IDEA_CONTENT="Test business idea",
+            SUPPORTING_MATERIAL="Extra context",
+        )
+        assert "Test business idea" in rendered
+        assert "OUTPUT JSON SCHEMA" in rendered
+        assert "early_warning" in rendered
+
+    def test_risk_register_output_valid(self):
+        output = RiskRegisterOutput(
+            risks=[
+                {
+                    "likelihood": "Medium",
+                    "impact": "High",
+                    "early_warning": "Churn signals appear",
+                    "mitigation": "Pilot cohort",
+                    "contingency": "Fallback positioning",
+                    "owner": "Founder",
+                }
+            ]
+        )
+        assert output.risks[0].likelihood == "Medium"
+        assert output.risks[0].mitigation == "Pilot cohort"
 
     def test_competitors_output_valid(self):
         data = {
