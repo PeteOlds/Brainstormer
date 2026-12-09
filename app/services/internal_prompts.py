@@ -55,6 +55,7 @@ PROMPT_CATALOGUE: dict[str, tuple[str, str]] = {
     ),
     "swot": ("swot", "SWOT Analysis"),
     "regulatory": ("regulatory", "Regulatory/IP Compliance"),
+    "risk_register": ("risk_register", "Risk Register & Mitigation Matrix"),
 }
 
 

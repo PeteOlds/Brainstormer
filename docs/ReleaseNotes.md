@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.7 — 2026-12-09
+
+### Features
+
+- **REQ.107 — Risk Register & Mitigation Matrix.** **What changed:** a new secondary analysis action **Risk Register & Mitigation Matrix** (new `RISK_REGISTER` action type, registry entry, prompt template and `RiskRegisterOutput` schema) builds risk entries with likelihood, impact, early warning, mitigation and contingency plus owner. **Why:** risk context before guided refinement. **What the user now sees:** the new **Risk Register & Mitigation Matrix** action appears in the secondary-analysis set, ordered after Pre-Mortem. **Migration/configuration:** none. **Verification:** registry, prompt-render, schema and action-run integration tests green; full Python suite before merge (only the pre-existing full-pipeline failure), coverage gate 75%.
+
+---
+
 ## v0.131.6 — 2026-12-09
 
 ### Features

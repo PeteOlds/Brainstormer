@@ -10,6 +10,7 @@ from app.schemas.ollama_schemas import (
     MomTestOutput,
     PreMortemOutput,
     RegulatoryOutput,
+    RiskRegisterOutput,
     SwotOutput,
     UnitEconomicsOutput,
     ValuePropositionCanvasOutput,
@@ -27,6 +28,7 @@ KEYS = (
     "SWOT",
     "UNIT_ECONOMICS",
     "REGULATORY",
+    "RISK_REGISTER",
 )
 
 
@@ -71,6 +73,9 @@ def test_schemas_accept_minimal_model_output():
         '"sensitivity":"Sensitivity varies by cohort"}'
     )
     assert RegulatoryOutput.model_validate_json("{}")
+    assert RiskRegisterOutput.model_validate_json(
+        '{"risks":[{"likelihood":"high","impact":"high"}]}'
+    )
 
 
 def test_value_proposition_canvas_action_runs_and_stores_result(celery_app):
@@ -211,3 +216,36 @@ def test_regulatory_action_runs_and_stores_result(celery_app):
         ).first()
         assert row is not None
         assert row.result_data["compliance_areas"] == ["Data privacy", "Health claims"]
+
+
+def test_risk_register_action_runs_and_stores_result(celery_app):
+    from app.tasks.ollama_tasks import run_secondary_action
+
+    with celery_app.app_context():
+        inst = make_instance(199, "RiskReg")
+        idea = seed_idea(db, inst.id, email="risk@t.test", status="SPARK")
+        idea_id = str(idea.id)
+
+    payload = {
+        "risks": [
+            {
+                "likelihood": "Medium",
+                "impact": "High",
+                "early_warning": "Churn signals appear",
+                "mitigation": "Pilot cohort",
+                "contingency": "Fallback positioning",
+                "owner": "Founder",
+            }
+        ]
+    }
+    with celery_app.app_context():
+        with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+            mock_cls.return_value.generate_sync.return_value = {
+                "response": json.dumps(payload)
+            }
+            run_secondary_action(idea_id, "RISK_REGISTER", run_id=None)
+        row = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="RISK_REGISTER"
+        ).first()
+        assert row is not None
+        assert row.result_data["risks"][0]["likelihood"] == "Medium"

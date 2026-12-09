@@ -29,6 +29,7 @@ class ActionType(str, Enum):
     VALUE_PROPOSITION_CANVAS = "VALUE_PROPOSITION_CANVAS"
     SWOT = "SWOT"
     REGULATORY = "REGULATORY"
+    RISK_REGISTER = "RISK_REGISTER"
 
 
 class SecondaryActionResult(db.Model):

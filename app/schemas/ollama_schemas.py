@@ -427,6 +427,23 @@ class SwotOutput(BaseModel):
     strategic_insights: List[str] = Field(default_factory=list, max_length=3)
 
 
+class RiskRegisterEntry(BaseModel):
+    """One risk: likelihood, impact, early warning, mitigation, contingency + owner."""
+
+    likelihood: str = ""
+    impact: str = ""
+    early_warning: str = ""
+    mitigation: str = ""
+    contingency: str = ""
+    owner: str = ""
+
+
+class RiskRegisterOutput(BaseModel):
+    """Risk Register & Mitigation Matrix — risk entries."""
+
+    risks: List[RiskRegisterEntry] = Field(default_factory=list, max_length=20)
+
+
 class UserStoriesOutput(BaseModel):
     """Gherkin user stories with acceptance criteria."""
 
@@ -500,6 +517,7 @@ _ACTION_SCHEMAS = {
     "VALUE_PROPOSITION_CANVAS": ValuePropositionCanvasOutput,
     "SWOT": SwotOutput,
     "REGULATORY": RegulatoryOutput,
+    "RISK_REGISTER": RiskRegisterOutput,
 }
 
 

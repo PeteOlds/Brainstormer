@@ -198,6 +198,14 @@ ACTION_REGISTRY = [
         "done_label": "Checked",
     },
     {
+        "key": "RISK_REGISTER",
+        "label": "Risk Register & Mitigation Matrix",
+        "description": "Risk register: likelihood, impact, early warning, mitigation and contingency per risk.",
+        "template": "risk_register",
+        "category": "analysis",
+        "done_label": "Mitigated",
+    },
+    {
         "key": "BUILD_CODE",
         "label": "Build",
         "description": "Implement the Design document as code files in a registered instance target repo: manifest preview first, files written on confirm. Requires a Design doc and Ship stage.",
