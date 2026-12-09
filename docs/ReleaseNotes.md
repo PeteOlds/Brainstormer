@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.3 — 2026-12-09
+
+### Features
+
+- **REQ.124 — Refine Idea guided discovery.** **What changed:** the Refine Idea prompt now runs a guided discovery session: the model asks **one focused analytical question per turn** (blind spots, vagueness, pain-vs-fit, monetization, scope); it **never ends the session or declares the idea finished** on its own; and the **structured Refined Idea snapshot** (elevator pitch, target audience, core value proposition, monetization strategy) is emitted only when the user signals stop. **Why:** refinement previously went straight to a snapshot without guided questioning. **What the user now sees:** Refine Idea questions one thing at a time and delivers the snapshot on the user's stop signal. **Migration/configuration:** none. **Verification:** refine prompt + snapshot schema tests green; full Python suite before merge (only the pre-existing full-pipeline failure), coverage gate 75%.
+
+---
+
 ## v0.131.2 — 2026-12-08
 
 ### Bug fixes

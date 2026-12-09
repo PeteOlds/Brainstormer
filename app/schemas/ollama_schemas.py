@@ -13,10 +13,12 @@ class Verdict(str, Enum):
 
 
 class RefineOutput(BaseModel):
+    """Structured Refined Idea snapshot delivered on the user's stop signal."""
+
     elevator_pitch: str = Field(..., min_length=10, max_length=500)
-    target_audience: str = Field(..., min_length=5, max_length=300)
-    core_value_proposition: str = Field(..., min_length=10, max_length=500)
-    monetization_strategy: str = Field(..., min_length=5, max_length=300)
+    target_audience: str = Field(..., min_length=5, max_length=500)
+    core_value_proposition: str = Field(..., min_length=10, max_length=1000)
+    monetization_strategy: str = Field(..., min_length=5, max_length=600)
 
 
 class Competitor(BaseModel):

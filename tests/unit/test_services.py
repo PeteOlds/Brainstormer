@@ -150,6 +150,20 @@ class TestPromptTemplates:
         rendered = template.render(ORIGINAL_IDEA_CONTENT="Test business idea")
         assert "Test business idea" in rendered
         assert "elevator_pitch" in rendered
+        # Guided discovery: one focused analytical question per turn, and
+        # the coach must never end the session on its own.
+        assert "ONE focused analytical question per turn" in rendered
+        assert "Never end the session" in rendered
+        # The user stop signal is what triggers the structured snapshot.
+        assert "WHEN THE USER SIGNALS STOP" in rendered
+
+    def test_refine_prompt_snapshot_limits(self):
+        """REQ.124: the stop-signal snapshot fields carry the delivery caps."""
+        template = get_refine_prompt()
+        rendered = template.render(ORIGINAL_IDEA_CONTENT="Test business idea")
+        assert "max 500 chars" in rendered
+        assert "max 1000 chars" in rendered
+        assert "max 600 chars" in rendered
 
     def test_competitors_prompt(self):
         template = get_competitors_prompt()
@@ -234,6 +248,27 @@ class TestOllamaSchemas:
                 target_audience="Devs",
                 core_value_proposition="Speed",
                 monetization_strategy="SaaS",
+            )
+
+    def test_refine_output_snapshot_limits(self):
+        """REQ.124: snapshot fields accept the guided-delivery caps and
+        reject values beyond them."""
+        output = RefineOutput(
+            elevator_pitch="A" * 500,
+            target_audience="B" * 500,
+            core_value_proposition="C" * 1000,
+            monetization_strategy="D" * 600,
+        )
+        assert len(output.elevator_pitch) == 500
+        assert len(output.target_audience) == 500
+        assert len(output.core_value_proposition) == 1000
+        assert len(output.monetization_strategy) == 600
+        with pytest.raises(Exception):
+            RefineOutput(
+                elevator_pitch="A" * 501,
+                target_audience="B" * 501,
+                core_value_proposition="C" * 1001,
+                monetization_strategy="D" * 601,
             )
 
     def test_competitors_output_valid(self):
