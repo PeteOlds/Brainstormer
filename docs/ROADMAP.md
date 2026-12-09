@@ -220,9 +220,10 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **REQ.078** — Similar ideas for a stored idea: backend `POST /api/v1/ideas/<uuid:idea_id>/similar` added and Flutter client switched to it, so the Similar ideas section renders JSON results instead of an HTML error. *(v0.131.2)*
 - **REQ.124** — Refine Idea guided discovery: one focused analytical question per turn, never self-ending, user stop signal delivers the structured snapshot. *(v0.131.3)*
 - **REQ.103** — Value Proposition Canvas: new secondary analysis action mapping the idea through Customer Profile → Jobs/Pains/Gains, Value Map → Products/Pain Relievers/Gain Creators, strongest fit and mismatches; ordered after User Stories. *(v0.131.4)*
+- **REQ.104** — SWOT Analysis: new secondary analysis action with strengths, weaknesses, opportunities, threats and 2-3 strategic insights; ordered after VRIO. *(v0.131.4)*
 - **REQ.105** — Unit Economics & Financial Modeling: new secondary analysis action covering CAC, ARPU/AOV, gross margin, LTV, LTV:CAC, CAC payback, burn/break-even and sensitivity; ordered after the Business Model Canvas. *(v0.131.5)*
 - **REQ.106** — Regulatory/IP/Compliance Check: new secondary analysis action with compliance areas, IP notes and counsel-verification questions; ordered after Pre-Mortem. *(v0.131.6)*
-- **REQ.107** — Risk Register & Mitigation Matrix: new secondary analysis action with risk entries (likelihood, impact, early warning, mitigation, contingency, owner); ordered after Pre-Mortem. *(v0.1317)*
+- **REQ.107** — Risk Register & Mitigation Matrix: new secondary analysis action with risk entries (likelihood, impact, early warning, mitigation, contingency, owner); ordered after Pre-Mortem. *(v0.131.7)*
 - **REQ.022** — Vote on comments. Comments now support up/down voting from the idea detail thread and the Dashboard Most-commented list; backend comment-vote endpoint and dashboard vote fields. *(v0.131.0)*
 - **REQ.023** — Comment votes on Dashboard for all roles. Dashboard comment voting UI for all user roles. *(v0.131.0)*
 - **REQ.073** — Guardrails. *(outstanding)*
