@@ -7,6 +7,7 @@ from app.schemas.ollama_schemas import (
     CompetitorsOutput,
     FeasibilityOutput,
     RefineOutput,
+    RegulatoryOutput,
     SwotOutput,
     UnitEconomicsOutput,
     ValuePropositionCanvasOutput,
@@ -358,6 +359,24 @@ class TestOllamaSchemas:
     def test_unit_economics_output_invalid(self):
         with pytest.raises(Exception):
             UnitEconomicsOutput(cac="Short")
+
+    def test_regulatory_prompt(self):
+        template = get_prompt_template("REGULATORY")
+        rendered = template.render(
+            ORIGINAL_IDEA_CONTENT="Test business idea",
+            SUPPORTING_MATERIAL="Extra context",
+        )
+        assert "Test business idea" in rendered
+        assert "OUTPUT JSON SCHEMA" in rendered
+        assert "counsel_questions" in rendered
+
+    def test_regulatory_output_valid(self):
+        output = RegulatoryOutput(
+            compliance_areas=["Data privacy"],
+            ip_notes=["Patent landscape unclear"],
+            counsel_questions=["Is the use case patentable"],
+        )
+        assert output.counsel_questions == ["Is the use case patentable"]
 
     def test_competitors_output_valid(self):
         data = {

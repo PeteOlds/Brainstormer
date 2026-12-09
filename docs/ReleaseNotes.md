@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.6 — 2026-12-09
+
+### Features
+
+- **REQ.106 — Regulatory/IP/Compliance Check.** **What changed:** a new secondary analysis action **Regulatory/IP Compliance** (new `REGULATORY` action type, registry entry, prompt template and `RegulatoryOutput` schema) produces compliance areas, IP notes and counsel-verification questions. **Why:** compliance due diligence context before guided refinement. **What the user now sees:** the new **Regulatory/IP Compliance** action appears in the secondary-analysis set, ordered after Pre-Mortem. **Migration/configuration:** none. **Verification:** registry, prompt-render, schema and action-run integration tests green; full Python suite before merge (only the pre-existing full-pipeline failure), coverage gate 75%.
+
+---
+
 ## v0.131.5 — 2026-12-09
 
 ### Features

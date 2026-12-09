@@ -54,6 +54,7 @@ PROMPT_CATALOGUE: dict[str, tuple[str, str]] = {
         "Value Proposition Canvas",
     ),
     "swot": ("swot", "SWOT Analysis"),
+    "regulatory": ("regulatory", "Regulatory/IP Compliance"),
 }
 
 

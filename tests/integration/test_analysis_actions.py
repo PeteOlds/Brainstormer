@@ -9,6 +9,7 @@ from app.schemas.ollama_schemas import (
     InversionOutput,
     MomTestOutput,
     PreMortemOutput,
+    RegulatoryOutput,
     SwotOutput,
     UnitEconomicsOutput,
     ValuePropositionCanvasOutput,
@@ -25,6 +26,7 @@ KEYS = (
     "VALUE_PROPOSITION_CANVAS",
     "SWOT",
     "UNIT_ECONOMICS",
+    "REGULATORY",
 )
 
 
@@ -68,6 +70,7 @@ def test_schemas_accept_minimal_model_output():
         '"burn_break_even":"Burn multiple is two point five",'
         '"sensitivity":"Sensitivity varies by cohort"}'
     )
+    assert RegulatoryOutput.model_validate_json("{}")
 
 
 def test_value_proposition_canvas_action_runs_and_stores_result(celery_app):
@@ -182,3 +185,29 @@ def test_unit_economics_action_runs_and_stores_result(celery_app):
         ).first()
         assert row is not None
         assert row.result_data["ltv"] == "Lifetime value is five hundred dollars"
+
+
+def test_regulatory_action_runs_and_stores_result(celery_app):
+    from app.tasks.ollama_tasks import run_secondary_action
+
+    with celery_app.app_context():
+        inst = make_instance(199, "Reg")
+        idea = seed_idea(db, inst.id, email="reg@t.test", status="SPARK")
+        idea_id = str(idea.id)
+
+    payload = {
+        "compliance_areas": ["Data privacy", "Health claims"],
+        "ip_notes": ["Patent landscape unclear"],
+        "counsel_questions": ["Is the use case patentable"],
+    }
+    with celery_app.app_context():
+        with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+            mock_cls.return_value.generate_sync.return_value = {
+                "response": json.dumps(payload)
+            }
+            run_secondary_action(idea_id, "REGULATORY", run_id=None)
+        row = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="REGULATORY"
+        ).first()
+        assert row is not None
+        assert row.result_data["compliance_areas"] == ["Data privacy", "Health claims"]
