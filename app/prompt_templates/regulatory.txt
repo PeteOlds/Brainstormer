@@ -1,0 +1,19 @@
+### BUSINESS IDEA:
+${ORIGINAL_IDEA_CONTENT}
+
+---
+### SUPPORTING MATERIAL (comments, prior analyses, structured fields, votes):
+${SUPPORTING_MATERIAL}
+
+---
+### INSTRUCTIONS:
+1. You are an expert in regulatory and IP compliance.
+2. Assess the idea against applicable regulatory and IP areas, and produce compliance framing plus counsel-verification questions.
+3. Output STRICTLY valid JSON matching the schema below.
+
+### OUTPUT JSON SCHEMA:
+{
+  "compliance_areas": ["string (regulatory or IP areas the idea touches)"],
+  "ip_notes": ["string (IP considerations such as patents, trademarks or open-source obligations)"],
+  "counsel_questions": ["string (questions counsel should answer before the idea proceeds)"]
+}

@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.131.5 · **Date:** 2026-12-09 · **Branch:** `main`
+**Version:** 0.131.6 · **Date:** 2026-12-09 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -221,6 +221,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **REQ.124** — Refine Idea guided discovery: one focused analytical question per turn, never self-ending, user stop signal delivers the structured snapshot. *(v0.131.3)*
 - **REQ.103** — Value Proposition Canvas: new secondary analysis action mapping the idea through Customer Profile → Jobs/Pains/Gains, Value Map → Products/Pain Relievers/Gain Creators, strongest fit and mismatches; ordered after User Stories. *(v0.131.4)*
 - **REQ.105** — Unit Economics & Financial Modeling: new secondary analysis action covering CAC, ARPU/AOV, gross margin, LTV, LTV:CAC, CAC payback, burn/break-even and sensitivity; ordered after the Business Model Canvas. *(v0.131.5)*
+- **REQ.106** — Regulatory/IP/Compliance Check: new secondary analysis action with compliance areas, IP notes and counsel-verification questions; ordered after Pre-Mortem. *(v0.131.6)*
 - **REQ.022** — Vote on comments. Comments now support up/down voting from the idea detail thread and the Dashboard Most-commented list; backend comment-vote endpoint and dashboard vote fields. *(v0.131.0)*
 - **REQ.023** — Comment votes on Dashboard for all roles. Dashboard comment voting UI for all user roles. *(v0.131.0)*
 - **REQ.073** — Guardrails. *(outstanding)*

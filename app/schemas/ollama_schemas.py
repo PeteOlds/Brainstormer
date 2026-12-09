@@ -409,6 +409,14 @@ class UserStory(BaseModel):
     acceptance_criteria: List[str] = Field(default_factory=list)
 
 
+class RegulatoryOutput(BaseModel):
+    """Regulatory/IP/Compliance Check — compliance areas, IP notes, counsel questions."""
+
+    compliance_areas: List[str] = Field(default_factory=list, max_length=10)
+    ip_notes: List[str] = Field(default_factory=list, max_length=10)
+    counsel_questions: List[str] = Field(default_factory=list, max_length=10)
+
+
 class SwotOutput(BaseModel):
     """SWOT — Strengths, Weaknesses, Opportunities, Threats + strategic insights."""
 
@@ -491,6 +499,7 @@ _ACTION_SCHEMAS = {
     "USER_STORIES": UserStoriesOutput,
     "VALUE_PROPOSITION_CANVAS": ValuePropositionCanvasOutput,
     "SWOT": SwotOutput,
+    "REGULATORY": RegulatoryOutput,
 }
 
 

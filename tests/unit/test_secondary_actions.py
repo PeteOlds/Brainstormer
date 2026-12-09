@@ -26,6 +26,7 @@ def test_analysis_category_holds_exploratory_actions():
     )
     assert "VALUE_PROPOSITION_CANVAS" in analysis_keys
     assert "SWOT" in analysis_keys
+    assert "REGULATORY" in analysis_keys
 
 
 def test_known_actions_resolve_by_key():

@@ -190,6 +190,14 @@ ACTION_REGISTRY = [
         "done_label": "Analyzed",
     },
     {
+        "key": "REGULATORY",
+        "label": "Regulatory/IP Compliance",
+        "description": "Regulatory and IP compliance framing plus counsel-verification questions.",
+        "template": "regulatory",
+        "category": "analysis",
+        "done_label": "Checked",
+    },
+    {
         "key": "BUILD_CODE",
         "label": "Build",
         "description": "Implement the Design document as code files in a registered instance target repo: manifest preview first, files written on confirm. Requires a Design doc and Ship stage.",
