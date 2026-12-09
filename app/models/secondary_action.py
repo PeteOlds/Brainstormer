@@ -25,6 +25,7 @@ class ActionType(str, Enum):
     INVERSION = "INVERSION"
     MOM_TEST = "MOM_TEST"
     USER_STORIES = "USER_STORIES"
+    VALUE_PROPOSITION_CANVAS = "VALUE_PROPOSITION_CANVAS"
 
 
 class SecondaryActionResult(db.Model):

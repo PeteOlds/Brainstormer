@@ -7,6 +7,7 @@ from app.schemas.ollama_schemas import (
     CompetitorsOutput,
     FeasibilityOutput,
     RefineOutput,
+    ValuePropositionCanvasOutput,
     Verdict,
     validate_ollama_output,
 )
@@ -165,6 +166,16 @@ class TestPromptTemplates:
         assert "max 1000 chars" in rendered
         assert "max 600 chars" in rendered
 
+    def test_value_proposition_canvas_prompt(self):
+        template = get_prompt_template("VALUE_PROPOSITION_CANVAS")
+        rendered = template.render(
+            ORIGINAL_IDEA_CONTENT="Test business idea",
+            SUPPORTING_MATERIAL="Extra context",
+        )
+        assert "Test business idea" in rendered
+        assert "OUTPUT JSON SCHEMA" in rendered
+        assert "strongest_fit" in rendered
+
     def test_competitors_prompt(self):
         template = get_competitors_prompt()
         rendered = template.render(ORIGINAL_IDEA_CONTENT="Test business idea")
@@ -269,6 +280,27 @@ class TestOllamaSchemas:
                 target_audience="B" * 501,
                 core_value_proposition="C" * 1001,
                 monetization_strategy="D" * 601,
+            )
+
+    def test_value_proposition_canvas_output_valid(self):
+        data = {
+            "customer_profile": "Solo founders building for niche audiences",
+            "jobs_pains_gains": "Creators who lack a distribution channel today",
+            "value_map": "Products that reduce friction create gains",
+            "strongest_fit": "Strongest fit between audience and proposition",
+            "mismatches": ["Unclear pricing"],
+        }
+        output = ValuePropositionCanvasOutput(**data)
+        assert output.strongest_fit == "Strongest fit between audience and proposition"
+        assert output.mismatches == ["Unclear pricing"]
+
+    def test_value_proposition_canvas_output_invalid(self):
+        with pytest.raises(Exception):
+            ValuePropositionCanvasOutput(
+                customer_profile="Short",
+                jobs_pains_gains="J",
+                value_map="V",
+                strongest_fit="S",
             )
 
     def test_competitors_output_valid(self):
