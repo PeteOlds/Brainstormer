@@ -396,6 +396,16 @@ class UserStory(BaseModel):
     acceptance_criteria: List[str] = Field(default_factory=list)
 
 
+class SwotOutput(BaseModel):
+    """SWOT — Strengths, Weaknesses, Opportunities, Threats + strategic insights."""
+
+    strengths: List[str] = Field(default_factory=list, max_length=10)
+    weaknesses: List[str] = Field(default_factory=list, max_length=10)
+    opportunities: List[str] = Field(default_factory=list, max_length=10)
+    threats: List[str] = Field(default_factory=list, max_length=10)
+    strategic_insights: List[str] = Field(default_factory=list, max_length=3)
+
+
 class UserStoriesOutput(BaseModel):
     """Gherkin user stories with acceptance criteria."""
 
@@ -466,6 +476,7 @@ _ACTION_SCHEMAS = {
     "MOM_TEST": MomTestOutput,
     "USER_STORIES": UserStoriesOutput,
     "VALUE_PROPOSITION_CANVAS": ValuePropositionCanvasOutput,
+    "SWOT": SwotOutput,
 }
 
 

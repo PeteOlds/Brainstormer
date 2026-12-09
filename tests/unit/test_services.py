@@ -7,6 +7,7 @@ from app.schemas.ollama_schemas import (
     CompetitorsOutput,
     FeasibilityOutput,
     RefineOutput,
+    SwotOutput,
     ValuePropositionCanvasOutput,
     Verdict,
     validate_ollama_output,
@@ -302,6 +303,31 @@ class TestOllamaSchemas:
                 value_map="V",
                 strongest_fit="S",
             )
+
+    def test_swot_prompt(self):
+        template = get_prompt_template("SWOT")
+        rendered = template.render(
+            ORIGINAL_IDEA_CONTENT="Test business idea",
+            SUPPORTING_MATERIAL="Extra context",
+        )
+        assert "Test business idea" in rendered
+        assert "OUTPUT JSON SCHEMA" in rendered
+        assert "strategic_insights" in rendered
+
+    def test_swot_output_valid(self):
+        output = SwotOutput(
+            strengths=["Strong team"],
+            weaknesses=["No channel"],
+            opportunities=["New market"],
+            threats=["Big competitor"],
+            strategic_insights=["Focus on niche"],
+        )
+        assert output.strategic_insights == ["Focus on niche"]
+        assert output.threats == ["Big competitor"]
+
+    def test_swot_output_defaults(self):
+        output = SwotOutput()
+        assert output.strategic_insights == []
 
     def test_competitors_output_valid(self):
         data = {

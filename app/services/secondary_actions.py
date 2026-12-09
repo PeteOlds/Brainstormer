@@ -174,6 +174,14 @@ ACTION_REGISTRY = [
         "done_label": "Mapped",
     },
     {
+        "key": "SWOT",
+        "label": "SWOT Analysis",
+        "description": "SWOT: Strengths, Weaknesses, Opportunities, Threats plus 2-3 strategic insights.",
+        "template": "swot",
+        "category": "analysis",
+        "done_label": "Analyzed",
+    },
+    {
         "key": "BUILD_CODE",
         "label": "Build",
         "description": "Implement the Design document as code files in a registered instance target repo: manifest preview first, files written on confirm. Requires a Design doc and Ship stage.",
