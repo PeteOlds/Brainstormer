@@ -1,0 +1,24 @@
+### BUSINESS IDEA:
+${ORIGINAL_IDEA_CONTENT}
+
+---
+### SUPPORTING MATERIAL (comments, prior analyses, structured fields, votes):
+${SUPPORTING_MATERIAL}
+
+---
+### INSTRUCTIONS:
+1. You are an expert in unit economics and financial modeling.
+2. Model the idea's unit economics: CAC, ARPU/AOV, gross margin, LTV, LTV:CAC, CAC payback, burn/break-even and sensitivity.
+3. Output STRICTLY valid JSON matching the schema below.
+
+### OUTPUT JSON SCHEMA:
+{
+  "cac": "string (customer acquisition cost and how it was estimated)",
+  "arpu_aov": "string (average revenue per user / average order value and how it was estimated)",
+  "gross_margin": "string (gross margin and the assumptions behind it)",
+  "ltv": "string (lifetime value and how it was estimated)",
+  "ltv_cac_ratio": "string (LTV:CAC ratio and what it implies)",
+  "cac_payback": "string (CAC payback period and how it was estimated)",
+  "burn_break_even": "string (burn multiple and break-even point)",
+  "sensitivity": "string (sensitivity analysis of key drivers)"
+}

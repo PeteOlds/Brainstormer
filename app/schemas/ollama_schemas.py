@@ -243,6 +243,19 @@ class BusinessModelCanvasOutput(BaseModel):
     validation_experiments: List[str]
 
 
+class UnitEconomicsOutput(BaseModel):
+    """Unit Economics & Financial Modeling — CAC, ARPU/AOV, margins, LTV, LTV:CAC, payback, burn/break-even, sensitivity."""
+
+    cac: str = Field(..., min_length=20)
+    arpu_aov: str = Field(..., min_length=20)
+    gross_margin: str = Field(..., min_length=20)
+    ltv: str = Field(..., min_length=20)
+    ltv_cac_ratio: str = Field(..., min_length=20)
+    cac_payback: str = Field(..., min_length=20)
+    burn_break_even: str = Field(..., min_length=20)
+    sensitivity: str = Field(..., min_length=20)
+
+
 class HypothesisTestOutput(BaseModel):
     """Hypothesis Test — Assumptions matrix + hypotheses + experiments + roadmap."""
 
@@ -467,6 +480,7 @@ _ACTION_SCHEMAS = {
     "THREE_CS": ThreeCsOutput,
     "MARKET_SIZING": MarketSizingOutput,
     "BUSINESS_MODEL_CANVAS": BusinessModelCanvasOutput,
+    "UNIT_ECONOMICS": UnitEconomicsOutput,
     "HYPOTHESIS_TEST": HypothesisTestOutput,
     "GTM_STRATEGY": GtmStrategyOutput,
     "BUILD_CODE": BuildCodeOutput,

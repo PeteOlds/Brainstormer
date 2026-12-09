@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.5 — 2026-12-09
+
+### Features
+
+- **REQ.105 — Unit Economics & Financial Modeling.** **What changed:** a new secondary analysis action **Unit Economics** (new `UNIT_ECONOMICS` action type, registry entry, prompt template and `UnitEconomicsOutput` schema) covers CAC, ARPU/AOV, gross margin, LTV, LTV:CAC, CAC payback, burn/break-even and sensitivity. **Why:** financial viability context before guided refinement. **What the user now sees:** the new **Unit Economics** action appears in the secondary-analysis set, ordered after the Business Model Canvas. **Migration/configuration:** none. **Verification:** registry, prompt-render, schema and action-run integration tests green; full Python suite before merge (only the pre-existing full-pipeline failure), coverage gate 75%.
+
+---
+
 ## v0.131.4 — 2026-12-09
 
 ### Features
