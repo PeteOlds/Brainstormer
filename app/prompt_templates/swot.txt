@@ -1,0 +1,21 @@
+### BUSINESS IDEA:
+${ORIGINAL_IDEA_CONTENT}
+
+---
+### SUPPORTING MATERIAL (comments, prior analyses, structured fields, votes):
+${SUPPORTING_MATERIAL}
+
+---
+### INSTRUCTIONS:
+1. You are an expert business strategist.
+2. Run a SWOT analysis: list Strengths, Weaknesses, Opportunities and Threats.
+3. Output STRICTLY valid JSON matching the schema below.
+
+### OUTPUT JSON SCHEMA:
+{
+  "strengths": ["string (internal strengths that give the idea an edge)"],
+  "weaknesses": ["string (internal gaps or weaknesses to address)"],
+  "opportunities": ["string (external opportunities to exploit)"],
+  "threats": ["string (external threats to plan against)"],
+  "strategic_insights": ["string (2-3 strategic insights with recommendations)"]
+}
