@@ -24,6 +24,7 @@ def test_analysis_category_holds_exploratory_actions():
     assert {"COMPETITORS", "FIVE_FORCES", "PESTEL", "BUSINESS_MODEL_CANVAS"} <= (
         analysis_keys
     )
+    assert "VALUE_PROPOSITION_CANVAS" in analysis_keys
 
 
 def test_known_actions_resolve_by_key():

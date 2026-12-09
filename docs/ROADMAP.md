@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.131.3 · **Date:** 2026-12-09 · **Branch:** `main`
+**Version:** 0.131.4 · **Date:** 2026-12-09 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -219,6 +219,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **REQ.108** — Idea Status dropdown now shows the current status by default; the dropdown includes the current status followed by the admin-legal transition targets. *(v0.131.1)*
 - **REQ.078** — Similar ideas for a stored idea: backend `POST /api/v1/ideas/<uuid:idea_id>/similar` added and Flutter client switched to it, so the Similar ideas section renders JSON results instead of an HTML error. *(v0.131.2)*
 - **REQ.124** — Refine Idea guided discovery: one focused analytical question per turn, never self-ending, user stop signal delivers the structured snapshot. *(v0.131.3)*
+- **REQ.103** — Value Proposition Canvas: new secondary analysis action mapping the idea through Customer Profile → Jobs/Pains/Gains, Value Map → Products/Pain Relievers/Gain Creators, strongest fit and mismatches; ordered after User Stories. *(v0.131.4)*
 - **REQ.022** — Vote on comments. Comments now support up/down voting from the idea detail thread and the Dashboard Most-commented list; backend comment-vote endpoint and dashboard vote fields. *(v0.131.0)*
 - **REQ.023** — Comment votes on Dashboard for all roles. Dashboard comment voting UI for all user roles. *(v0.131.0)*
 - **REQ.073** — Guardrails. *(outstanding)*

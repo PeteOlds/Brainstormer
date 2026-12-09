@@ -402,6 +402,16 @@ class UserStoriesOutput(BaseModel):
     stories: List[UserStory] = Field(default_factory=list)
 
 
+class ValuePropositionCanvasOutput(BaseModel):
+    """Value Proposition Canvas — customer profile, value map, fit."""
+
+    customer_profile: str = Field(..., min_length=20)
+    jobs_pains_gains: str = Field(..., min_length=20)
+    value_map: str = Field(..., min_length=20)
+    strongest_fit: str = Field(..., min_length=20)
+    mismatches: List[str] = Field(default_factory=list, max_length=10)
+
+
 class PreMortemOutput(BaseModel):
     """18-month autopsy: blunt causes, timeline and interventions."""
 
@@ -455,6 +465,7 @@ _ACTION_SCHEMAS = {
     "INVERSION": InversionOutput,
     "MOM_TEST": MomTestOutput,
     "USER_STORIES": UserStoriesOutput,
+    "VALUE_PROPOSITION_CANVAS": ValuePropositionCanvasOutput,
 }
 
 

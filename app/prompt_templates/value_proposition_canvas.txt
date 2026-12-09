@@ -1,0 +1,21 @@
+### BUSINESS IDEA:
+${ORIGINAL_IDEA_CONTENT}
+
+---
+### SUPPORTING MATERIAL (comments, prior analyses, structured fields, votes):
+${SUPPORTING_MATERIAL}
+
+---
+### INSTRUCTIONS:
+1. You are an expert in value proposition design and customer discovery.
+2. Map the idea through the Value Proposition Canvas: Customer Profile (who, jobs, pains, gains), Value Map (products, pain relievers, gain creators), the strongest fit, and mismatches.
+3. Output STRICTLY valid JSON matching the schema below.
+
+### OUTPUT JSON SCHEMA:
+{
+  "customer_profile": "string (who the target customer is, their jobs, pains and gains)",
+  "jobs_pains_gains": "string (the customer's jobs-to-be-done, pains and gains this canvas should address)",
+  "value_map": "string (products offered, pain relievers and gain creators that connect customer needs to product benefits)",
+  "strongest_fit": "string (the strongest alignment between customer needs and the idea's value proposition)",
+  "mismatches": ["string (specific mismatches between the value proposition and customer needs, each a short rationale)"]
+}

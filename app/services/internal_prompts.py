@@ -48,6 +48,10 @@ PROMPT_CATALOGUE: dict[str, tuple[str, str]] = {
     "inversion": ("inversion", "Inversion audit"),
     "mom_test": ("mom_test", "Mom Test critique"),
     "user_stories": ("user_stories", "Gherkin user stories"),
+    "value_proposition_canvas": (
+        "value_proposition_canvas",
+        "Value Proposition Canvas",
+    ),
 }
 
 

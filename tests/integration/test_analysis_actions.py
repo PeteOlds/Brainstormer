@@ -9,13 +9,14 @@ from app.schemas.ollama_schemas import (
     InversionOutput,
     MomTestOutput,
     PreMortemOutput,
+    ValuePropositionCanvasOutput,
     get_action_schema,
 )
 from app.services.prompt_templates import get_prompt_template
 from app.services.secondary_actions import get_action, list_actions
 from tests.integration.test_build import make_instance, seed_idea
 
-KEYS = ("PRE_MORTEM", "INVERSION", "MOM_TEST")
+KEYS = ("PRE_MORTEM", "INVERSION", "MOM_TEST", "VALUE_PROPOSITION_CANVAS")
 
 
 def test_actions_are_registered_as_analysis():
@@ -40,6 +41,43 @@ def test_schemas_accept_minimal_model_output():
     assert PreMortemOutput.model_validate_json('{"cause_of_death":"bad market"}')
     assert InversionOutput.model_validate_json('{"guardrails":["never do X"]}')
     assert MomTestOutput.model_validate_json('{"red_flags":["sounds cool"]}')
+    assert ValuePropositionCanvasOutput.model_validate_json(
+        '{"customer_profile":"Solo founders building for niche audiences",'
+        '"jobs_pains_gains":"Creators who lack a distribution channel",'
+        '"value_map":"Products that reduce friction create gains",'
+        '"strongest_fit":"Strongest fit between audience and proposition",'
+        '"mismatches":[]}'
+    )
+
+
+def test_value_proposition_canvas_action_runs_and_stores_result(celery_app):
+    from app.tasks.ollama_tasks import run_secondary_action
+
+    with celery_app.app_context():
+        inst = make_instance(199, "ValuePropCanvas")
+        idea = seed_idea(db, inst.id, email="vpc@t.test", status="SPARK")
+        idea_id = str(idea.id)
+
+    payload = {
+        "customer_profile": "Solo founders building for niche audiences",
+        "jobs_pains_gains": "Creators who lack a distribution channel today",
+        "value_map": "Products that reduce friction create gains",
+        "strongest_fit": "Strongest fit between audience and proposition",
+        "mismatches": ["Unclear pricing"],
+    }
+    with celery_app.app_context():
+        with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+            mock_cls.return_value.generate_sync.return_value = {
+                "response": json.dumps(payload)
+            }
+            run_secondary_action(idea_id, "VALUE_PROPOSITION_CANVAS", run_id=None)
+        row = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="VALUE_PROPOSITION_CANVAS"
+        ).first()
+        assert row is not None
+        assert row.result_data["strongest_fit"] == (
+            "Strongest fit between audience and proposition"
+        )
 
 
 def test_pre_mortem_action_runs_and_stores_result(celery_app):

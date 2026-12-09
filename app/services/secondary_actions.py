@@ -166,6 +166,14 @@ ACTION_REGISTRY = [
         "done_label": "Specified",
     },
     {
+        "key": "VALUE_PROPOSITION_CANVAS",
+        "label": "Value Proposition Canvas",
+        "description": "Customer Profile (jobs/pains/gains), Value Map (products, pain relievers, gain creators), strongest fit and mismatches.",
+        "template": "value_proposition_canvas",
+        "category": "analysis",
+        "done_label": "Mapped",
+    },
+    {
         "key": "BUILD_CODE",
         "label": "Build",
         "description": "Implement the Design document as code files in a registered instance target repo: manifest preview first, files written on confirm. Requires a Design doc and Ship stage.",

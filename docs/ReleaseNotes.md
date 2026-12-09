@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.4 — 2026-12-09
+
+### Features
+
+- **REQ.103 — Value Proposition Canvas.** **What changed:** a new secondary analysis action **Value Proposition Canvas** (new `VALUE_PROPOSITION_CANVAS` action type, registry entry, prompt template and output schema) maps the idea through the canvas: Customer Profile (jobs/pains/gains), Value Map (products, pain relievers, gain creators), strongest fit and mismatches. **Why:** refinement context needs a structured value-proposition pass before guided questioning. **What the user now sees:** the new **Value Proposition Canvas** appears in the secondary-analysis set, ordered after User Stories. **Migration/configuration:** none. **Verification:** registry, prompt-render, schema and action-run integration tests green; full Python suite before merge (only the pre-existing full-pipeline failure), coverage gate 75%.
+
+---
+
 ## v0.131.3 — 2026-12-09
 
 ### Features
