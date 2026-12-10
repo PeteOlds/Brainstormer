@@ -158,6 +158,16 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
             @app.route("/", defaults={"path": ""})
             @app.route("/<path:path>")
             def serve_flutter(path):
+                # Unknown API paths must fail as JSON, never as the SPA
+                # shell: a 200 text/html here surfaces in the client as
+                # ApiException(200) "HTML page instead of JSON".
+                if path == "api" or path.startswith("api/"):
+                    return (
+                        jsonify(
+                            {"error": "Not Found", "message": "Resource not found."}
+                        ),
+                        404,
+                    )
                 # Root of SPA: index.html lives at build/web/index.html
                 if path == "" or path == "index.html":
                     return _index_response()

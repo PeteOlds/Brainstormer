@@ -2620,26 +2620,51 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     if (analysisActions.isEmpty) {
       return const Center(child: Text('No analyses yet.'));
     }
+    final groupedActions = <String, List<ActionResult>>{};
+    for (final action in analysisActions) {
+      final group = _analysisGroups[action.actionType] ?? 'Other analyses';
+      groupedActions.putIfAbsent(group, () => <ActionResult>[]).add(action);
+    }
+    final orderedGroups = <String>[
+      for (final group
+          in const [
+            'Idea Refinement & Definition',
+            'Internal Capability & Business Model Viability',
+            'Negative & Risk',
+          ])
+        if (groupedActions.containsKey(group)) group,
+      if (groupedActions.containsKey('Other analyses')) 'Other analyses',
+    ];
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         _ideaUsageCard(context, detail),
-        ...[
-          for (final action in analysisActions)
-            Card(
-              child: ListTile(
-                title: Text(
-                  '${_actionLabelMap[action.actionType] ?? action.actionType} v${action.version}${action.isCurrent ? ' (current)' : ''}',
-                ),
-                subtitle: Text(
-                  _analysisSummary(action.output),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () => _showAnalysis(context, action),
+        for (final group in orderedGroups)
+          ...[
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.md),
+              child: Text(
+                group,
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-        ],
+            ...[
+              for (final action in groupedActions[group] ?? const <ActionResult>[])
+                Card(
+                  child: ListTile(
+                    title: Text(
+                      '${_actionLabelMap[action.actionType] ?? action.actionType} v${action.version}${action.isCurrent ? ' (current)' : ''}',
+                    ),
+                    subtitle: Text(
+                      _analysisSummary(action.output),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => _showAnalysis(context, action),
+                  ),
+                ),
+            ],
+          ],
       ],
     );
   }
@@ -3306,6 +3331,22 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     'DESIGN_DOC': 'Design',
     'BUILD_CODE': 'Build',
     'REFINE': 'Refine',
+  };
+
+  /// Grouping for the secondary analysis list, per the REQ.103-REQ.107
+  /// batch groupings (Idea Refinement & Definition, Internal Capability &
+  /// Business Model Viability, Negative & Risk).
+  static const Map<String, String> _analysisGroups = <String, String>{
+    'REFINE': 'Idea Refinement & Definition',
+    'USER_STORIES': 'Idea Refinement & Definition',
+    'VALUE_PROPOSITION_CANVAS': 'Idea Refinement & Definition',
+    'VRIO': 'Internal Capability & Business Model Viability',
+    'BUSINESS_MODEL_CANVAS': 'Internal Capability & Business Model Viability',
+    'UNIT_ECONOMICS': 'Internal Capability & Business Model Viability',
+    'SWOT': 'Internal Capability & Business Model Viability',
+    'PRE_MORTEM': 'Negative & Risk',
+    'REGULATORY': 'Negative & Risk',
+    'RISK_REGISTER': 'Negative & Risk',
   };
 
   String _analysisSummary(Map<String, dynamic>? output) {

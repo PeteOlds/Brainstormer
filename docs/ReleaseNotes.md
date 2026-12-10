@@ -33,6 +33,16 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.8 — 2026-12-09
+
+### Features
+
+- **REQ.103 — Secondary analysis grouping.** **What changed:** the Idea detail **Analysis** list now groups past secondary analyses under ordered sections: *Idea Refinement & Definition*, *Internal Capability & Business Model Viability*, and *Negative & Risk*, with other analyses last. **Why:** the plan's grouping acceptance (VPC appearing in its group after User Stories) had not been implemented; the flat list obscured the refinement → capability → risk progression. **What the user now sees:** analyses render under group headers in plan order. **Migration/configuration:** none. **Verification:** `flutter analyze` clean; full `flutter test` suite green (83 passed).
+
+- **REQ.078 — Similar ideas no longer fail on stale tabs / unknown API paths.** **What changed:** `GET /api/v1/ideas/<uuid:idea_id>/similar` is accepted alongside POST, and unknown `/api/*` paths now return a JSON 404 instead of falling through to the SPA `index.html`. **Why:** a browser tab still running the pre-fix bundle called the endpoint with GET; the SPA fallback answered `200 text/html`, surfacing as `ApiException(200): Server returned an HTML page instead of JSON`. Authenticated POST was verified working live (200 JSON) against the Site 90 instance. **What the user now sees:** the Similar ideas section renders matches (or the friendly unavailable state) even from an older tab; reload the page to pick up the grouped Analysis list. **Migration/configuration:** none. **Verification:** GET+POST similar integration test, unknown-API-path contract tests (with and without the Flutter shell mounted), and a live authenticated POST probe against Site 90 all green.
+
+---
+
 ## v0.131.7 — 2026-12-09
 
 ### Features

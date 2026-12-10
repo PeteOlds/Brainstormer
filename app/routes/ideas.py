@@ -1040,7 +1040,10 @@ def reembed_idea(user, idea_id):
     return api_ok({"stored": True})
 
 
-@bp.route("/ideas/<uuid:idea_id>/similar", methods=["POST"])
+# GET is kept alongside POST: browsers still running a pre-fix bundle
+# call this with GET, and the SPA fallback would otherwise answer those
+# requests with index.html (ApiException(200)) instead of JSON.
+@bp.route("/ideas/<uuid:idea_id>/similar", methods=["GET", "POST"])
 @token_required
 def find_similar_ideas(user, idea_id):
     """Find ideas similar to the given idea using embedding similarity."""

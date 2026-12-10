@@ -114,7 +114,14 @@ def test_similar_to_stored_idea_endpoint(app, admin_client):
             "prompt_title": "Other",
         }
         res = admin_client.post(f"/api/v1/ideas/{idea_id}/similar")
+        assert res.status_code == 200
+        assert res.get_json()["data"]["ideas"][0]["similarity_score"] == 0.88
+
+        # GET must also return JSON (not the SPA index.html): browsers
+        # still running a pre-fix bundle call this endpoint with GET.
+        res = admin_client.get(f"/api/v1/ideas/{idea_id}/similar")
 
     assert res.status_code == 200
+    assert res.is_json
     assert res.get_json()["data"]["ideas"][0]["similarity_score"] == 0.88
-    svc.find_similar_ideas.assert_called_once()
+    assert svc.find_similar_ideas.call_count == 2

@@ -176,3 +176,42 @@ class TestAuthContract:
             json={"email": "admin@example.com", "password": "wrongpassword"},
         )
         assert res.status_code == 401, f"Expected 401, got {res.status_code}"
+
+
+class TestUnknownApiPath:
+    def test_unknown_api_path_returns_json_404_not_spa_html(self, client):
+        """Unknown /api/* paths must not fall through to the SPA shell.
+
+        Regression: a stale client calling a removed/renamed API path
+        received index.html with a 200, surfacing as ApiException(200)
+        "Server returned an HTML page instead of JSON".
+        """
+        res = client.get("/api/v1/definitely-not-a-route")
+        assert res.status_code == 404
+        assert res.is_json
+        assert res.get_json()["message"] == "Resource not found."
+
+    def test_unknown_api_path_with_flutter_root(self, tmp_path):
+        """With the Flutter shell mounted, /api/* misses still 404 as JSON
+        while client routes still serve index.html."""
+        (tmp_path / "index.html").write_text("<!doctype html><html>shell</html>")
+
+        from app import create_app
+        from app.config import TestingConfig
+        from app.extensions import db
+
+        class Cfg(TestingConfig):
+            FLUTTER_WEB_ROOT = str(tmp_path)
+
+        spa_app = create_app(Cfg, init_celery_app=False)
+        with spa_app.app_context():
+            db.create_all()
+            spa_client = spa_app.test_client()
+
+            res = spa_client.get("/api/v1/definitely-not-a-route")
+            assert res.status_code == 404
+            assert res.is_json
+
+            res = spa_client.get("/ideas/some-route")
+            assert res.status_code == 200
+            assert "text/html" in res.content_type
