@@ -355,6 +355,19 @@ def test_guided_refine_start_asks_first_question(admin_client, app):
         assert idea.structured_content == {"elevator_pitch": "Original pitch"}
 
 
+def test_guided_refine_unwraps_json_wrapped_question(admin_client, app):
+    """Live-model regression: a {"question": ...} reply renders as prose."""
+    with app.app_context():
+        idea_id = make_idea(ref="IDEA-GR8")
+
+    wrapped = '```json\n{"question": "Who feels this pain?"}\n```'
+    with mock_reply(text=wrapped):
+        res = admin_client.post(f"/api/v1/ideas/{idea_id}/refine", json={"start": True})
+
+    assert res.status_code == 200, res.get_json()
+    assert res.get_json()["data"]["reply"]["content"] == "Who feels this pain?"
+
+
 def test_guided_refine_answer_continues_with_history(admin_client, app):
     with app.app_context():
         idea_id = make_idea(ref="IDEA-GR2")
