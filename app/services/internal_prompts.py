@@ -30,6 +30,7 @@ PROMPT_CATALOGUE: dict[str, tuple[str, str]] = {
     "diagnose_tests": ("diagnose_tests", "Test failure diagnosis"),
     "diagnose_app": ("diagnose_app", "App startup diagnosis"),
     "refine": ("refine", "Refine idea"),
+    "refine_chat": ("refine_chat", "Guided Refine conversation"),
     "competitors": ("competitors", "Competitor analysis"),
     "feasibility": ("feasibility", "Feasibility score"),
     "forces": ("forces", "Five Forces"),

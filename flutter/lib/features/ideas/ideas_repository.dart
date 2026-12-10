@@ -100,6 +100,27 @@ class IdeasRepository {
     ];
   }
 
+  /// One guided-refine turn (REQ.124): starts/continues the one-question
+  /// conversation, or finalizes it into a snapshot on stop. Returns the
+  /// response data: `{session_id, reply, snapshot, finalized}` where
+  /// `snapshot` is null until the session is finalized.
+  Future<Map<String, dynamic>> guidedRefine(
+    String id, {
+    String message = '',
+    bool start = false,
+    bool finalize = false,
+  }) async {
+    final data = await api.post(
+      '/api/v1/ideas/$id/refine',
+      body: {
+        if (message.isNotEmpty) 'message': message,
+        if (start) 'start': true,
+        if (finalize) 'finalize': true,
+      },
+    );
+    return Map<String, dynamic>.from(data as Map<String, dynamic>);
+  }
+
   Future<Map<String, dynamic>> buildVersionDiff(
     String id,
     int fromVersion,

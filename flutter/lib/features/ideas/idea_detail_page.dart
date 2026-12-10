@@ -140,6 +140,12 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   List<Map<String, dynamic>> _similar = const [];
   bool _similarLoading = false;
   String? _similarError;
+  final _refineDraft = TextEditingController();
+  bool _guidedRefineStarted = false;
+  bool _guidedRefineBusy = false;
+  List<Map<String, dynamic>> _refineMessages = const [];
+  Map<String, dynamic>? _refineSnapshot;
+  String? _guidedRefineError;
 
   @override
   void initState() {
@@ -168,6 +174,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     _tabs.dispose();
     _commentDraft.dispose();
     _chatDraft.dispose();
+    _refineDraft.dispose();
     _newTestName.dispose();
     super.dispose();
   }
@@ -250,6 +257,65 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     } catch (e) {
       if (mounted) setState(() => _similarError = e.toString());
     }
+  }
+
+  // ---------- Guided refine (REQ.124) ----------
+
+  Future<void> _callGuidedRefine({
+    String message = '',
+    bool start = false,
+    bool finalize = false,
+  }) async {
+    if (_guidedRefineBusy) return;
+    if (mounted) {
+      setState(() {
+        _guidedRefineBusy = true;
+        _guidedRefineError = null;
+        if (message.isNotEmpty) {
+          _refineMessages = [
+            ..._refineMessages,
+            {'role': 'user', 'content': message},
+          ];
+        }
+      });
+    }
+    try {
+      final data = await ref
+          .read(ideasRepositoryProvider)
+          .guidedRefine(
+            widget.ideaId,
+            message: message,
+            start: start,
+            finalize: finalize,
+          );
+      final reply = data['reply'];
+      final replyText = reply is Map ? (reply['content']?.toString() ?? '') : '';
+      final snapshot = data['snapshot'];
+      if (mounted) {
+        setState(() {
+          _guidedRefineStarted = true;
+          if (snapshot is Map<String, dynamic>) {
+            _refineSnapshot = snapshot;
+          } else if (replyText.isNotEmpty) {
+            _refineMessages = [
+              ..._refineMessages,
+              {'role': 'assistant', 'content': replyText},
+            ];
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _guidedRefineError = e.toString());
+    } finally {
+      if (mounted) setState(() => _guidedRefineBusy = false);
+    }
+  }
+
+  void _sendGuidedRefineAnswer() {
+    final text = _refineDraft.text.trim();
+    if (text.isEmpty || _guidedRefineBusy) return;
+    _refineDraft.clear();
+    _callGuidedRefine(message: text);
   }
 
   bool get _fullPipelineRunning =>
@@ -497,6 +563,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           ),
         const SizedBox(height: AppSpacing.md),
         _actionsSection(context),
+        const SizedBox(height: AppSpacing.md),
+        _guidedRefineSection(context),
         const SizedBox(height: AppSpacing.md),
         _similarIdeasSection(context),
         const SizedBox(height: AppSpacing.md),
@@ -2838,6 +2906,130 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 arguments: row['idea_id']?.toString() ?? '',
               ),
             ),
+      ],
+    );
+  }
+
+  // ---------- Guided refine ----------
+
+  Widget _guidedRefineSection(BuildContext context) {
+    final snapshot = _refineSnapshot;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Guided refine',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Answer one question at a time. Stop when you are ready to '
+          'create the refined snapshot.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        if (!_guidedRefineStarted && snapshot == null)
+          FilledButton.icon(
+            key: const Key('guided_refine_start'),
+            onPressed: _guidedRefineBusy ? null : () => _callGuidedRefine(start: true),
+            icon: const Icon(Icons.chat_bubble_outline, size: 16),
+            label: const Text('Start guided refine'),
+          )
+        else ...[
+          for (var i = 0; i < _refineMessages.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Align(
+                alignment: _refineMessages[i]['role'] == 'user'
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
+                child: Text(
+                  '${_refineMessages[i]['role'] == 'user' ? 'You' : 'Refine'}: '
+                  '${_refineMessages[i]['content'] ?? ''}',
+                  key: Key(
+                    'guided_refine_${_refineMessages[i]['role']}_$i',
+                  ),
+                ),
+              ),
+            ),
+          if (snapshot != null)
+            Card(
+              key: const Key('guided_refine_snapshot'),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Refined snapshot',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    for (final field in const [
+                      ('Elevator pitch', 'elevator_pitch'),
+                      ('Target audience', 'target_audience'),
+                      ('Core value proposition', 'core_value_proposition'),
+                      ('Monetization strategy', 'monetization_strategy'),
+                    ])
+                      if ((snapshot[field.$2] as String?)?.trim().isNotEmpty ?? false)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                          child: Text('${field.$1}: ${snapshot[field.$2]}'),
+                        ),
+                  ],
+                ),
+              ),
+            )
+          else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('guided_refine_draft'),
+                    controller: _refineDraft,
+                    enabled: !_guidedRefineBusy,
+                    decoration: const InputDecoration(
+                      hintText: 'Your answer...',
+                    ),
+                    onSubmitted: (_) => _sendGuidedRefineAnswer(),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                IconButton(
+                  key: const Key('guided_refine_send'),
+                  onPressed: _guidedRefineBusy ? null : _sendGuidedRefineAnswer,
+                  icon: const Icon(Icons.send),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextButton.icon(
+              key: const Key('guided_refine_stop'),
+              onPressed: _guidedRefineBusy
+                  ? null
+                  : () => _callGuidedRefine(finalize: true),
+              icon: const Icon(Icons.stop_circle_outlined, size: 16),
+              label: const Text('Stop and create snapshot'),
+            ),
+          ],
+        ],
+        if (_guidedRefineBusy)
+          const Padding(
+            padding: EdgeInsets.only(top: AppSpacing.sm),
+            child: SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        if (_guidedRefineError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Text(
+              'Guided refine unavailable: $_guidedRefineError',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
       ],
     );
   }
