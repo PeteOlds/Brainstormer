@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.9 — 2026-12-10
+
+### Features
+
+- **REQ.124 — Guided Refine panel actually asks questions.** **What changed:** the Idea tab gains a **Guided refine** panel. Starting it asks one focused analytical question (blind spots, vagueness, pain-vs-fit, monetization, scope); each answer gets exactly one follow-up question; the coach never ends the session itself. Pressing **Stop and create snapshot** (or typing a stop signal such as "stop") switches to JSON generation, validates the snapshot, and stores it as the new current **Refine Idea** result, rendered in the panel. The existing one-shot Refine Idea button is unchanged. **Why:** v0.131.3 only changed the one-shot prompt wording — secondary actions run in JSON mode, so they structurally cannot ask a free-text question. **What the user now sees:** Start guided refine → answer one question at a time → Stop and create snapshot shows the elevator pitch, target audience, core value proposition and monetization strategy. **Migration/configuration:** none (refine turns reuse the chat tables with kind `refine`; the idea's own fields are not modified — the snapshot is additive until applied through the normal iteration flow). **Verification:** backend guided-refine integration tests (start/question-with-history/finalize additive + superseding versions/stop-word/invalid-snapshot/start-validation), Flutter repository tests for start/finalize payloads, `flutter analyze` clean, full `flutter test` green, full Python suite before merge.
+
+---
+
 ## v0.131.8 — 2026-12-09
 
 ### Features

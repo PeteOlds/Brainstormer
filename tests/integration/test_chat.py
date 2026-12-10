@@ -1,5 +1,6 @@
 """Phase 4: chat turns, iterate versions, rollback, gates."""
 
+import json
 from unittest.mock import patch
 
 from app.extensions import db
@@ -308,3 +309,177 @@ def test_iterate_validation(admin_client, app):
         json={"content": {"prompt_title": "x" * 201}},
     )
     assert res.status_code == 400
+
+
+_REFINE_SNAPSHOT = {
+    "elevator_pitch": "Inventory autopilot for small retailers",
+    "target_audience": "Independent retailers with under five staff",
+    "core_value_proposition": "Stockouts prevented without manual counting",
+    "monetization_strategy": "Monthly subscription per store",
+}
+
+
+def _snapshot_mock():
+    return patch(
+        "app.services.chat.generate_for_prompt",
+        return_value=GenerationResult(
+            text=json.dumps(_REFINE_SNAPSHOT), model="llama3:8b"
+        ),
+    )
+
+
+def test_guided_refine_start_asks_first_question(admin_client, app):
+    with app.app_context():
+        idea_id = make_idea(ref="IDEA-GR1")
+
+    with mock_reply(text="Who exactly feels this pain today?") as mock_gen:
+        res = admin_client.post(f"/api/v1/ideas/{idea_id}/refine", json={"start": True})
+
+    assert res.status_code == 200, res.get_json()
+    data = res.get_json()["data"]
+    assert data["finalized"] is False
+    assert data["snapshot"] is None
+    assert data["reply"]["kind"] == "refine"
+    assert data["reply"]["content"] == "Who exactly feels this pain today?"
+    # Prose mode: no JSON forcing, guided system prompt in play.
+    assert mock_gen.call_args.kwargs["json_mode"] is False
+    assert "ONE focused analytical question" in mock_gen.call_args.kwargs["system"]
+    with app.app_context():
+        from app.models import ActionType, SecondaryActionResult
+
+        assert (
+            SecondaryActionResult.query.filter_by(action_type=ActionType.REFINE).count()
+            == 0
+        )
+        idea = Idea.query.get(idea_id)
+        assert idea.structured_content == {"elevator_pitch": "Original pitch"}
+
+
+def test_guided_refine_answer_continues_with_history(admin_client, app):
+    with app.app_context():
+        idea_id = make_idea(ref="IDEA-GR2")
+
+    replies = [
+        GenerationResult(text="Who feels this pain?", model="llama3:8b"),
+        GenerationResult(text="What do they try today?", model="llama3:8b"),
+    ]
+    with patch(
+        "app.services.chat.generate_for_prompt", side_effect=replies
+    ) as mock_gen:
+        first = admin_client.post(
+            f"/api/v1/ideas/{idea_id}/refine", json={"start": True}
+        )
+        assert first.status_code == 200, first.get_json()
+        second = admin_client.post(
+            f"/api/v1/ideas/{idea_id}/refine",
+            json={"message": "Night-shift nurses"},
+        )
+
+    assert second.status_code == 200, second.get_json()
+    assert second.get_json()["data"]["reply"]["content"] == "What do they try today?"
+    second_prompt = mock_gen.call_args_list[1].args[1]
+    assert "Who feels this pain?" in second_prompt
+    assert "Night-shift nurses" in second_prompt
+
+
+def test_guided_refine_finalize_stores_snapshot_additively(admin_client, app):
+    with app.app_context():
+        idea_id = make_idea(ref="IDEA-GR3")
+
+    with mock_reply(text="Who feels this pain?"):
+        admin_client.post(f"/api/v1/ideas/{idea_id}/refine", json={"start": True})
+
+    with _snapshot_mock() as mock_gen:
+        res = admin_client.post(
+            f"/api/v1/ideas/{idea_id}/refine", json={"finalize": True}
+        )
+
+    assert res.status_code == 200, res.get_json()
+    data = res.get_json()["data"]
+    assert data["finalized"] is True
+    assert data["snapshot"]["elevator_pitch"] == _REFINE_SNAPSHOT["elevator_pitch"]
+    assert mock_gen.call_args.kwargs["json_mode"] is True
+    with app.app_context():
+        from app.models import ActionType, SecondaryActionResult
+
+        rows = SecondaryActionResult.query.filter_by(action_type=ActionType.REFINE)
+        assert rows.count() == 1
+        row = rows.first()
+        assert row.is_current is True
+        assert row.version == 1
+        assert row.result_data["target_audience"] == _REFINE_SNAPSHOT["target_audience"]
+        # Additive: the idea itself is untouched until a snapshot is applied.
+        idea = Idea.query.get(idea_id)
+        assert idea.structured_content == {"elevator_pitch": "Original pitch"}
+
+
+def test_guided_refine_stop_word_finalizes(admin_client, app):
+    with app.app_context():
+        idea_id = make_idea(ref="IDEA-GR4")
+
+    with _snapshot_mock():
+        res = admin_client.post(
+            f"/api/v1/ideas/{idea_id}/refine", json={"message": "stop"}
+        )
+
+    assert res.status_code == 200, res.get_json()
+    assert res.get_json()["data"]["finalized"] is True
+
+
+def test_guided_refine_second_finalize_supersedes(admin_client, app):
+    with app.app_context():
+        idea_id = make_idea(ref="IDEA-GR5")
+
+    with _snapshot_mock():
+        admin_client.post(f"/api/v1/ideas/{idea_id}/refine", json={"finalize": True})
+        admin_client.post(f"/api/v1/ideas/{idea_id}/refine", json={"finalize": True})
+
+    with app.app_context():
+        from app.models import ActionType, SecondaryActionResult
+
+        rows = (
+            SecondaryActionResult.query.filter_by(action_type=ActionType.REFINE)
+            .order_by(SecondaryActionResult.version.asc())
+            .all()
+        )
+        assert [r.version for r in rows] == [1, 2]
+        assert rows[0].is_current is False
+        assert rows[1].is_current is True
+
+
+def test_guided_refine_invalid_snapshot_stores_nothing(admin_client, app):
+    with app.app_context():
+        idea_id = make_idea(ref="IDEA-GR6")
+
+    with mock_reply(text="not json at all"):
+        res = admin_client.post(
+            f"/api/v1/ideas/{idea_id}/refine", json={"finalize": True}
+        )
+
+    assert res.status_code == 400
+    with app.app_context():
+        from app.models import ActionType, SecondaryActionResult
+
+        assert (
+            SecondaryActionResult.query.filter_by(action_type=ActionType.REFINE).count()
+            == 0
+        )
+
+
+def test_guided_refine_requires_body_start_or_finalize(admin_client, app):
+    with app.app_context():
+        idea_id = make_idea(ref="IDEA-GR7")
+
+    res = admin_client.post(f"/api/v1/ideas/{idea_id}/refine", json={})
+    assert res.status_code == 400
+
+
+def test_refine_stop_signal_detection():
+    from app.services.chat import is_refine_stop_signal
+
+    assert is_refine_stop_signal("stop")
+    assert is_refine_stop_signal("Please stop now")
+    assert is_refine_stop_signal("That's enough for today")
+    assert is_refine_stop_signal("let's finalize")
+    assert not is_refine_stop_signal("we should not finish the prototype yet")
+    assert not is_refine_stop_signal("Tell me about monetization")

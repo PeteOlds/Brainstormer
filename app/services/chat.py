@@ -6,6 +6,7 @@ updates (IdeaEdit audit + snapshots); rollback restores any iterate
 snapshot, itself fully audited.
 """
 
+import re
 from types import SimpleNamespace
 from typing import Any
 
@@ -23,7 +24,7 @@ from app.services.llm_backends import (
     generate_for_prompt_stream,
 )
 from app.services.ollama_client import OllamaError
-from app.services.prompt_templates import get_base_prompt
+from app.services.prompt_templates import get_base_prompt, get_prompt_template
 
 logger = structlog.get_logger()
 
@@ -92,9 +93,9 @@ def get_or_create_session(idea: Any, user: Any, model: str) -> Any:
     return session
 
 
-def _history_text(session: Any) -> str:
+def _history_text(session: Any, kind: str = "chat") -> str:
     turns = (
-        session.turns.filter(ChatTurn.kind == "chat")
+        session.turns.filter(ChatTurn.kind == kind)
         .order_by(ChatTurn.created_at.desc())
         .limit(HISTORY_TURNS)
         .all()
@@ -205,6 +206,205 @@ def chat_turn(idea: Any, user: Any, message: str, model_override: Any = None) ->
     )
     db.session.commit()
     return session, reply
+
+
+_STOP_PHRASES = (
+    "that's enough",
+    "that is enough",
+    "thats enough",
+    "finalize",
+    "finalise",
+    "wrap up",
+    "finish up",
+    "i'm finished",
+    "im finished",
+    "that's all",
+    "that is all",
+    "thats all",
+    "i'm done",
+    "im done",
+)
+
+
+def is_refine_stop_signal(message: str) -> bool:
+    """True when a guided-refine answer clearly tells the coach to stop."""
+    text = " " + re.sub(r"[^a-z']+", " ", (message or "").lower()).strip() + " "
+    if re.search(r"\bstop\b", text):
+        return True
+    return any(phrase in text for phrase in _STOP_PHRASES)
+
+
+def _store_refine_snapshot(idea: Any, route: Any, snapshot: dict) -> Any:
+    """Persist a guided-refine snapshot as the current REFINE result.
+
+    Additive (REQ.124 AC4): the idea's own fields are left untouched;
+    the snapshot becomes a new versioned SecondaryActionResult.
+    """
+    from app.models import ActionType, SecondaryActionResult
+
+    latest = (
+        SecondaryActionResult.query.filter_by(
+            idea_id=idea.id, action_type=ActionType.REFINE
+        )
+        .order_by(SecondaryActionResult.version.desc())
+        .first()
+    )
+    current = SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type=ActionType.REFINE, is_current=True
+    ).first()
+    if current is not None:
+        current.is_current = False
+    row = SecondaryActionResult(
+        idea_id=idea.id,
+        action_type=ActionType.REFINE,
+        model_used=route.model_name,
+        provider_used=route.provider,
+        result_data=snapshot,
+        version=(latest.version + 1) if latest is not None else 1,
+        is_current=True,
+        instance_id=idea.instance_id,
+    )
+    db.session.add(row)
+    db.session.flush()
+    return row
+
+
+def guided_refine_turn(
+    idea: Any,
+    user: Any,
+    message: str,
+    model_override: Any = None,
+    finalize: bool = False,
+) -> Any:
+    """One guided-refine turn (REQ.124).
+
+    Prose mode asks exactly one focused question and never ends the
+    session on its own. On the user's stop signal (typed stop word or
+    the panel's Stop button, ``finalize=True``) the turn switches to
+    JSON mode, validates a RefineOutput snapshot, stores it as the
+    current REFINE result, and returns it as the third value.
+    An empty ``message`` starts/continues the session with a question.
+    Returns ``(session, reply_turn, snapshot_or_none)``.
+    """
+    from app.models import require_entitlement
+
+    route = resolve_route(idea, model_override)
+    if route.provider != "ollama":
+        require_entitlement(idea.instance_id, "hosted_ai")
+    session = get_or_create_session(idea, user, route.model_name)
+    supporting = build_idea_context(idea)
+    message = (message or "").strip()
+    if message:
+        _record_turn(session, "user", "refine", message, route.model_name)
+    history = _history_text(session, kind="refine")
+    conversation = (
+        f"### GUIDED REFINE CONVERSATION SO FAR\n{history}\n\n" if history else ""
+    )
+    stopping = finalize or is_refine_stop_signal(message)
+
+    if stopping:
+        template = get_prompt_template("REFINE")
+        prompt_text = template.render(
+            ORIGINAL_IDEA_CONTENT=idea.raw_content,
+            SUPPORTING_MATERIAL=supporting + "\n\n" + conversation,
+            BUILD_STAGE_INSTRUCTION="",
+        )
+        prompt_text += (
+            "\n\nThe user has signalled stop. Output ONLY the snapshot JSON "
+            "object matching the schema above — no prose, no questions."
+        )
+
+        def _snapshot_generate():
+            return generate_for_prompt(
+                route,
+                prompt_text,
+                system=get_base_prompt(),
+                options={"temperature": 0.3},
+                timeout=180.0,
+                user_id=user.id,
+                json_mode=True,
+            )
+
+        try:
+            result = _snapshot_generate()
+        except OllamaError:
+            try:
+                result = _snapshot_generate()
+            except OllamaError as exc:
+                raise ChatError(
+                    f"The AI model '{route.model_name}' did not respond. "
+                    "Try again or choose another model."
+                ) from exc
+        from app.schemas.ollama_schemas import validate_ollama_output
+
+        text = re.sub(r"^```(?:json)?\s*", "", (result.text or "").strip())
+        text = re.sub(r"\s*```$", "", text)
+        try:
+            validated = validate_ollama_output("REFINE", text)
+        except Exception as exc:
+            raise ChatError(
+                "The guided refine could not build a valid snapshot from "
+                "this conversation. Try answering once more, then stop again."
+            ) from exc
+        snapshot = validated.model_dump()
+        _store_refine_snapshot(idea, route, snapshot)
+        content = (
+            "Refined idea snapshot saved.\n\n"
+            f"Elevator pitch: {snapshot['elevator_pitch']}\n"
+            f"Target audience: {snapshot['target_audience']}\n"
+            f"Core value proposition: {snapshot['core_value_proposition']}\n"
+            f"Monetization strategy: {snapshot['monetization_strategy']}"
+        )
+        reply = _record_turn(
+            session,
+            "assistant",
+            "refine",
+            content,
+            route.model_name,
+            result,
+            snapshot_after=snapshot,
+        )
+        db.session.commit()
+        return session, reply, snapshot
+
+    system = get_base_prompt() + "\n" + get_internal_prompt("refine_chat").body
+    if message:
+        prompt_text = (
+            f"### IDEA CONTEXT\n{supporting}\n\n" f"{conversation}### USER\n{message}"
+        )
+    else:
+        prompt_text = (
+            f"### IDEA CONTEXT\n{supporting}\n\n"
+            f"{conversation}"
+            "Begin the guided refinement: ask your first focused question."
+        )
+
+    def _question_generate():
+        return generate_for_prompt(
+            route,
+            prompt_text,
+            system=system,
+            options={"temperature": 0.7},
+            timeout=120.0,
+            user_id=user.id,
+            json_mode=False,
+        )
+
+    try:
+        result = _question_generate()
+    except OllamaError:
+        try:
+            result = _question_generate()
+        except OllamaError as exc:
+            raise ChatError(
+                f"The AI model '{route.model_name}' did not respond. "
+                "Try again or choose another model."
+            ) from exc
+    reply = _record_turn(
+        session, "assistant", "refine", result.text, route.model_name, result
+    )
+    db.session.commit()
+    return session, reply, None
 
 
 def chat_turn_stream(

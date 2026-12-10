@@ -2354,6 +2354,76 @@ def chat_with_idea(user, idea_id):
     return api_ok({"session_id": str(session.id), "reply": reply.to_dict()})
 
 
+@bp.route("/ideas/<uuid:idea_id>/refine", methods=["POST"])
+@token_required
+def guided_refine_with_idea(user, idea_id):
+    """One guided-refine turn (REQ.124): a prose question, or — on the
+    user's stop signal / ``finalize`` — the validated snapshot result."""
+    from app.models import EntitlementError
+    from app.services.chat import ChatError, guided_refine_turn
+    from app.services.llm_backends import BudgetExhausted
+
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+
+    if idea.instance_id is not None and not _chat_enabled_for(idea.instance_id):
+        return api_error(
+            "Chat is turned off for this instance. An admin can enable it in AI Settings.",
+            status_code=403,
+            error_code="CHAT_DISABLED",
+        )
+
+    allowed, err = _chat_gate(idea)
+    if not allowed:
+        return api_error(err, status_code=429)
+
+    data = request.get_json() or {}
+    body = (data.get("body") or data.get("message") or "").strip()
+    start = bool(data.get("start"))
+    finalize = bool(data.get("finalize"))
+    if not body and not start and not finalize:
+        return api_error(
+            "Message body is required (or start/finalize the session).",
+            status_code=400,
+        )
+    if len(body) > 4000:
+        return api_error("Message is too long (max 4000 characters).", status_code=400)
+    model_override = data.get("model_override")
+    if model_override and not _membership_allows_admin(user):
+        return api_error("Only admins can choose a chat model.", status_code=403)
+
+    try:
+        session, reply, snapshot = guided_refine_turn(
+            idea, user, body, model_override=model_override, finalize=finalize
+        )
+    except EntitlementError as exc:
+        if exc.key == "chat":
+            return api_error(str(exc), status_code=403, error_code="CHAT_DISABLED")
+        return api_error(str(exc), status_code=403, error_code="NOT_ENTITLED")
+    except BudgetExhausted as exc:
+        retry = exc.retry_after
+        return api_error(
+            "The AI budget for this instance is used up. Try again later.",
+            status_code=429,
+            errors={"retry_after_seconds": retry} if retry else None,
+        )
+    except ChatError as exc:
+        return api_error(str(exc), status_code=400)
+    except Exception as exc:
+        return api_error(_chat_provider_error(exc), status_code=500)
+
+    return api_ok(
+        {
+            "session_id": str(session.id),
+            "reply": reply.to_dict(),
+            "snapshot": snapshot,
+            "finalized": snapshot is not None,
+        }
+    )
+
+
 @bp.route("/ideas/<uuid:idea_id>/chat/stream", methods=["POST"])
 @token_required
 def chat_with_idea_stream(user, idea_id):
