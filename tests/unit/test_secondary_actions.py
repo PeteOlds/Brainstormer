@@ -30,6 +30,25 @@ def test_analysis_category_holds_exploratory_actions():
     assert "RISK_REGISTER" in analysis_keys
 
 
+def test_analysis_actions_carry_grouping():
+    """REQ.103-107: the Analysis list groups by these registry labels."""
+    groups = {
+        a["key"]: a.get("group") for a in list_actions() if a["category"] == "analysis"
+    }
+    refinement = "Idea Refinement & Definition"
+    capability = "Internal Capability & Business Model Viability"
+    risk = "Negative & Risk"
+    assert groups["USER_STORIES"] == refinement
+    assert groups["VALUE_PROPOSITION_CANVAS"] == refinement
+    assert groups["VRIO"] == capability
+    assert groups["BUSINESS_MODEL_CANVAS"] == capability
+    assert groups["UNIT_ECONOMICS"] == capability
+    assert groups["SWOT"] == capability
+    assert groups["PRE_MORTEM"] == risk
+    assert groups["REGULATORY"] == risk
+    assert groups["RISK_REGISTER"] == risk
+
+
 def test_known_actions_resolve_by_key():
     assert get_action("prd_doc")["category"] == "action"
     assert get_action("pestel")["category"] == "analysis"

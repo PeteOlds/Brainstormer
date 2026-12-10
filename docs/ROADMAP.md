@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.131.7 · **Date:** 2026-12-09 · **Branch:** `main`
+**Version:** 0.131.8 · **Date:** 2026-12-09 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -219,7 +219,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **REQ.108** — Idea Status dropdown now shows the current status by default; the dropdown includes the current status followed by the admin-legal transition targets. *(v0.131.1)*
 - **REQ.078** — Similar ideas for a stored idea: backend `POST /api/v1/ideas/<uuid:idea_id>/similar` added and Flutter client switched to it, so the Similar ideas section renders JSON results instead of an HTML error. *(v0.131.2)*
 - **REQ.124** — Refine Idea guided discovery: one focused analytical question per turn, never self-ending, user stop signal delivers the structured snapshot. *(v0.131.3)*
-- **REQ.103** — Value Proposition Canvas: new secondary analysis action mapping the idea through Customer Profile → Jobs/Pains/Gains, Value Map → Products/Pain Relievers/Gain Creators, strongest fit and mismatches; ordered after User Stories. *(v0.131.4)*
+- **REQ.103** — Value Proposition Canvas: new secondary analysis action mapping the idea through Customer Profile → Jobs/Pains/Gains, Value Map → Products/Pain Relievers/Gain Creators, strongest fit and mismatches; ordered after User Stories; the Analysis list now renders grouped by refinement, capability and risk sections. *(v0.131.8)*
 - **REQ.104** — SWOT Analysis: new secondary analysis action with strengths, weaknesses, opportunities, threats and 2-3 strategic insights; ordered after VRIO. *(v0.131.4)*
 - **REQ.105** — Unit Economics & Financial Modeling: new secondary analysis action covering CAC, ARPU/AOV, gross margin, LTV, LTV:CAC, CAC payback, burn/break-even and sensitivity; ordered after the Business Model Canvas. *(v0.131.5)*
 - **REQ.106** — Regulatory/IP/Compliance Check: new secondary analysis action with compliance areas, IP notes and counsel-verification questions; ordered after Pre-Mortem. *(v0.131.6)*

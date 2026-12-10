@@ -35,6 +35,7 @@ ACTION_REGISTRY = [
         "description": "Distill the concept into a 1-paragraph elevator pitch, core target audience, and primary revenue model.",
         "template": "refine",
         "category": "analysis",
+        "group": "Idea Refinement & Definition",
         "done_label": "Refined",
     },
     {
@@ -91,6 +92,7 @@ ACTION_REGISTRY = [
         "description": "VRIO Capability Assessment: Value, Rarity, Imitability, Organization — classify competitive implication and prioritize recommendations.",
         "template": "vrio",
         "category": "analysis",
+        "group": "Internal Capability & Business Model Viability",
         "done_label": "Assessed",
     },
     {
@@ -115,6 +117,7 @@ ACTION_REGISTRY = [
         "description": "Complete 9-block BMC: value props, segments, channels, relationships, revenue, resources, activities, partnerships, costs — plus vulnerabilities and validation experiments.",
         "template": "business_model_canvas",
         "category": "analysis",
+        "group": "Internal Capability & Business Model Viability",
         "done_label": "Mapped",
     },
     {
@@ -123,6 +126,7 @@ ACTION_REGISTRY = [
         "description": "Unit economics: CAC, ARPU/AOV, gross margin, LTV, LTV:CAC, CAC payback, burn/break-even and sensitivity.",
         "template": "unit_economics",
         "category": "analysis",
+        "group": "Internal Capability & Business Model Viability",
         "done_label": "Analyzed",
     },
     {
@@ -147,6 +151,7 @@ ACTION_REGISTRY = [
         "description": "18-month autopsy: assume the product failed, then identify the cause, decay timeline and cheap interventions.",
         "template": "pre_mortem",
         "category": "analysis",
+        "group": "Negative & Risk",
         "done_label": "Autopsied",
     },
     {
@@ -171,6 +176,7 @@ ACTION_REGISTRY = [
         "description": "Gherkin user stories with Given/When/Then acceptance criteria, versioned and exportable; feeds Design, Build and Tests.",
         "template": "user_stories",
         "category": "analysis",
+        "group": "Idea Refinement & Definition",
         "done_label": "Specified",
     },
     {
@@ -179,6 +185,7 @@ ACTION_REGISTRY = [
         "description": "Customer Profile (jobs/pains/gains), Value Map (products, pain relievers, gain creators), strongest fit and mismatches.",
         "template": "value_proposition_canvas",
         "category": "analysis",
+        "group": "Idea Refinement & Definition",
         "done_label": "Mapped",
     },
     {
@@ -187,6 +194,7 @@ ACTION_REGISTRY = [
         "description": "SWOT: Strengths, Weaknesses, Opportunities, Threats plus 2-3 strategic insights.",
         "template": "swot",
         "category": "analysis",
+        "group": "Internal Capability & Business Model Viability",
         "done_label": "Analyzed",
     },
     {
@@ -195,6 +203,7 @@ ACTION_REGISTRY = [
         "description": "Regulatory and IP compliance framing plus counsel-verification questions.",
         "template": "regulatory",
         "category": "analysis",
+        "group": "Negative & Risk",
         "done_label": "Checked",
     },
     {
@@ -203,6 +212,7 @@ ACTION_REGISTRY = [
         "description": "Risk register: likelihood, impact, early warning, mitigation and contingency per risk.",
         "template": "risk_register",
         "category": "analysis",
+        "group": "Negative & Risk",
         "done_label": "Mitigated",
     },
     {
