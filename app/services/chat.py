@@ -234,6 +234,30 @@ def is_refine_stop_signal(message: str) -> bool:
     return any(phrase in text for phrase in _STOP_PHRASES)
 
 
+def _extract_question_text(text: str) -> str:
+    """Unwrap a JSON-wrapped question reply into plain prose.
+
+    The base system prompt pushes JSON output, so small models may
+    answer a guided-refine turn with ``{"question": "..."}`` (possibly
+    fenced) despite the plain-prose instruction. Anything else is
+    returned unchanged.
+    """
+    import json
+
+    cleaned = re.sub(r"^```(?:json)?\s*", "", (text or "").strip())
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    try:
+        parsed = json.loads(cleaned)
+    except (ValueError, TypeError):
+        return text
+    if isinstance(parsed, dict):
+        for key in ("question", "content", "text"):
+            value = parsed.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return text
+
+
 def _store_refine_snapshot(idea: Any, route: Any, snapshot: dict) -> Any:
     """Persist a guided-refine snapshot as the current REFINE result.
 
@@ -401,7 +425,12 @@ def guided_refine_turn(
                 "Try again or choose another model."
             ) from exc
     reply = _record_turn(
-        session, "assistant", "refine", result.text, route.model_name, result
+        session,
+        "assistant",
+        "refine",
+        _extract_question_text(result.text),
+        route.model_name,
+        result,
     )
     db.session.commit()
     return session, reply, None

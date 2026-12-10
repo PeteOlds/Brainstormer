@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.10 — 2026-12-10
+
+### Bug fixes
+
+- **REQ.124 — Guided refine questions render as prose.** **What changed:** the guided-refine system prompt now explicitly requires plain prose (never JSON/code fences), and the server unwraps a `{"question": "..."}` reply into the question text before storing/rendering it. **Why:** live verification against Site 90 (gemma3) showed the model wrapping its first question in a fenced JSON object, pushed by the base prompt's JSON instruction. **What the user now sees:** the panel shows the bare question. **Migration/configuration:** none. **Verification:** unwrap regression test (fenced JSON question → plain prose) green; a direct live answer-turn probe against Site 90 (gemma3) returned a plain-prose follow-up question grounded in the conversation history.
+
+---
+
 ## v0.131.9 — 2026-12-10
 
 ### Features
