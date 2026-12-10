@@ -49,6 +49,7 @@ Enum values (`ideastatus`, `actiontype`) need `ALTER TYPE ... ADD VALUE` via psq
 ## Live topology
 
 - Containers use host networking; app is on `:8000`.
+- The hand-started `brainstormer-web` container MUST run gunicorn with `--timeout 600` (as in `docker-compose.yml`). Without it the 30s default kills a worker mid-request on slow synchronous calls (chat, guided refine), surfacing as a bare HTML 500. Preserve the live command shape when recreating: `local/brainstormer-web:live`, host network, repo bind-mounted at `/app`, `--certfile /app/certs/server.crt --keyfile /app/certs/server.key --timeout 600`. Verify after recreation via `/proc/<master>/cmdline` inside the container.
 - Workers are not auto-started. If builds/releases never complete, start the worker containers manually with `-Q default`, `-Q ollama`, `-Q opencode`, and beat.
 - Use `127.0.0.1`, not `postgres`, in `DATABASE_URL` for host-network workers.
 - Check `/api/ready` before restarts; queues should be empty.
