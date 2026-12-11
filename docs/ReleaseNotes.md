@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.11 — 2026-12-11
+
+### Bug fixes
+
+- **BUG.101 — Similar Ideas show job/title together.** **What changed:** Similar ideas rows (and the create-idea duplicate warning) now render `IDEA-xxxx: <prompt_title>` with the summary excerpt and match score. **Why:** the Flutter client read `title`/`idea_id`, but the API returns `prompt_title`/`id` (`Idea.to_dict`), so titles were blank and tapping a row navigated with an empty id. **What the user now sees:** e.g. `IDEA-1234: Niche Software Development Ideas` over its summary and `match 0.85`; tapping opens the right idea. **Migration/configuration:** none. **Verification:** Flutter heading/subtitle helper tests in the real API shape, repository parsing test updated to `id`/`prompt_title`/`summary`, backend similar-ideas contract assertions, `flutter analyze` clean, full `flutter test` green, full Python suite before merge.
+
+---
+
 ## v0.131.10 — 2026-12-10
 
 ### Bug fixes
