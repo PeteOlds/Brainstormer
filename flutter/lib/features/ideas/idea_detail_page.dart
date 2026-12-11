@@ -72,6 +72,25 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
   }
 }
 
+/// Heading for a similar-idea row: `IDEA-1234: Prompt title` (BUG.101).
+/// The API (`Idea.to_dict`) supplies `prompt_title`, not `title`.
+String similarIdeaHeading(Map<String, dynamic> row) {
+  final code = (row['reference_code'] ?? '').toString().trim();
+  final title = (row['prompt_title'] ?? row['title'] ?? '').toString().trim();
+  if (code.isNotEmpty && title.isNotEmpty) return '$code: $title';
+  return code.isNotEmpty ? code : title;
+}
+
+/// Summary line for a similar-idea row (BUG.101): the API excerpt plus
+/// the match score, e.g. `CodePilot Navigator helps …\nmatch 0.85`.
+String similarIdeaSubtitle(Map<String, dynamic> row) {
+  final summary = (row['summary'] ?? '').toString().trim();
+  final score = ((row['similarity_score'] as num?)?.toDouble() ?? 0)
+      .toStringAsFixed(2);
+  final match = 'match $score';
+  return summary.isNotEmpty ? '$summary\n$match' : match;
+}
+
 /// Stateful widget that manages its own TabController so tab selection
 /// persists across detail provider rebuilds.
 /// Shared heading shown at the top of every idea tab.
@@ -2894,16 +2913,22 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           for (final row in _similar)
             ListTile(
               dense: true,
-              key: ValueKey('similar_${row['idea_id']}'),
+              key: ValueKey(
+                'similar_${row['id'] ?? row['idea_id'] ?? row['reference_code']}',
+              ),
               title: Text(
-                '${row['reference_code'] ?? ''} ${row['title'] ?? ''}',
+                similarIdeaHeading(row),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                'match ${((row['similarity_score'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}',
+                similarIdeaSubtitle(row),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
               ),
               onTap: () => Navigator.of(context).pushNamed(
                 '/ideas/detail',
-                arguments: row['idea_id']?.toString() ?? '',
+                arguments: (row['id'] ?? row['idea_id'])?.toString() ?? '',
               ),
             ),
       ],

@@ -107,11 +107,14 @@ def test_similar_to_stored_idea_endpoint(app, admin_client):
                 0.88,
             )
         ]
-        # the route calls to_dict() on each match; make it JSON-serialisable
+        # the route calls to_dict() on each match; make it JSON-serialisable.
+        # Mirror the real Idea.to_dict keys (BUG.101): id/prompt_title/summary.
+        match_id = str(uuid.uuid4())
         svc.find_similar_ideas.return_value[0][0].to_dict.return_value = {
-            "idea_id": str(uuid.uuid4()),
+            "id": match_id,
             "reference_code": "IDEA-2",
             "prompt_title": "Other",
+            "summary": "Another idea entirely.",
         }
         res = admin_client.post(f"/api/v1/ideas/{idea_id}/similar")
         assert res.status_code == 200
@@ -123,5 +126,9 @@ def test_similar_to_stored_idea_endpoint(app, admin_client):
 
     assert res.status_code == 200
     assert res.is_json
-    assert res.get_json()["data"]["ideas"][0]["similarity_score"] == 0.88
+    first = res.get_json()["data"]["ideas"][0]
+    assert first["similarity_score"] == 0.88
+    assert first["id"] == match_id
+    assert first["prompt_title"] == "Other"
+    assert first["summary"] == "Another idea entirely."
     assert svc.find_similar_ideas.call_count == 2

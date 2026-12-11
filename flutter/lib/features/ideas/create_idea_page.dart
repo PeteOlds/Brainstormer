@@ -51,8 +51,9 @@ class _CreateIdeaPageState extends ConsumerState<CreateIdeaPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Similar idea exists: ${first['reference_code'] ?? ''} '
-                '${first['title'] ?? ''}',
+                'Similar idea exists: '
+                '${(first['reference_code'] ?? '').toString().trim()}: '
+                '${(first['prompt_title'] ?? first['title'] ?? '').toString().trim()}',
               ),
             ),
           );

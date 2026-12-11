@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:brainstormer/core/network/api_client.dart';
 import 'package:brainstormer/core/network/auth_store.dart';
+import 'package:brainstormer/features/ideas/idea_detail_page.dart';
 import 'package:brainstormer/features/ideas/ideas_repository.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,9 +49,11 @@ void main() {
               'data': {
                 'ideas': [
                   {
-                    'idea_id': 'abc',
+                    // Real API shape (Idea.to_dict): id/prompt_title/summary.
+                    'id': 'abc',
                     'reference_code': 'IDEA-1',
-                    'title': 'Old',
+                    'prompt_title': 'Old',
+                    'summary': 'An earlier take on this.',
                     'similarity_score': 0.93,
                   }
                 ]
@@ -66,5 +69,29 @@ void main() {
     final rows = await repo.similarToText('a new idea');
     expect(calls.single, '/api/v1/ideas/similar');
     expect(rows.single['reference_code'], 'IDEA-1');
+  });
+
+  test('similarIdeaHeading shows code and prompt_title together', () {
+    expect(
+      similarIdeaHeading({
+        'id': 'abc',
+        'reference_code': 'IDEA-1234',
+        'prompt_title': 'Niche Software Development Ideas',
+        'summary': 'CodePilot Navigator helps teams generate API docs',
+        'similarity_score': 0.85,
+      }),
+      'IDEA-1234: Niche Software Development Ideas',
+    );
+  });
+
+  test('similarIdeaSubtitle shows summary and match score', () {
+    expect(
+      similarIdeaSubtitle({
+        'summary': 'CodePilot Navigator helps teams generate API docs',
+        'similarity_score': 0.85,
+      }),
+      'CodePilot Navigator helps teams generate API docs\nmatch 0.85',
+    );
+    expect(similarIdeaSubtitle({'similarity_score': 0.9}), 'match 0.90');
   });
 }
