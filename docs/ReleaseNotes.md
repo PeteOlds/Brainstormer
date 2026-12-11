@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.12 — 2026-12-11
+
+### Bug fixes
+
+- **BUG.104 — Upload buttons open the file picker on web.** **What changed:** the shared browser-native picker (`pickUploadFile`, moved to `flutter/lib/core/utils/`) now backs Branding (logo/icon/stylesheet + design guide), Guides, profile avatar and backup restore uploads; Create Idea uses the same shared implementation. Backup restore's accept filter is now `.json` instead of the text picker's `.md,.txt`. Picker exceptions are caught and shown, and **Connect Google** now surfaces API errors (e.g. "not configured") instead of doing nothing. **Why:** `file_picker` on Flutter web may not open at all — the app already documented this for Create Idea (BUG.065) but the settings pickers still used the plugin, and their try/catch started only after picking, so failures were silent. A paid-instance admin (Site 90) saw visible Upload buttons that appeared dead. **What the user now sees:** clicking Upload opens the OS file chooser; errors appear as messages. **Migration/configuration:** none; rebuild the web bundle (`scripts/build_web.sh`). **Verification:** `flutter analyze` clean; new `upload_picker_test` (accept-string building, FileReader shape decoding); full `flutter test` green; full Python suite before merge (Flutter-only slice, no Python code changes). Manual browser check recommended on next deploy: open Admin → Branding as the Site 90 instance admin and confirm each Upload button opens the chooser.
+
+---
+
 ## v0.131.11 — 2026-12-11
 
 ### Bug fixes

@@ -5,8 +5,8 @@ import 'package:file_picker/file_picker.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/app_shell.dart';
-import '../ideas/upload_picker_stub.dart'
-    if (dart.library.html) '../ideas/upload_picker_web.dart';
+import '../../core/utils/upload_picker_stub.dart'
+    if (dart.library.html) '../../core/utils/upload_picker_web.dart';
 import 'admin_repository.dart';
 
 /// Backup & Restore admin page. Site admins manage site-wide backups;
@@ -184,7 +184,10 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     List<int>? bytes;
     String name = '';
     if (kIsWeb) {
-      final picked = await pickTextFile();
+      // Backup bundles are JSON — accept must say so (BUG.104).
+      final picked = await pickUploadFile(
+        accept: acceptForExtensions(['json']),
+      );
       bytes = picked?.bytes;
       name = picked?.name ?? '';
     } else {
