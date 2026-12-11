@@ -1,13 +1,33 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/utils/upload_picker_stub.dart'
+    if (dart.library.html) '../../core/utils/upload_picker_web.dart';
 import '../../core/widgets/app_shell.dart';
 import '../admin/admin_repository.dart';
 import 'oauth_linking_stub.dart'
     if (dart.library.html) 'oauth_linking_web.dart';
+
+/// Pick a file for upload. On web this uses the browser-native input:
+/// file_picker may not even open there, which made these buttons look
+/// dead (BUG.104). Picker errors propagate to the caller's try/catch.
+Future<PickedUpload?> _pickUpload(List<String> extensions) async {
+  if (kIsWeb) {
+    return pickUploadFile(accept: acceptForExtensions(extensions));
+  }
+  final result = await FilePicker.platform.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: extensions,
+    withData: true,
+  );
+  final file = result == null || result.files.isEmpty ? null : result.files.first;
+  if (file == null || file.bytes == null) return null;
+  return PickedUpload(file.name, file.bytes!);
+}
 
 const _providers = ['ollama', 'openai', 'anthropic', 'gemini', 'opencode'];
 const _stages = ['SPARK', 'SCOPE', 'MAP', 'SHIP', 'SCALE'];
@@ -1141,15 +1161,19 @@ class _GuidesTabState extends ConsumerState<_GuidesTab> {
   bool _uploading = false;
 
   Future<void> _upload() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['md'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
-    if (file.bytes == null) return;
-    if (file.size > 10 * 1024 * 1024) {
+    PickedUpload? file;
+    try {
+      file = await _pickUpload(['md']);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not open the file picker: $e')));
+      }
+      return;
+    }
+    if (file == null) return;
+    if (file.bytes.length > 10 * 1024 * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('File too large (max 10 MB)')),
@@ -1163,7 +1187,7 @@ class _GuidesTabState extends ConsumerState<_GuidesTab> {
           .read(apiClientProvider)
           .postMultipart(
             '/api/v1/instances/${widget.instanceId}/guides',
-            bytes: file.bytes!,
+            bytes: file.bytes,
             filename: file.name,
           );
       if (mounted) {
@@ -1241,19 +1265,22 @@ class _BrandingTabState extends ConsumerState<_BrandingTab> {
   }
 
   Future<void> _upload(String field, List<String> extensions) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: extensions,
-      withData: true,
-    );
-    final file = result?.files.single;
-    if (file == null || file.bytes == null) return;
+    PickedUpload? file;
+    try {
+      file = await _pickUpload(extensions);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _message = 'Could not open the file picker: $e');
+      }
+      return;
+    }
+    if (file == null) return;
     try {
       await ref
           .read(apiClientProvider)
           .postMultipart(
             '/api/v1/instances/${widget.instanceId}/branding',
-            bytes: file.bytes!,
+            bytes: file.bytes,
             filename: file.name,
             field: field,
           );
@@ -1265,19 +1292,22 @@ class _BrandingTabState extends ConsumerState<_BrandingTab> {
   }
 
   Future<void> _uploadGuide() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['md'],
-      withData: true,
-    );
-    final file = result?.files.single;
-    if (file == null || file.bytes == null) return;
+    PickedUpload? file;
+    try {
+      file = await _pickUpload(['md']);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _message = 'Could not open the file picker: $e');
+      }
+      return;
+    }
+    if (file == null) return;
     try {
       await ref
           .read(apiClientProvider)
           .postMultipart(
             '/api/v1/instances/${widget.instanceId}/design-guide',
-            bytes: file.bytes!,
+            bytes: file.bytes,
             filename: file.name,
           );
       if (mounted) setState(() => _message = 'Design guide uploaded.');
@@ -1379,7 +1409,18 @@ class _ConnectedAccountsTabState extends ConsumerState<_ConnectedAccountsTab> {
 
   Future<void> _connectGoogle() async {
     final repo = ref.read(adminRepositoryProvider);
-    final authUrl = await repo.oauthStartUrl('google', widget.instanceId);
+    String authUrl;
+    try {
+      authUrl = await repo.oauthStartUrl('google', widget.instanceId);
+    } catch (e) {
+      // e.g. no client ID saved yet: the API 400s with "not configured".
+      // Surface it instead of leaving the button apparently dead (BUG.104).
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not start Google sign-in: $e')));
+      return;
+    }
     if (!mounted) return;
     if (authUrl.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(

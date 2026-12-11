@@ -1,9 +1,12 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/utils/upload_picker_stub.dart'
+    if (dart.library.html) '../../core/utils/upload_picker_web.dart';
 import '../../core/widgets/app_shell.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
@@ -63,17 +66,35 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Future<void> _uploadAvatar() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
-      withData: true,
-    );
-    final file = result?.files.single;
-    if (file == null || file.bytes == null) return;
+    // Native browser input on web (BUG.104); picker errors surface.
+    PickedUpload? file;
+    try {
+      if (kIsWeb) {
+        file = await pickUploadFile(
+          accept: acceptForExtensions(['png', 'jpg', 'jpeg', 'webp']),
+        );
+      } else {
+        final result = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
+          withData: true,
+        );
+        final picked = result == null || result.files.isEmpty
+            ? null
+            : result.files.first;
+        if (picked != null && picked.bytes != null) {
+          file = PickedUpload(picked.name, picked.bytes!);
+        }
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+      return;
+    }
+    if (file == null) return;
     try {
       final data = await ref.read(apiClientProvider).postMultipart(
             '/api/v1/me/avatar',
-            bytes: file.bytes!,
+            bytes: file.bytes,
             filename: file.name,
           ) as Map<String, dynamic>;
       final envelope = (data['data'] as Map?) ?? data;

@@ -4,10 +4,14 @@ import 'dart:html' as html;
 
 import 'upload_picker_stub.dart' show PickedUpload, decodeTextFileResult;
 
-/// Browser-native picker: file_picker cannot always supply bytes on web.
-Future<PickedUpload?> pickTextFile() async {
-  final input = html.FileUploadInputElement()
-    ..accept = '.md,.txt,text/markdown,text/plain';
+export 'upload_picker_stub.dart'
+    show PickedUpload, acceptForExtensions, decodeTextFileResult;
+
+/// Browser-native picker: file_picker cannot always supply bytes on web
+/// (and may not open at all — BUG.104). Drives a real file input so the
+/// OS chooser appears in direct response to the button tap.
+Future<PickedUpload?> pickUploadFile({required String accept}) async {
+  final input = html.FileUploadInputElement()..accept = accept;
   html.document.body?.append(input);
   input.click();
 
@@ -33,3 +37,7 @@ Future<PickedUpload?> pickTextFile() async {
   });
   return completer.future;
 }
+
+/// Convenience wrapper for plain-text uploads (.md/.txt).
+Future<PickedUpload?> pickTextFile() =>
+    pickUploadFile(accept: '.md,.txt,text/markdown,text/plain');

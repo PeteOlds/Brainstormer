@@ -8,7 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/app_shell.dart';
 import 'ideas_controller.dart';
-import 'upload_picker_stub.dart' if (dart.library.html) 'upload_picker_web.dart';
+import '../../core/utils/upload_picker_stub.dart'
+    if (dart.library.html) '../../core/utils/upload_picker_web.dart';
 
 /// Create a new idea manually (title + content) or by uploading a
 /// markdown/text file.  BUG.034 / BUG.035.
