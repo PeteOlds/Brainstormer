@@ -344,6 +344,10 @@ def test_guided_refine_start_asks_first_question(admin_client, app):
     # Prose mode: no JSON forcing, guided system prompt in play.
     assert mock_gen.call_args.kwargs["json_mode"] is False
     assert "ONE focused analytical question" in mock_gen.call_args.kwargs["system"]
+    # BUG.103: plain-language rules must reach the model.
+    assert "Never reference internal labels" in mock_gen.call_args.kwargs["system"]
+    assert "US-01/US1" in mock_gen.call_args.kwargs["system"]
+    assert "explain it in the same sentence" in mock_gen.call_args.kwargs["system"]
     with app.app_context():
         from app.models import ActionType, SecondaryActionResult
 

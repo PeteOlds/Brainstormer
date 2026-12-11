@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.14 — 2026-12-11
+
+### Bug fixes
+
+- **BUG.103 — Guided Refine questions are relevant and understandable.** **What changed:** the `refine_chat` system prompt now requires plain, everyday language; bans references to internal labels from the context (`US-01`/`US1`, `AC-01`/`AC1`, IDEA numbers, stage names) in favour of describing the capability in words; and requires any unavoidable technical term to be explained in the same sentence (e.g. "code smells — repeated messy patterns in code that slow down future changes"), with questions aimed at user, pain, evidence and willingness to pay rather than implementation. **Why:** questions on IDEA-11233 referenced `US2`/`US3` and asked about unexplained "code smells" — the context injects the user-stories document verbatim and the prompt had no plain-language rule. **What the user now sees:** one focused plain-language question at a time, grounded in the idea. **Migration/configuration:** none (prompt-template change only; template changes reload live). **Verification:** chat integration test now asserts the plain-language rules reach the system prompt; a live guided-refine probe against IDEA-11233 (real local model, fresh session) asked about prioritising vulnerabilities/performance for security teams and then about teams with no security staff — no internal labels, no unexplained jargon. Full Python suite before merge.
+
+---
+
 ## v0.131.13 — 2026-12-11
 
 ### Bug fixes
