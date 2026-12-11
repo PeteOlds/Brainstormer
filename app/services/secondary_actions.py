@@ -44,6 +44,7 @@ ACTION_REGISTRY = [
         "description": "Identify direct and indirect competitors (global and local), key differentiators, and barriers to entry.",
         "template": "competitors",
         "category": "analysis",
+        "group": "Market & Competition",
         "done_label": "Analyzed",
     },
     {
@@ -52,6 +53,7 @@ ACTION_REGISTRY = [
         "description": "Score technical and market feasibility from 1–10 with reasoning and a verdict.",
         "template": "feasibility",
         "category": "analysis",
+        "group": "Internal Capability & Business Model Viability",
         "done_label": "Scored",
     },
     {
@@ -60,6 +62,7 @@ ACTION_REGISTRY = [
         "description": "Porter's Five Forces: rivalry, substitutes, entrants, buyers, suppliers, plus risks and recommendations.",
         "template": "forces",
         "category": "analysis",
+        "group": "Market & Competition",
         "done_label": "Assessed",
     },
     {
@@ -68,6 +71,7 @@ ACTION_REGISTRY = [
         "description": "Macro-environment scan: political, economic, social, technological, environmental, legal, plus opportunities, threats and recommendations.",
         "template": "pestel",
         "category": "analysis",
+        "group": "Market & Competition",
         "done_label": "Scanned",
     },
     {
@@ -101,6 +105,7 @@ ACTION_REGISTRY = [
         "description": "3Cs Strategic Analysis: Customer, Competitor, Company — find strategic sweet spot and prioritized recommendations.",
         "template": "three_cs",
         "category": "analysis",
+        "group": "Market & Competition",
         "done_label": "Analyzed",
     },
     {
@@ -109,6 +114,7 @@ ACTION_REGISTRY = [
         "description": "TAM/SAM/SOM with top-down and bottom-up formulas, filtering criteria, and key risk assumptions.",
         "template": "market_sizing",
         "category": "analysis",
+        "group": "Market & Competition",
         "done_label": "Sized",
     },
     {
@@ -135,6 +141,7 @@ ACTION_REGISTRY = [
         "description": "Lean Startup experiment roadmap: risk-ranked assumptions, formal hypotheses, low-cost experiments, phased roadmap with pivot/persevere gates.",
         "template": "hypothesis_test",
         "category": "analysis",
+        "group": "Internal Capability & Business Model Viability",
         "done_label": "Designed",
     },
     {
@@ -143,6 +150,7 @@ ACTION_REGISTRY = [
         "description": "Go-To-Market execution: segmentation, positioning, pricing, channels, launch plan, AARRR metrics — phased roadmap with owners and timelines.",
         "template": "gtm_strategy",
         "category": "analysis",
+        "group": "Market & Competition",
         "done_label": "Planned",
     },
     {
@@ -160,6 +168,7 @@ ACTION_REGISTRY = [
         "description": "Reverse-engineer guaranteed failure and audit how closely the idea triggers each trap.",
         "template": "inversion",
         "category": "analysis",
+        "group": "Negative & Risk",
         "done_label": "Audited",
     },
     {
@@ -168,6 +177,7 @@ ACTION_REGISTRY = [
         "description": "Customer discovery critique: hidden assumptions, past-tense interview script and signal vs noise rubric.",
         "template": "mom_test",
         "category": "analysis",
+        "group": "Idea Refinement & Definition",
         "done_label": "Critiqued",
     },
     {
@@ -224,6 +234,14 @@ ACTION_REGISTRY = [
         "done_label": "Built",
     },
 ]
+
+# Canonical Analysis-tab/selection-button group order (BUG.102).
+ANALYSIS_GROUPS = (
+    "Idea Refinement & Definition",
+    "Internal Capability & Business Model Viability",
+    "Market & Competition",
+    "Negative & Risk",
+)
 
 _ACTION_INDEX = {entry["key"]: entry for entry in ACTION_REGISTRY}
 

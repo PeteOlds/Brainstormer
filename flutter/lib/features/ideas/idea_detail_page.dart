@@ -91,6 +91,76 @@ String similarIdeaSubtitle(Map<String, dynamic> row) {
   return summary.isNotEmpty ? '$summary\n$match' : match;
 }
 
+/// Canonical grouping order for secondary analyses (BUG.102), shared by
+/// the selection buttons and the Analysis results tab. Mirrors
+/// `ANALYSIS_GROUPS` in `app/services/secondary_actions.py`.
+const analysisGroupOrder = <String>[
+  'Idea Refinement & Definition',
+  'Internal Capability & Business Model Viability',
+  'Market & Competition',
+  'Negative & Risk',
+];
+
+/// Fallback groups by action key, for payloads/results that carry no
+/// registry `group` (e.g. stored ActionResults). Mirrors the registry.
+const analysisGroupFallbacks = <String, String>{
+  'REFINE': 'Idea Refinement & Definition',
+  'USER_STORIES': 'Idea Refinement & Definition',
+  'VALUE_PROPOSITION_CANVAS': 'Idea Refinement & Definition',
+  'MOM_TEST': 'Idea Refinement & Definition',
+  'VRIO': 'Internal Capability & Business Model Viability',
+  'BUSINESS_MODEL_CANVAS': 'Internal Capability & Business Model Viability',
+  'UNIT_ECONOMICS': 'Internal Capability & Business Model Viability',
+  'SWOT': 'Internal Capability & Business Model Viability',
+  'FEASIBILITY_SCORE': 'Internal Capability & Business Model Viability',
+  'HYPOTHESIS_TEST': 'Internal Capability & Business Model Viability',
+  'COMPETITORS': 'Market & Competition',
+  'FIVE_FORCES': 'Market & Competition',
+  'PESTEL': 'Market & Competition',
+  'MARKET_SIZING': 'Market & Competition',
+  'GTM_STRATEGY': 'Market & Competition',
+  'THREE_CS': 'Market & Competition',
+  'PRE_MORTEM': 'Negative & Risk',
+  'REGULATORY': 'Negative & Risk',
+  'RISK_REGISTER': 'Negative & Risk',
+  'INVERSION': 'Negative & Risk',
+};
+
+/// Groups [items] by analysis group: the explicit [groupOf] value (the
+/// registry group carried by the actions payload) wins, then the
+/// fallback map, then 'Other analyses'. Within-group order is preserved.
+Map<String, List<T>> groupAnalysisActions<T>(
+  Iterable<T> items, {
+  required String Function(T) keyOf,
+  required String? Function(T) groupOf,
+}) {
+  final grouped = <String, List<T>>{};
+  for (final item in items) {
+    final group =
+        groupOf(item) ??
+        analysisGroupFallbacks[keyOf(item)] ??
+        'Other analyses';
+    grouped.putIfAbsent(group, () => <T>[]).add(item);
+  }
+  return grouped;
+}
+
+/// Present groups in canonical order, 'Other analyses' last.
+List<String> orderedAnalysisGroups(Iterable<String> present) {
+  final set = present.toSet();
+  return [
+    for (final group in analysisGroupOrder)
+      if (set.contains(group)) group,
+    if (set.contains('Other analyses')) 'Other analyses',
+    // Unknown future groups keep their relative order rather than vanishing.
+    for (final group in present)
+      if (!analysisGroupOrder.contains(group) &&
+          group != 'Other analyses' &&
+          set.remove(group))
+        group,
+  ];
+}
+
 /// Stateful widget that manages its own TabController so tab selection
 /// persists across detail provider rebuilds.
 /// Shared heading shown at the top of every idea tab.
@@ -2707,21 +2777,12 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     if (analysisActions.isEmpty) {
       return const Center(child: Text('No analyses yet.'));
     }
-    final groupedActions = <String, List<ActionResult>>{};
-    for (final action in analysisActions) {
-      final group = _analysisGroups[action.actionType] ?? 'Other analyses';
-      groupedActions.putIfAbsent(group, () => <ActionResult>[]).add(action);
-    }
-    final orderedGroups = <String>[
-      for (final group
-          in const [
-            'Idea Refinement & Definition',
-            'Internal Capability & Business Model Viability',
-            'Negative & Risk',
-          ])
-        if (groupedActions.containsKey(group)) group,
-      if (groupedActions.containsKey('Other analyses')) 'Other analyses',
-    ];
+    final groupedActions = groupAnalysisActions<ActionResult>(
+      analysisActions,
+      keyOf: (a) => a.actionType,
+      groupOf: (_) => null,
+    );
+    final orderedGroups = orderedAnalysisGroups(groupedActions.keys);
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -3094,6 +3155,13 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         final analysisActions = actions
             .where((a) => !lifecycleKeys.contains(a['key']))
             .toList();
+        final groupedAnalysis = groupAnalysisActions<Map<String, dynamic>>(
+          analysisActions,
+          keyOf: (a) => (a['key'] ?? '').toString(),
+          groupOf: (a) => (a['group'] ?? '').toString().isEmpty
+              ? null
+              : (a['group'] ?? '').toString(),
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -3119,17 +3187,15 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
               ),
               const SizedBox(height: AppSpacing.md),
             ],
-            if (analysisActions.isNotEmpty) ...[
-              Text(
-                'Secondary analysis',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
+            // Grouped exactly like the Analysis results tab (BUG.102).
+            for (final group in orderedAnalysisGroups(groupedAnalysis.keys)) ...[
+              Text(group, style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: AppSpacing.xs),
               Wrap(
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.sm,
                 children: [
-                  for (final action in analysisActions)
+                  for (final action in groupedAnalysis[group] ?? const [])
                     OutlinedButton(
                       key: Key('idea_action_${action['key']}'),
                       onPressed: () => _runAction(
@@ -3142,6 +3208,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                     ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.md),
             ],
           ],
         );
@@ -3548,22 +3615,6 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     'DESIGN_DOC': 'Design',
     'BUILD_CODE': 'Build',
     'REFINE': 'Refine',
-  };
-
-  /// Grouping for the secondary analysis list, per the REQ.103-REQ.107
-  /// batch groupings (Idea Refinement & Definition, Internal Capability &
-  /// Business Model Viability, Negative & Risk).
-  static const Map<String, String> _analysisGroups = <String, String>{
-    'REFINE': 'Idea Refinement & Definition',
-    'USER_STORIES': 'Idea Refinement & Definition',
-    'VALUE_PROPOSITION_CANVAS': 'Idea Refinement & Definition',
-    'VRIO': 'Internal Capability & Business Model Viability',
-    'BUSINESS_MODEL_CANVAS': 'Internal Capability & Business Model Viability',
-    'UNIT_ECONOMICS': 'Internal Capability & Business Model Viability',
-    'SWOT': 'Internal Capability & Business Model Viability',
-    'PRE_MORTEM': 'Negative & Risk',
-    'REGULATORY': 'Negative & Risk',
-    'RISK_REGISTER': 'Negative & Risk',
   };
 
   String _analysisSummary(Map<String, dynamic>? output) {

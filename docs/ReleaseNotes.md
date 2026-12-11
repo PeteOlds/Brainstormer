@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.15 — 2026-12-11
+
+### Features
+
+- **BUG.102 — Secondary analysis buttons are grouped.** **What changed:** the *Secondary analysis* selection buttons on the Idea tab now render under the same group headers, in the same order, as the Analysis results tab — *Idea Refinement & Definition*, *Internal Capability & Business Model Viability*, *Market & Competition* (new), *Negative & Risk*, then *Other analyses*. Every selectable analysis action now carries a registry `group` (Competitors, Five Forces, PESTEL, Market Sizing, GTM Strategy and 3Cs → Market & Competition; Feasibility Score and Hypothesis Test → Capability; Mom Test → Refinement; Inversion → Negative & Risk; canonical order exported as `ANALYSIS_GROUPS`), and Flutter uses one shared grouping helper on both surfaces (payload `group` first, fallback map for stored results). **Why:** grouping previously applied only to results; the action registry also left 10 actions ungrouped, and the results tab used a separate incomplete hardcoded map. **What the user now sees:** grouped buttons matching the grouped results, including the new Market & Competition section. **Migration/configuration:** none. **Verification:** backend registry tests (all-action assignments + ratchet that every selectable analysis action is grouped; BUILD_REVIEW exempt as lifecycle-routed); Flutter `analysis_grouping_test` (payload-wins, fallback, Other, canonical order); `flutter analyze` clean; full test suites before merge. This closes the BUG.101–105 batch.
+
+---
+
 ## v0.131.14 — 2026-12-11
 
 ### Bug fixes
