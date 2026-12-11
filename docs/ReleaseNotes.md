@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.13 — 2026-12-11
+
+### Bug fixes
+
+- **BUG.105 — User stories render readably.** **What changed:** both the Analysis-tab renderer (`resultToMarkdown`) and the stored `USER_STORIES` document (`stories_markdown`) now render each story as `US-01: <Title>`, a single *As a … I want to …, so that ….* sentence, then `Acceptance Criteria:` with `- AC-01: Given … When … Then …` lines, separated from the next story by a blank line. The user-stories prompt no longer asks for the redundant `number` field or AC labels (the renderer numbers them). **Why:** the generic field renderer dumped `Id:`/`Number:`/`Title:` lines with the first field as the headline, while the document renderer used a different `**US1:**` format — neither was Gherkin-readable, and they disagreed with each other. **What the user now sees:** clean, scannable stories in the Analysis tab, the document view and exports — including historical results such as IDEA-11233, with no rerun needed. **Migration/configuration:** none. **Verification:** backend `stories_markdown` tests and `test_user_stories` document/context tests updated to the new format; Flutter `result_markdown_test` BUG.105 case using the IDEA-11233 sample; `flutter analyze` clean; full test suites before merge.
+
+---
+
 ## v0.131.12 — 2026-12-11
 
 ### Bug fixes

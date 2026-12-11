@@ -34,11 +34,84 @@ String resultToMarkdown(Map<String, dynamic>? output) {
   final buffer = StringBuffer();
   for (final entry in output.entries) {
     if (entry.value == null) continue;
+    // User stories get the BUG.105 format (mirrors the backend
+    // stories_markdown document renderer), not the generic field dump.
+    if (entry.key == 'stories' && entry.value is List) {
+      _writeStories(buffer, entry.value as List);
+      buffer.writeln();
+      continue;
+    }
     buffer.writeln('## ${_labelFor(entry.key)}');
     _writeValue(buffer, entry.value, 0);
     buffer.writeln();
   }
   return buffer.toString().trim();
+}
+
+/// Renders `{'stories': [...]}` as readable Gherkin stories:
+///
+/// US-01: Vulnerability Scanning
+/// As a Security Team Lead, I want to scan …, so that ….
+///
+/// Acceptance Criteria:
+/// - AC-01: Given … When … Then …
+///
+/// Stories are separated by a blank line.
+void _writeStories(StringBuffer buffer, List stories) {
+  buffer.writeln('## User stories');
+  buffer.writeln();
+  for (var i = 0; i < stories.length; i++) {
+    final raw = stories[i];
+    if (raw is! Map) continue;
+    final story = raw.map((k, v) => MapEntry(k.toString(), v));
+
+    String clean(Object? v) => (v ?? '').toString().trim().replaceAll(
+          RegExp(r'\.+$'),
+          '',
+        ).trim();
+    int numberFor(Map<String, dynamic> s, int fallback) {
+      for (final key in ['id', 'number']) {
+        final m = RegExp(r'\d+').firstMatch('${s[key] ?? ''}');
+        if (m != null) return int.parse(m.group(0)!);
+      }
+      return fallback;
+    }
+
+    final title = clean(story['title']);
+    final heading = 'US-${numberFor(story, i + 1).toString().padLeft(2, '0')}';
+    buffer.writeln(title.isNotEmpty ? '$heading: $title' : heading);
+
+    final asA = clean(story['as_a']).replaceFirst(
+      RegExp(r'^as\s+an?\s+', caseSensitive: false),
+      '',
+    );
+    final iWant = clean(story['i_want']).replaceFirst(
+      RegExp(r'^to\s+', caseSensitive: false),
+      '',
+    );
+    final soThat = clean(story['so_that']);
+    final parts = <String>[
+      if (asA.isNotEmpty) 'As a $asA',
+      if (iWant.isNotEmpty) 'I want to $iWant',
+      if (soThat.isNotEmpty) 'so that $soThat',
+    ];
+    if (parts.isNotEmpty) buffer.writeln('${parts.join(', ')}.');
+
+    final criteria = story['acceptance_criteria'];
+    if (criteria is List && criteria.isNotEmpty) {
+      buffer.writeln();
+      buffer.writeln('Acceptance Criteria:');
+      for (var j = 0; j < criteria.length; j++) {
+        var text = '${criteria[j]}'.trim();
+        text = text.replaceFirst(
+          RegExp(r'^AC[-\s]?\d+\s*:\s*', caseSensitive: false),
+          '',
+        );
+        buffer.writeln('- AC-${(j + 1).toString().padLeft(2, '0')}: $text');
+      }
+    }
+    buffer.writeln();
+  }
 }
 
 String _labelFor(String key) =>

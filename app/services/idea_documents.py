@@ -118,29 +118,62 @@ def seed_documents(idea: Any, runbook: dict | None = None) -> int:
 
 
 def stories_markdown(result_data: dict) -> str:
-    """Render stored user stories as reviewable Markdown."""
+    """Render stored user stories as reviewable Markdown (BUG.105).
+
+    Format per story, separated by a blank line::
+
+        US-01: Vulnerability Scanning
+        As a Security Team Lead, I want to scan …, so that ….
+
+        Acceptance Criteria:
+        - AC-01: Given … When … Then …
+
+    The Flutter Analysis-tab renderer mirrors this exactly.
+    """
     import re
 
+    def clean(value: Any) -> str:
+        return str(value or "").strip().rstrip(".").strip()
+
+    def story_number(story: dict, fallback: int) -> int:
+        for key in ("id", "number"):
+            digits = re.search(r"\d+", str(story.get(key) or ""))
+            if digits:
+                return int(digits.group(0))
+        return fallback
+
+    def story_sentence(story: dict) -> str:
+        as_a = re.sub(r"^as\s+an?\s+", "", clean(story.get("as_a")), flags=re.I)
+        i_want = re.sub(r"^to\s+", "", clean(story.get("i_want")), flags=re.I)
+        parts = []
+        if as_a:
+            parts.append(f"As a {as_a}")
+        if i_want:
+            parts.append(f"I want to {i_want}")
+        so_that = clean(story.get("so_that"))
+        if so_that:
+            parts.append(f"so that {so_that}")
+        return ", ".join(parts) + "." if parts else ""
+
     lines = ["# User stories", ""]
-    for story in (result_data or {}).get("stories") or []:
+    for position, story in enumerate((result_data or {}).get("stories") or [], 1):
         if not isinstance(story, dict):
             continue
-        number = str(story.get("number") or "").strip()
-        if not number:
-            digits = re.search(r"\d+", str(story.get("id") or ""))
-            number = f"US{int(digits.group(0))}" if digits else "US?"
-        lines += [
-            f"**{number}:** **As a** {story.get('as_a', '')}  ",
-            f"**I want to** {story.get('i_want', '')}  ",
-            f"**so that** {story.get('so_that', '')}.",
-            "",
-        ]
-        for index, criterion in enumerate(story.get("acceptance_criteria") or [], 1):
-            text = str(criterion).strip()
-            label_match = re.match(r"^AC\d+\s*:\s*", text, re.IGNORECASE)
-            if label_match:
-                text = text[label_match.end() :]
-            lines.append(f"- **AC{index}:** {text}")
+        title = clean(story.get("title"))
+        heading = f"US-{story_number(story, position):02d}"
+        lines.append(f"{heading}: {title}" if title else heading)
+        sentence = story_sentence(story)
+        if sentence:
+            lines.append(sentence)
+        criteria = story.get("acceptance_criteria") or []
+        if criteria:
+            lines += ["", "Acceptance Criteria:"]
+            for index, criterion in enumerate(criteria, 1):
+                text = str(criterion).strip()
+                label_match = re.match(r"^AC[-\s]?\d+\s*:\s*", text, re.I)
+                if label_match:
+                    text = text[label_match.end() :]
+                lines.append(f"- AC-{index:02d}: {text}")
         lines.append("")
     return "\n".join(lines).strip()
 
