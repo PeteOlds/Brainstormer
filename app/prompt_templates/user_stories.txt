@@ -8,7 +8,7 @@ ${SUPPORTING_MATERIAL}
 # INSTRUCTIONS
 1. Produce 6-12 user stories covering the core happy path, key edge cases and one failure path.
 2. Use IDs US-01, US-02, ... in order.
-3. Write each acceptance criterion as a single Given/When/Then sentence, labelled AC1, AC2 and so on within each story.
+3. Write each acceptance criterion as a single Given/When/Then sentence, with no AC label of its own — the renderer adds AC-01, AC-02 numbering.
 4. Output STRICTLY a valid JSON object matching the schema below. No markdown wrappers or commentary.
 
 ### OUTPUT JSON SCHEMA:
@@ -16,7 +16,6 @@ ${SUPPORTING_MATERIAL}
   "stories": [
     {
       "id": "US-01",
-      "number": "US1",
       "title": "short title",
       "as_a": "role",
       "i_want": "capability",

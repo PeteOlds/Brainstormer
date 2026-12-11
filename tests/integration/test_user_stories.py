@@ -53,8 +53,8 @@ def test_action_stores_versioned_document_and_context(celery_app):
         doc = IdeaDocument.query.filter_by(
             idea_id=idea_id, kind="USER_STORIES", is_current=True
         ).one()
-        assert "**US1:**" in doc.content["markdown"]
+        assert "US-01: See ideas" in doc.content["markdown"]
         assert doc.content["stories"][0]["id"] == "US-01"
         context = build_idea_context(db.session.get(Idea, idea_id))
         assert "User Stories (acceptance criteria)" in context
-        assert "**US1:**" in context
+        assert "US-01: See ideas" in context

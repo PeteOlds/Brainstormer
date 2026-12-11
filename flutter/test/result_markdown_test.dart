@@ -48,5 +48,55 @@ void main() {
     test('handles empty output', () {
       expect(resultToMarkdown(null), 'No content.');
     });
+
+    test('renders user stories in US-XX/AC-XX format (BUG.105)', () {
+      final md = resultToMarkdown({
+        'stories': [
+          {
+            'id': 'US-01',
+            'number': 'US1',
+            'title': 'Vulnerability Scanning',
+            'as_a': 'Security Team Lead',
+            'i_want': 'To automatically scan my codebase for known vulnerabilities',
+            'so_that': 'I can prioritize remediation efforts and reduce security risks.',
+            'acceptance_criteria': [
+              'Given a codebase is uploaded when scanning runs then vulnerabilities are listed',
+              'AC2: Given a critical CVE exists when scanning runs then it is rated critical',
+            ],
+          },
+          {
+            'id': 'US-02',
+            'title': 'Technical Health Report Generation',
+            'as_a': 'DevOps Engineer',
+            'i_want': 'To receive a detailed technical health report',
+            'so_that': 'I can understand overall quality',
+            'acceptance_criteria': [
+              'Given a scan completes when I open the report then scores are shown',
+            ],
+          },
+        ],
+      });
+      expect(md, contains('US-01: Vulnerability Scanning'));
+      expect(
+        md,
+        contains(
+          'As a Security Team Lead, I want to automatically scan my codebase '
+          'for known vulnerabilities, so that I can prioritize remediation '
+          'efforts and reduce security risks.',
+        ),
+      );
+      expect(md, contains('Acceptance Criteria:'));
+      expect(
+        md,
+        contains('- AC-01: Given a codebase is uploaded when scanning runs'),
+      );
+      expect(md, contains('- AC-02: Given a critical CVE exists'));
+      expect(md, contains('US-02: Technical Health Report Generation'));
+      // Stories separated by a blank line; no raw field dump.
+      expect(md, contains('\n\nUS-02:'));
+      expect(md, isNot(contains('Id: US-01')));
+      expect(md, isNot(contains('Number: US1')));
+      expect(md, isNot(contains('Title: Vulnerability')));
+    });
   });
 }
