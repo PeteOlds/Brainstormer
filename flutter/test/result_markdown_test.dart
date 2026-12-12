@@ -98,5 +98,43 @@ void main() {
       expect(md, isNot(contains('Number: US1')));
       expect(md, isNot(contains('Title: Vulnerability')));
     });
+
+    test('renders structured Brief functional requirements (BUG.108)', () {
+      final md = resultToMarkdown({
+        'executive_summary': 'A clear problem for busy teams.',
+        'user_personas': ['Busy founder: needs weekly reports'],
+        'product_scope': {
+          'must_have': ['Dashboard'],
+          'nice_to_have': ['Exports'],
+        },
+        'functional_requirements': [
+          {
+            'id': 'FR-01',
+            'title': 'Weekly report',
+            'description': 'Users generate a weekly report.',
+            'acceptance_criteria': [
+              'Given data When scheduled Then a report is sent',
+            ],
+          },
+          {
+            'id': 'FR-02',
+            'title': 'CSV export',
+            'description': 'Users export results as CSV.',
+            'acceptance_criteria': [],
+          },
+        ],
+      });
+      expect(md, contains('## Functional Requirements'));
+      expect(md, contains('FR-01: Weekly report'));
+      expect(md, contains('Users generate a weekly report.'));
+      expect(
+        md,
+        contains('- AC-01: Given data When scheduled Then a report is sent'),
+      );
+      expect(md, contains('FR-02: CSV export'));
+      expect(md, contains('## Product scope'));
+      expect(md, contains('Must Have:'));
+      expect(md, contains('Dashboard'));
+    });
   });
 }

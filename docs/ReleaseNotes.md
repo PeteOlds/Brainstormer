@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.19 — 2026-12-12
+
+### Features
+
+- **BUG.108 — Brief matches the User Stories format.** **What changed:** the PRD (Brief) output is restructured from seven prose paragraphs into the User Stories shape: `user_personas`, non-functional requirements, UX guidelines and assumptions/risks are bullet lists; `product_scope` splits into must-have/nice-to-have; `functional_requirements` are typed items (`FR-01: Title`, description, `AC-01` Given/When/Then criteria) rendered in the same readable format as user stories in the Brief dialog and Copy MD. The prompt template now asks for this schema, and validators coerce legacy string shapes so older model replies still validate. Design record: `docs/design/BUG.108-brief-format.md`. **Why:** prose walls were unreadable next to the formatted User Stories (BUG.105). **What the user now sees:** structured, scannable Briefs on rerun; historical briefs keep rendering unchanged. **Migration/configuration:** none (JSON result shape only; no DB migration). **Verification:** schema tests (new shape validates, legacy strings coerce incl. digit-leading text like "2FA…"); Flutter renderer tests (FR-XX/AC-XX output, scope subheads); `flutter analyze` clean; full test suites before merge. A live PRD rerun probe against the local model is recorded in the PR.
+
+---
+
 ## v0.131.18 — 2026-12-12
 
 ### Bug fixes

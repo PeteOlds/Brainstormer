@@ -291,7 +291,17 @@ def artefact_text(action_type: str, result_data: dict) -> str:
         if isinstance(value, str) and value.strip():
             parts.append(value.strip())
         elif isinstance(value, list):
-            parts.extend(str(v) for v in value[:20] if v)
+            for item in value[:20]:
+                if isinstance(item, dict):
+                    # Structured items (e.g. PRD requirements, BUG.108):
+                    # join their text fields instead of str(dict).
+                    parts.extend(
+                        str(v) for v in item.values() if isinstance(v, str) and v
+                    )
+                    for crit in item.get("acceptance_criteria") or []:
+                        parts.append(str(crit))
+                elif item:
+                    parts.append(str(item))
         elif isinstance(value, dict):
             parts.extend(str(v) for v in list(value.values())[:20] if v)
     return "\n".join(parts)[:2000]

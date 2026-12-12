@@ -41,6 +41,17 @@ String resultToMarkdown(Map<String, dynamic>? output) {
       buffer.writeln();
       continue;
     }
+    // Functional requirements use the same FR-xx/AC-xx shape (BUG.108).
+    if (entry.key == 'functional_requirements' && entry.value is List) {
+      _writeStories(
+        buffer,
+        entry.value as List,
+        prefix: 'FR',
+        heading: 'Functional Requirements',
+      );
+      buffer.writeln();
+      continue;
+    }
     buffer.writeln('## ${_labelFor(entry.key)}');
     _writeValue(buffer, entry.value, 0);
     buffer.writeln();
@@ -56,9 +67,15 @@ String resultToMarkdown(Map<String, dynamic>? output) {
 /// Acceptance Criteria:
 /// - AC-01: Given … When … Then …
 ///
-/// Stories are separated by a blank line.
-void _writeStories(StringBuffer buffer, List stories) {
-  buffer.writeln('## User stories');
+/// Stories are separated by a blank line. Also renders structured
+/// functional requirements ([prefix] `FR`, BUG.108).
+void _writeStories(
+  StringBuffer buffer,
+  List stories, {
+  String prefix = 'US',
+  String heading = 'User stories',
+}) {
+  buffer.writeln('## $heading');
   buffer.writeln();
   for (var i = 0; i < stories.length; i++) {
     final raw = stories[i];
@@ -78,8 +95,11 @@ void _writeStories(StringBuffer buffer, List stories) {
     }
 
     final title = clean(story['title']);
-    final heading = 'US-${numberFor(story, i + 1).toString().padLeft(2, '0')}';
+    final heading =
+        '$prefix-${numberFor(story, i + 1).toString().padLeft(2, '0')}';
     buffer.writeln(title.isNotEmpty ? '$heading: $title' : heading);
+    final description = (story['description'] ?? '').toString().trim();
+    if (description.isNotEmpty) buffer.writeln(description);
 
     final asA = clean(story['as_a']).replaceFirst(
       RegExp(r'^as\s+an?\s+', caseSensitive: false),

@@ -1,7 +1,8 @@
 import json
+import re
 from enum import Enum
 from json import JSONDecodeError
-from typing import List, get_args, get_origin
+from typing import Any, List, get_args, get_origin
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
@@ -75,17 +76,151 @@ class PestelOutput(BaseModel):
     recommendations: List[str]
 
 
+def _flatten_bullet_item(item: Any) -> str:
+    """One bullet from a string, or a flattened dict (live models return
+    persona/requirement objects where strings were asked for — BUG.108
+    probe: `user_personas: [{Persona: …, …}]` failed List[str])."""
+    if isinstance(item, dict):
+        parts: List[str] = []
+        for v in item.values():
+            if isinstance(v, list):
+                parts.extend(str(x) for x in v if x)
+            elif v:
+                parts.append(str(v))
+        return ". ".join(parts).strip()
+    return str(item)
+
+
+def _coerce_bullets(value: Any) -> Any:
+    """Accept legacy prose strings where structured bullet lists are now
+    expected (BUG.108): split prose into cleaned bullet lines so a model
+    replying in the old shape still validates."""
+    if isinstance(value, list):
+        return [_flatten_bullet_item(item) for item in value]
+    if isinstance(value, str):
+        lines = []
+        for line in value.splitlines():
+            cleaned = re.sub(r"^\s*(?:[-•*]\s+|\d+[.)]\s+)", "", line).strip()
+            if cleaned:
+                lines.append(cleaned)
+        return lines or [value.strip()] if value.strip() else []
+    return value
+
+
+class PrdScope(BaseModel):
+    """MVP scope split, mirroring the User Stories readability goal."""
+
+    must_have: List[str] = Field(default_factory=list)
+    nice_to_have: List[str] = Field(default_factory=list)
+
+
+class PrdRequirement(BaseModel):
+    """One functional requirement — same shape as a UserStory (BUG.108)."""
+
+    id: str = ""
+    title: str = ""
+    description: str = ""
+    acceptance_criteria: List[str] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _alias_keys(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        out = dict(value)
+        aliases = {
+            "title": ("name", "heading", "requirement_title"),
+            "description": ("text", "body", "requirement", "detail", "details"),
+            "acceptance_criteria": ("criteria", "acceptanceCriteria"),
+            "id": ("number", "reference", "ref"),
+        }
+        for canonical, keys in aliases.items():
+            if not out.get(canonical):
+                for key in keys:
+                    if out.get(key):
+                        out[canonical] = out[key]
+                        break
+        return out
+
+    @field_validator("acceptance_criteria", mode="before")
+    @classmethod
+    def _coerce_criteria(cls, value: Any) -> Any:
+        return _coerce_bullets(value)
+
+
 class PrdOutput(BaseModel):
-    """PRD document — flat sections plus capped open-questions list."""
+    """PRD document — structured sections plus capped open questions.
+
+    BUG.108: sections are bullet lists / typed items (like User Stories)
+    instead of prose blobs. Legacy string shapes are coerced by the
+    validators below so older model replies still validate.
+    """
 
     executive_summary: str = Field(..., min_length=20)
-    user_personas: str = Field(..., min_length=20)
-    product_scope: str = Field(..., min_length=20)
-    functional_requirements: str = Field(..., min_length=20)
-    non_functional_requirements: str = Field(..., min_length=20)
-    ux_guidelines: str = Field(..., min_length=20)
-    assumptions_risks: str = Field(..., min_length=20)
+    user_personas: List[str] = Field(..., min_length=1)
+    product_scope: PrdScope = Field(default_factory=PrdScope)
+    functional_requirements: List[PrdRequirement] = Field(..., min_length=1)
+    non_functional_requirements: List[str] = Field(..., min_length=1)
+    ux_guidelines: List[str] = Field(..., min_length=1)
+    assumptions_risks: List[str] = Field(..., min_length=1)
     open_questions: List[str] = Field(default_factory=list, max_length=5)
+
+    @field_validator(
+        "user_personas",
+        "non_functional_requirements",
+        "ux_guidelines",
+        "assumptions_risks",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_bullet_fields(cls, value: Any) -> Any:
+        return _coerce_bullets(value)
+
+    @field_validator("product_scope", mode="before")
+    @classmethod
+    def _coerce_scope(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return {"must_have": _coerce_bullets(value), "nice_to_have": []}
+        if isinstance(value, dict):
+            lowered = {
+                str(k).lower().replace("-", "_").replace(" ", "_"): v
+                for k, v in value.items()
+            }
+            return {
+                "must_have": _coerce_bullets(
+                    lowered.get("must_have")
+                    or lowered.get("must")
+                    or lowered.get("mvp")
+                    or []
+                ),
+                "nice_to_have": _coerce_bullets(
+                    lowered.get("nice_to_have")
+                    or lowered.get("future")
+                    or lowered.get("later")
+                    or []
+                ),
+            }
+        return value
+
+    @field_validator("functional_requirements", mode="before")
+    @classmethod
+    def _coerce_requirements(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return [
+                {"title": "", "description": line, "acceptance_criteria": []}
+                for line in _coerce_bullets(value)
+            ]
+        if isinstance(value, list):
+            coerced = []
+            for item in value:
+                if isinstance(item, str):
+                    coerced.append(
+                        {"title": "", "description": item, "acceptance_criteria": []}
+                    )
+                else:
+                    coerced.append(item)
+            return coerced
+        return value
 
 
 class ScreenSpec(BaseModel):
