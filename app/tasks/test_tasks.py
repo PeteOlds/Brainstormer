@@ -1,6 +1,7 @@
 """Run a build's generated test suite and record the result on the Test tab."""
 
 import os
+import re
 import socket
 import subprocess
 import tempfile
@@ -44,6 +45,59 @@ def _skip_unrun(idea, message):
         idea_id=idea.id, source="build", status=TestStatus.NOT_RUN
     ).all():
         _update_row(row, TestStatus.SKIPPED, message)
+
+
+_API_CHECK_RE = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE)\s+(/[^\s\"')\]]*)", re.I)
+_EXPECTED_STATUS_RE = re.compile(
+    r"(?:returns?|expect(?:s|ed)?|status)\D{0,16}"
+    r"\b(200|201|204|301|302|400|401|403|404|422)\b",
+    re.I,
+)
+
+
+def _parse_api_check(name, description=""):
+    """(method, path, expected_status|None) named by a generated check.
+
+    BUG.107: checks are named freely by the model ("Backend API:
+    GET /api/sessions responds", "returns 201 on POST /items"), so
+    match method+path anywhere in name/description instead of an
+    exact name prefix. Path parameters (`<id>`, `{id}`, `:id`) are
+    substituted with a sample value `1`.
+    """
+    text = f"{name or ''} {description or ''}"
+    match = _API_CHECK_RE.search(text)
+    if not match:
+        return None
+    method = match.group(1).upper()
+    path = match.group(2).rstrip(".,;:")
+    path = re.sub(r"<[^>]+>|\{[^}]+\}|:[A-Za-z_]\w*", "1", path)
+    expected_match = _EXPECTED_STATUS_RE.search(text)
+    expected = int(expected_match.group(1)) if expected_match else None
+    return method, path, expected
+
+
+def _execute_api_check(app_url, method, path, expected=None):
+    """Fire one real HTTP request at the smoke app. Returns (ok, evidence)."""
+    url = app_url.rstrip("/") + (path or "/")
+    data = b"{}" if method in ("POST", "PUT", "PATCH") else None
+    req = urllib.request.Request(url, method=method, data=data)
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    try:
+        # URL is the supervised app on localhost, never tenant-supplied.
+        with urllib.request.urlopen(req, timeout=5) as res:  # nosec B310
+            status = res.status
+    except urllib.error.HTTPError as e:
+        status = e.code
+    except Exception:
+        return False, f"{method} {path} -> request failed (app not responding)"
+    if expected is not None:
+        ok = status == expected
+        evidence = f"{method} {path} -> {status} (expected {expected})"
+    else:
+        ok = status < 500
+        evidence = f"{method} {path} -> {status}"
+    return ok, evidence
 
 
 def _find_row(idea, predicate):
@@ -623,9 +677,32 @@ def run_idea_tests(
                 f"GET {app_url} -> {'ok' if ok else 'failed'}",
             )
 
-        # Route checks
+        # API checks (BUG.107): execute every generated check that names
+        # a method+path, matched anywhere in its name/description — the
+        # old exact-prefix match against regex-extracted routes silently
+        # skipped most checks ("Backend API: GET /api/sessions", …).
+        covered_routes = set()
+        executed = 0
+        for r in IdeaTest.query.filter_by(idea_id=idea.id, source="build").all():
+            if r.status != TestStatus.NOT_RUN:
+                continue
+            if selected and r not in selected:
+                continue
+            parsed = _parse_api_check(r.name, r.description or "")
+            if parsed is None or executed >= 20:
+                continue
+            method, path, expected = parsed
+            covered_routes.add((method, path))
+            executed += 1
+            if ready:
+                ok, evidence = _execute_api_check(app_url, method, path, expected)
+            else:
+                ok, evidence = False, f"{method} {path} -> app not ready"
+            _update_row(r, TestStatus.PASSED if ok else TestStatus.FAILED, evidence)
+
+        # Extracted routes with no named check still get a reachability
+        # probe against any still-unrun row that mentions the path.
         routes = []
-        # Re-derive routes from files in the build.
         try:
             from app.services.build_tests import _routes as _extract_routes
 
@@ -634,42 +711,24 @@ def run_idea_tests(
         except Exception:  # noqa: BLE001
             routes = []
         for method, path in routes[:6]:
-            row_name = (
-                f"{method} {path or '/'} responds"
-                if method == "GET"
-                else f"{method} {path} returns a valid response"
-            )
-            # Match by prefix since generated names vary slightly.
+            if (method.upper(), path or "/") in covered_routes:
+                continue
             row = None
             for r in IdeaTest.query.filter_by(idea_id=idea.id, source="build").all():
-                if (r.name or "").upper().startswith(f"{method} {path or '/'}"):
+                if r.status != TestStatus.NOT_RUN:
+                    continue
+                if (path or "/") in (r.name or ""):
                     row = r
                     break
             if row is None:
                 continue
             if selected and row not in selected:
                 continue
-            url = app_url.rstrip("/") + (path or "/")
-            if method.upper() == "GET":
-                ok = ready and _http_ok(url)
+            if ready:
+                ok, evidence = _execute_api_check(app_url, method.upper(), path or "/")
             else:
-                # For POST, just check the endpoint is reachable (not 5xx).
-                ok = ready
-                try:
-                    req = urllib.request.Request(url, method="POST", data=b"{}")
-                    req.add_header("Content-Type", "application/json")
-                    # URL is the supervised app on localhost.
-                    with urllib.request.urlopen(req, timeout=5) as res:  # nosec B310
-                        ok = res.status < 500
-                except urllib.error.HTTPError as e:
-                    ok = e.code < 500
-                except Exception:
-                    ok = False
-            _update_row(
-                row,
-                TestStatus.PASSED if ok else TestStatus.FAILED,
-                f"{method} {path or '/'} -> {'ok' if ok else 'failed'}",
-            )
+                ok, evidence = False, f"{method} {path or '/'} -> app not ready"
+            _update_row(row, TestStatus.PASSED if ok else TestStatus.FAILED, evidence)
 
         # Main screen UI check (best-effort: pass if app responds).
         ui_main = _find_row(idea, lambda n: "main screen" in n or "app starts" in n)
