@@ -11,25 +11,35 @@ ${SUPPORTING_MATERIAL}
 
 ### INSTRUCTIONS:
 1. Structure the Brief with professional rigor across these sections:
-   - Executive Summary & Vision: core problem, proposed solution, target audience, business goals/KPIs.
-   - User Personas & Pain Points: primary profiles, current workflows, pain points eliminated.
-   - Product Scope & Features: MVP scope versus future phases, split into Must-Have and Nice-to-Have.
-   - Functional Requirements & User Stories: detailed user stories with acceptance criteria (Given/When/Then) for core workflows.
-   - Non-Functional Requirements: performance benchmarks, security/compliance, data privacy, scalability, platform constraints.
-   - User Experience & Interface Guidelines: core navigation flows, layout principles, key UX states (loading, empty, error).
-   - Assumptions, Dependencies & Risks: technical dependencies, third-party integrations, assumptions, risks with mitigations.
+   - Executive Summary & Vision: core problem, proposed solution, target audience, business goals/KPIs. (One prose paragraph.)
+   - User Personas & Pain Points: bullet list, one persona/pain point per bullet.
+   - Product Scope & Features: split MVP scope versus future phases into `must_have` and `nice_to_have` bullet lists.
+   - Functional Requirements & User Stories: a list of requirements, each with a short title, a one-sentence description, and Given/When/Then acceptance criteria (like user stories).
+   - Non-Functional Requirements: bullet list (performance, security, privacy, scalability, constraints).
+   - User Experience & Interface Guidelines: bullet list (core navigation flows, layout principles, key UX states — loading, empty, error).
+   - Assumptions, Dependencies & Risks: bullet list (dependencies, integrations, assumptions, risks with mitigations).
 2. End with up to 5 open questions: things you could not determine from the idea alone that a human should answer before engineering starts. Never repeat a question already answered in the supporting material or user answers — only ask genuinely new questions. If there is nothing genuinely unclear, return an empty list.
 3. Output STRICTLY a valid JSON object matching the schema below. Do not include introductory text, markdown wrappers (e.g. ```json), or trailing commentary outside the JSON object.
 
 ### OUTPUT JSON SCHEMA:
 {
-  "executive_summary": "string (problem, solution, audience, goals/KPIs)",
-  "user_personas": "string (profiles, workflows, pain points)",
-  "product_scope": "string (MVP vs future phases, must-have vs nice-to-have)",
-  "functional_requirements": "string (user stories with Given/When/Then acceptance criteria)",
-  "non_functional_requirements": "string (performance, security, privacy, scalability, constraints)",
-  "ux_guidelines": "string (navigation, layout, loading/empty/error states)",
-  "assumptions_risks": "string (dependencies, integrations, assumptions, mitigations)",
+  "executive_summary": "one prose paragraph (problem, solution, audience, goals/KPIs)",
+  "user_personas": ["one bullet per persona/pain point"],
+  "product_scope": {
+    "must_have": ["MVP features, one per bullet"],
+    "nice_to_have": ["future-phase features, one per bullet"]
+  },
+  "functional_requirements": [
+    {
+      "id": "FR-01",
+      "title": "short title",
+      "description": "one-sentence requirement",
+      "acceptance_criteria": ["Given ... When ... Then ..."]
+    }
+  ],
+  "non_functional_requirements": ["one bullet per requirement"],
+  "ux_guidelines": ["one bullet per guideline"],
+  "assumptions_risks": ["one bullet per assumption/dependency/risk"],
   "open_questions": ["question the human should answer", "..."]
 }
 
