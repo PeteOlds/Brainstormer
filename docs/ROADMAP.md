@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.131.16 · **Date:** 2026-12-12 · **Branch:** `main`
+**Version:** 0.131.17 · **Date:** 2026-12-12 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -27,7 +27,6 @@ Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Deci
 
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
-| BUG.106 | planned |                                                 | Diagnose Failures fails to run, and returns an error <br><br>Unknown: Could not start the app: name '-re' is not defined<br><br>(tested on IDEA-4794)                                                                                                                                                                             |
 | BUG.107 | planned | Failed to run tests                             | IDEA-4794 code has been built, but all but Tests (except for 1 fail and 1 pass) have been skipped - many of which were API queries.  Builds need to be tested!                                                                                                                                                                    |
 | BUG.108 | planned |                                                 | Brief format should match that of User Stories to improve readability                                                                                                                                                                                                                                                             |
 
@@ -236,7 +235,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **REQ.108** — Idea Status dropdown now shows the current status by default; the dropdown includes the current status followed by the admin-legal transition targets. *(v0.131.1)*
 - **REQ.078** — Similar ideas for a stored idea: backend `POST /api/v1/ideas/<uuid:idea_id>/similar` added and Flutter client switched to it, so the Similar ideas section renders JSON results instead of an HTML error. *(v0.131.2)*
 - **REQ.124** — Refine Idea guided discovery: one focused analytical question per turn, never self-ending, user stop signal delivers the structured snapshot. *(v0.131.3)*
-- **BUG.106** — Diagnose Failures fails on IDEA-4794 (`Could not start the app: name '-re' is not defined` echoed as the diagnosis). *(planned)*
+- **BUG.106** — App start failed with `name '_re' is not defined` (runner called `_re.fullmatch` with only `re` imported) for bare-interpreter specs like IDEA-4794's `python3 src/app.py`; diagnose endpoints now send real log context and never echo a raw fragment. *(v0.131.17)*
 - **BUG.107** — Generated API checks on IDEA-4794 are skipped instead of run. *(planned)*
 - **BUG.108** — Brief format should match User Stories for readability (restructure PRD content). *(planned)*
 - **REQ.125** — Similar Ideas list format: `IDEA-XXX: Prompt name (status) Match: xx` plus idea content. *(planned)*

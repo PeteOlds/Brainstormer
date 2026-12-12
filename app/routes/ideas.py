@@ -3060,7 +3060,7 @@ def diagnose_idea_tests(user, idea_id):
     if isinstance(lp, str) and lp and os.path.exists(lp):
         try:
             with open(lp, "r", errors="replace") as fh:
-                log_text = "".join(fh.readlines()[-20:])[:500]
+                log_text = "".join(fh.readlines()[-30:])[-2000:]
         except OSError:
             log_text = ""
 
