@@ -106,6 +106,78 @@ class TestHelpers:
         else:
             assert hint.lower() in (result or "").lower()
 
+    @pytest.mark.parametrize(
+        "name,description,expected",
+        [
+            # IDEA-4794 shapes (BUG.107): prefixed names must still match.
+            ("Backend API: GET /api/sessions", "", ("GET", "/api/sessions", None)),
+            ("GET /api/messages responds", "", ("GET", "/api/messages", None)),
+            ("GET / returns the page", "", ("GET", "/", None)),
+            (
+                "POST /api/items returns 201",
+                "",
+                ("POST", "/api/items", 201),
+            ),
+            (
+                "Verify creation",
+                "POST /api/items with a JSON body returns 201 Created",
+                ("POST", "/api/items", 201),
+            ),
+            (
+                "DELETE /api/items/<int:item_id> works",
+                "",
+                ("DELETE", "/api/items/1", None),
+            ),
+            ("UI: Opencode Context Display", "open the main screen", None),
+            ("App installs without errors", "", None),
+        ],
+    )
+    def test_parse_api_check(self, name, description, expected):
+        assert test_tasks._parse_api_check(name, description) == expected
+
+    def test_execute_api_check_uses_real_method_and_expected_status(self):
+        seen = {}
+
+        class _Resp:
+            status = 201
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake_urlopen(req, timeout=5):
+            seen["method"] = req.get_method()
+            seen["url"] = req.full_url
+            return _Resp()
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            ok, evidence = test_tasks._execute_api_check(
+                "http://127.0.0.1:8001", "POST", "/api/items", 201
+            )
+        assert ok is True
+        assert seen["method"] == "POST"
+        assert seen["url"] == "http://127.0.0.1:8001/api/items"
+        assert evidence == "POST /api/items -> 201 (expected 201)"
+
+    def test_execute_api_check_expected_mismatch_fails(self):
+        class _Resp:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        with patch("urllib.request.urlopen", return_value=_Resp()):
+            ok, evidence = test_tasks._execute_api_check(
+                "http://127.0.0.1:8001", "POST", "/api/items", 201
+            )
+        assert ok is False
+        assert "expected 201" in evidence
+
     def test_update_row_sets_status(self, app):
         with app.app_context():
             idea = _idea()

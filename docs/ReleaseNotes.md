@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.18 — 2026-12-12
+
+### Bug fixes
+
+- **BUG.107 — Generated API checks actually run instead of being skipped.** **What changed:** the smoke-test runner now parses method+path (and an expected status when the check states one) from each generated check's name/description and executes it for real against the started app with its actual HTTP method, recording evidence like `POST /api/items -> 201 (expected 201)`. Path parameters are substituted with a sample value; extracted-route probing remains as a fallback for unnamed routes; unmatched checks still skip honestly with the reason shown. **Why:** checks only ran on an exact `METHOD path` name-prefix match against routes regex-extracted from stored manifest content, so IDEA-4794's checks (`Backend API: GET /api/sessions`, …) were all marked SKIPPED — 11 of 13 — and non-GET checks were always sent as POST. **What the user now sees:** API checks pass/fail with response evidence; failures are FAILED, not skipped. **Migration/configuration:** none; restart workers after deploy. **Verification:** parser unit tests (prefixed names, expected statuses, path parameters, non-API checks return None); executor unit tests (real method used, expected-status pass/fail); full Python suite before merge (only the pre-existing full-pipeline failure).
+
+---
+
 ## v0.131.17 — 2026-12-12
 
 ### Bug fixes
