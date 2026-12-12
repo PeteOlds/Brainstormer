@@ -129,7 +129,7 @@ def _check_spec(spec: dict) -> dict:
         # A missing venv interpreter is fine: the setup step creates it.
         # Anything else missing fails here with a plain message instead
         # of an OSError at spawn time.
-    elif not _re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", exe):
+    elif not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", exe):
         raise RunnerError(
             "The recorded start command cannot be run safely — confirm the build again."
         )

@@ -1086,18 +1086,20 @@ def diagnose_managed_app(user, instance_id, app_id):
         try:
             with open(log_path, "r", errors="replace") as fh:
                 lines = fh.readlines()
-            log_text = "".join(lines[-10:])
+            # BUG.106: one line is not enough context — the model echoed
+            # a raw fragment (`name '_re' is not defined`) as the answer.
+            log_text = "".join(lines[-30:])[-3000:]
         except OSError:
             log_text = ""
 
-    # Build a short prompt from the last error line of the log.
     last_error_line = ""
     for line in reversed(log_text.splitlines()):
         if line.strip():
             last_error_line = line.strip()
             break
     prompt = get_internal_prompt("diagnose_app").render(
-        LAST_ERROR=last_error_line[:200]
+        LAST_ERROR=last_error_line[:200],
+        LOG_TAIL=log_text or "n/a",
     )
     try:
         from app.models import resolve_stage
@@ -1129,6 +1131,17 @@ def diagnose_managed_app(user, instance_id, app_id):
             diagnosis = diagnose_with_ollama(prompt, timeout=20.0)
         except Exception as exc2:
             return api_ok({"diagnosis": f"Diagnosis failed: {exc2}"})
+    # Never hand back a bare echoed log fragment as the diagnosis.
+    diagnosis = (diagnosis or "").strip()
+    if diagnosis.startswith("Unknown:"):
+        diagnosis = diagnosis[len("Unknown:") :].strip()
+    if not diagnosis or diagnosis == last_error_line:
+        diagnosis = (
+            "The app failed to start. "
+            f"The last log line was: {last_error_line[:200] or 'see the app log'}. "
+            "Open the app log for the full traceback, fix the reported "
+            "issue, then press Start again."
+        )
     return api_ok({"diagnosis": diagnosis})
 
 

@@ -72,6 +72,20 @@ def test_start_ignores_a_missing_row(app, monkeypatch):
     db.session.get.assert_called_once()
 
 
+def test_check_spec_accepts_bare_interpreter(tmp_path):
+    """BUG.106 regression: bare `python3` hit `_re.fullmatch` (undefined
+    name) in _check_spec — the run_argv shape IDEA-4794 recorded."""
+    from app.services.runner import RunnerError, _check_spec
+
+    ok = _check_spec({"workdir": str(tmp_path), "run_argv": ["python3", "src/app.py"]})
+    assert ok["run_argv"] == ["python3", "src/app.py"]
+
+    with pytest.raises(RunnerError):
+        _check_spec(
+            {"workdir": str(tmp_path), "run_argv": ["python3;rm", "src/app.py"]}
+        )
+
+
 def test_start_refuses_a_spec_without_a_run_command(app, monkeypatch):
     from app.models import PromptRunStatus
 

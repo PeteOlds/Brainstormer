@@ -33,6 +33,14 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.17 — 2026-12-12
+
+### Bug fixes
+
+- **BUG.106 — Apps with a bare `python3` start command failed with `name '_re' is not defined`.** **What changed:** fixed `_check_spec` in `app/services/runner.py`, which called `_re.fullmatch` although the module imports plain `re` — any spec whose interpreter has no slash (IDEA-4794's recorded `python3 src/app.py`) died before spawn, surfacing as `Could not start the app: name '_re' is not defined`. Managed-app Diagnose now sends the last 30 log lines (was the last line only, which the model echoed back as its "diagnosis") and never returns a bare echoed fragment or `Unknown:` prefix; the tests-diagnose log tail was widened from 500 to 2000 chars. **Why:** the runner bug blocked app start entirely for this spec shape, and the one-line diagnose prompt guaranteed useless answers. **What the user now sees:** such apps start normally; Diagnose failures explains the cause in plain language. **Migration/configuration:** none; restart web/workers after deploy. **Verification:** regression unit test that `_check_spec` accepts `python3` and rejects unsafe names; new managed-app diagnose integration tests (prompt carries log tail, echoed fragments sanitised); full Python suite before merge (coverage 76.6% on the combined stack; only the pre-existing full-pipeline failure).
+
+---
+
 ## v0.131.16 — 2026-12-12
 
 ### Features
