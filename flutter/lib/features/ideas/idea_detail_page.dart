@@ -161,6 +161,18 @@ List<String> orderedAnalysisGroups(Iterable<String> present) {
   ];
 }
 
+/// Analysis-tab row title (REQ.131): `Label v2 · provider · model
+/// (current)`, omitting provider/model segments when absent.
+String analysisTitle(ActionResult action, String label) {
+  final title = StringBuffer('$label v${action.version}');
+  final provider = (action.providerUsed ?? '').trim();
+  if (provider.isNotEmpty) title.write(' · $provider');
+  final model = (action.modelUsed ?? '').trim();
+  if (model.isNotEmpty) title.write(' · $model');
+  if (action.isCurrent) title.write(' (current)');
+  return title.toString();
+}
+
 /// Stateful widget that manages its own TabController so tab selection
 /// persists across detail provider rebuilds.
 /// Shared heading shown at the top of every idea tab.
@@ -2801,7 +2813,11 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 Card(
                   child: ListTile(
                     title: Text(
-                      '${_actionLabelMap[action.actionType] ?? action.actionType} v${action.version}${action.isCurrent ? ' (current)' : ''}',
+                      analysisTitle(
+                        action,
+                        _actionLabelMap[action.actionType] ??
+                            action.actionType,
+                      ),
                     ),
                     subtitle: Text(
                       _analysisSummary(action.output),

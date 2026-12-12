@@ -62,6 +62,8 @@ _$ActionResultImpl _$$ActionResultImplFromJson(Map<String, dynamic> json) =>
       isCurrent: json['isCurrent'] as bool? ?? true,
       targetId: json['targetId'] as String?,
       output: json['output'] as Map<String, dynamic>?,
+      providerUsed: json['providerUsed'] as String?,
+      modelUsed: json['modelUsed'] as String?,
     );
 
 Map<String, dynamic> _$$ActionResultImplToJson(_$ActionResultImpl instance) =>
@@ -72,6 +74,8 @@ Map<String, dynamic> _$$ActionResultImplToJson(_$ActionResultImpl instance) =>
       'isCurrent': instance.isCurrent,
       'targetId': instance.targetId,
       'output': instance.output,
+      'providerUsed': instance.providerUsed,
+      'modelUsed': instance.modelUsed,
     };
 
 _$IdeaCommentImpl _$$IdeaCommentImplFromJson(Map<String, dynamic> json) =>

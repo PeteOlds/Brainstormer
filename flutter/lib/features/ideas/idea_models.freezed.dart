@@ -832,7 +832,11 @@ mixin _$ActionResult {
   int get version => throw _privateConstructorUsedError;
   bool get isCurrent => throw _privateConstructorUsedError;
   String? get targetId => throw _privateConstructorUsedError;
-  Map<String, dynamic>? get output => throw _privateConstructorUsedError;
+  Map<String, dynamic>? get output =>
+      throw _privateConstructorUsedError; // REQ.131: provider/model that produced this result (API already
+  // returns provider_used/model_used; previously dropped here).
+  String? get providerUsed => throw _privateConstructorUsedError;
+  String? get modelUsed => throw _privateConstructorUsedError;
 
   /// Serializes this ActionResult to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -858,6 +862,8 @@ abstract class $ActionResultCopyWith<$Res> {
     bool isCurrent,
     String? targetId,
     Map<String, dynamic>? output,
+    String? providerUsed,
+    String? modelUsed,
   });
 }
 
@@ -882,6 +888,8 @@ class _$ActionResultCopyWithImpl<$Res, $Val extends ActionResult>
     Object? isCurrent = null,
     Object? targetId = freezed,
     Object? output = freezed,
+    Object? providerUsed = freezed,
+    Object? modelUsed = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -909,6 +917,14 @@ class _$ActionResultCopyWithImpl<$Res, $Val extends ActionResult>
                 ? _value.output
                 : output // ignore: cast_nullable_to_non_nullable
                       as Map<String, dynamic>?,
+            providerUsed: freezed == providerUsed
+                ? _value.providerUsed
+                : providerUsed // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            modelUsed: freezed == modelUsed
+                ? _value.modelUsed
+                : modelUsed // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -931,6 +947,8 @@ abstract class _$$ActionResultImplCopyWith<$Res>
     bool isCurrent,
     String? targetId,
     Map<String, dynamic>? output,
+    String? providerUsed,
+    String? modelUsed,
   });
 }
 
@@ -954,6 +972,8 @@ class __$$ActionResultImplCopyWithImpl<$Res>
     Object? isCurrent = null,
     Object? targetId = freezed,
     Object? output = freezed,
+    Object? providerUsed = freezed,
+    Object? modelUsed = freezed,
   }) {
     return _then(
       _$ActionResultImpl(
@@ -981,6 +1001,14 @@ class __$$ActionResultImplCopyWithImpl<$Res>
             ? _value._output
             : output // ignore: cast_nullable_to_non_nullable
                   as Map<String, dynamic>?,
+        providerUsed: freezed == providerUsed
+            ? _value.providerUsed
+            : providerUsed // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        modelUsed: freezed == modelUsed
+            ? _value.modelUsed
+            : modelUsed // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -996,6 +1024,8 @@ class _$ActionResultImpl implements _ActionResult {
     this.isCurrent = true,
     this.targetId,
     final Map<String, dynamic>? output,
+    this.providerUsed,
+    this.modelUsed,
   }) : _output = output;
 
   factory _$ActionResultImpl.fromJson(Map<String, dynamic> json) =>
@@ -1023,9 +1053,16 @@ class _$ActionResultImpl implements _ActionResult {
     return EqualUnmodifiableMapView(value);
   }
 
+  // REQ.131: provider/model that produced this result (API already
+  // returns provider_used/model_used; previously dropped here).
+  @override
+  final String? providerUsed;
+  @override
+  final String? modelUsed;
+
   @override
   String toString() {
-    return 'ActionResult(id: $id, actionType: $actionType, version: $version, isCurrent: $isCurrent, targetId: $targetId, output: $output)';
+    return 'ActionResult(id: $id, actionType: $actionType, version: $version, isCurrent: $isCurrent, targetId: $targetId, output: $output, providerUsed: $providerUsed, modelUsed: $modelUsed)';
   }
 
   @override
@@ -1041,7 +1078,11 @@ class _$ActionResultImpl implements _ActionResult {
                 other.isCurrent == isCurrent) &&
             (identical(other.targetId, targetId) ||
                 other.targetId == targetId) &&
-            const DeepCollectionEquality().equals(other._output, _output));
+            const DeepCollectionEquality().equals(other._output, _output) &&
+            (identical(other.providerUsed, providerUsed) ||
+                other.providerUsed == providerUsed) &&
+            (identical(other.modelUsed, modelUsed) ||
+                other.modelUsed == modelUsed));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1054,6 +1095,8 @@ class _$ActionResultImpl implements _ActionResult {
     isCurrent,
     targetId,
     const DeepCollectionEquality().hash(_output),
+    providerUsed,
+    modelUsed,
   );
 
   /// Create a copy of ActionResult
@@ -1078,6 +1121,8 @@ abstract class _ActionResult implements ActionResult {
     final bool isCurrent,
     final String? targetId,
     final Map<String, dynamic>? output,
+    final String? providerUsed,
+    final String? modelUsed,
   }) = _$ActionResultImpl;
 
   factory _ActionResult.fromJson(Map<String, dynamic> json) =
@@ -1094,7 +1139,12 @@ abstract class _ActionResult implements ActionResult {
   @override
   String? get targetId;
   @override
-  Map<String, dynamic>? get output;
+  Map<String, dynamic>? get output; // REQ.131: provider/model that produced this result (API already
+  // returns provider_used/model_used; previously dropped here).
+  @override
+  String? get providerUsed;
+  @override
+  String? get modelUsed;
 
   /// Create a copy of ActionResult
   /// with the given fields replaced by the non-null parameter values.
