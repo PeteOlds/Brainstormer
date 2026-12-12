@@ -116,6 +116,10 @@ class ActionResult with _$ActionResult {
     @Default(true) bool isCurrent,
     String? targetId,
     Map<String, dynamic>? output,
+    // REQ.131: provider/model that produced this result (API already
+    // returns provider_used/model_used; previously dropped here).
+    String? providerUsed,
+    String? modelUsed,
   }) = _ActionResult;
 
   factory ActionResult.fromJson(Map<String, dynamic> json) => ActionResult(
@@ -125,6 +129,8 @@ class ActionResult with _$ActionResult {
     isCurrent: _asBool(json['is_current']) ?? true,
     targetId: json['target_id']?.toString(),
     output: _asMap(json['output']),
+    providerUsed: json['provider_used']?.toString(),
+    modelUsed: json['model_used']?.toString(),
   );
 }
 

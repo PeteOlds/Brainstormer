@@ -33,6 +33,15 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.16 — 2026-12-12
+
+### Features
+
+- **REQ.131 — AI used for Analysis is shown on the Analysis tab.** **What changed:** each Analysis row title now records the provider and model after the version number, e.g. `Competitor Analysis v2 · ollama · llama3:8b (current)`; segments are omitted when a result has no provider/model recorded. **Why:** the API already returned `provider_used`/`model_used` on every result, but the Flutter model dropped both fields, so users couldn't tell which AI produced an analysis. **What the user now sees:** provider and model on every Analysis row. **Migration/configuration:** none. **Verification:** `ActionResult` parsing tests for `provider_used`/`model_used`; title-helper tests (full/partial/absent segments); `flutter analyze` clean; full `flutter test` green; full Python suite before merge (no Python changes).
+- **Roadmap tidy:** BUG.106–108 moved to R2 with planned status, stale duplicate BUG.106/REQ.131 placeholders removed, REQ.132/BUG.109 reserves moved to Release Unassigned.
+
+---
+
 ## v0.131.15 — 2026-12-11
 
 ### Features
