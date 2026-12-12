@@ -86,7 +86,7 @@ Enum values (`ideastatus`, `actiontype`) need `ALTER TYPE ... ADD VALUE` via psq
 
 - Run the full test suite before committing. If tests cannot run or failures are pre-existing, document why.
 - Bump `VERSION` for every build (semantic: patch for fixes, minor for features, major for breaking) and keep `flutter/lib/core/theme/tokens.dart` in sync (`check_version_sync.py` enforces this).
-- Update `docs/ReleaseNotes.md` on every release: add version/date and list features and bug fixes shipped with what/why/user impact/config+migration/verification.
+- Update `docs/ReleaseNotes.md` on every release: add version/date and list features and bug fixes shipped with what/why/user impact/config+migration/verification. Present each REQ/BUG as its own headed block with labelled bullets (What changed / Why / What you now see / Migration-configuration / Verification) as specified in that file's "How to add an entry" — not one dense paragraph per item.
 - Keep `docs/ROADMAP.md` as outstanding work only — no completed items. Every item must have a unique ID and belong to a phased release; remove items when shipped and record them in `docs/ReleaseNotes.md`.
 - Requirements above the design threshold (schema/migration, new screen, cross-cutting flow) need a design file in `docs/design/REQ.xxx-<slug>.md` linked from their roadmap row, written before implementation (template: `docs/design/README.md`). Bug fixes and minor UI/copy changes are roadmap-row only.
 

@@ -9,12 +9,18 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 1. Add a new section at the top: `## vX.Y.Z — YYYY-MM-DD`.
 2. Group entries under **Features**, **Bug fixes**, **Breaking changes**, **Documentation** and **Deployment** (omit empty sections). Link issue/IDs.
-3. For each change, include:
-   - **What changed** in plain language.
-   - **Why** it was needed — the user-visible problem or risk it removes.
-   - **What the user now sees or does** — the screen, button, message, API or config key involved.
-   - **Migration or configuration notes** — env vars, `flask db upgrade`, entitlements, prompts or settings to apply, and whether an action is automatic.
-   - **Verification** — which checks or observed result prove it works.
+3. Present **each REQ/BUG as its own headed block** (the per-item summary format used in session reports), not one dense paragraph:
+
+   ```
+   - **BUG.106 — Short title.**
+     - **What changed:** … in plain language.
+     - **Why:** … the user-visible problem or risk it removes.
+     - **What you now see:** … screen, button, message, API or config key involved.
+     - **Migration/configuration:** … env vars, `flask db upgrade`, entitlements, prompts or settings, and whether it is automatic.
+     - **Verification:** … checks or observed results that prove it works.
+   ```
+
+   For a bug with a non-obvious root cause, lead the **What changed** bullet with the root cause (one sentence) before the fix.
 4. Call out anything deferred, superseded or still manual. Do not leave a bare one-line change description.
 
 ---
