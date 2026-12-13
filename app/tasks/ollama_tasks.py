@@ -632,6 +632,15 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
             result_data={
                 **preview.result_data,
                 "written": True,
+                # BUG.115 slice 2: every written build starts life with a
+                # verification record (pending) so the outcome is always
+                # queryable, even if verify_build never runs.
+                "verification": {
+                    "state": "pending",
+                    "message": "Verification queued…",
+                    "log_tail": None,
+                    "checked_at": None,
+                },
                 "target_name": build_target.name,
                 "target_path": str(build_root),
                 "target_host_path": server_path(str(build_root)),
@@ -706,6 +715,30 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
         logger.info("build_verification_queued", idea_id=str(idea.id))
     except Exception:
         logger.exception("build_verification_enqueue_failed", idea_id=str(idea.id))
+        # BUG.115 slice 2: an enqueue failure must still leave a recorded
+        # outcome, not a silent "pending" forever.
+        try:
+            written_row = SecondaryActionResult.query.filter_by(
+                idea_id=idea.id, action_type="BUILD_CODE", is_current=True
+            ).first()
+            if written_row is not None:
+                written_row.result_data = {
+                    **(written_row.result_data or {}),
+                    "verification": {
+                        "state": "failed",
+                        "message": (
+                            "Verification could not be queued. "
+                            "Press Re-verify to try again."
+                        ),
+                        "log_tail": None,
+                        "checked_at": datetime.now(timezone.utc).isoformat(),
+                    },
+                }
+                db.session.commit()
+        except Exception:
+            logger.exception(
+                "build_verification_failure_record_failed", idea_id=str(idea.id)
+            )
     run = None
     if run_id:
         from app.models import PromptRun

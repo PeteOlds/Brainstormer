@@ -71,7 +71,11 @@ def test_collect_report_funnel_counts(app):
                     instance_id=inst.id,
                     action_type="BUILD_CODE",
                     model_used="llama3:8b",
-                    result_data={"written": True, "files": []},
+                    result_data={
+                        "written": True,
+                        "files": [],
+                        "verification": {"state": "healthy"},
+                    },
                 ),
                 ManagedApp(instance_id=inst.id, idea_id=idea.id, state="failed"),
             ]
@@ -83,4 +87,6 @@ def test_collect_report_funnel_counts(app):
         assert report["runs_by_provider"]["ollama"] == {"success": 1, "total": 2}
         assert report["failure_categories"] == {"lint: placeholder": 1}
         assert report["written_total"] == 1
+        assert report["written_with_verification"] == 1
+        assert report["written_verification_by_state"] == {"healthy": 1}
         assert report["managed_apps_by_state"] == {"failed": 1}

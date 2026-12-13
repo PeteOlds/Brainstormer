@@ -84,12 +84,21 @@ def collect_report(days: int | None = None, idea_ref: str | None = None) -> dict
 
     results = SecondaryActionResult.query.filter_by(action_type="BUILD_CODE").all()
     written = [r for r in results if (r.result_data or {}).get("written")]
+
+    def _verification_state(row) -> str:
+        data = row.result_data or {}
+        verification = data.get("verification")
+        if isinstance(verification, dict) and verification.get("state"):
+            return str(verification["state"])
+        if data.get("verification_status") or data.get("boot_status"):
+            return "recorded"
+        return "none"
+
+    verification_by_state = Counter(_verification_state(r) for r in written)
     with_verification = sum(
-        1
-        for r in written
-        if (r.result_data or {}).get("verification")
-        or (r.result_data or {}).get("verification_status")
-        or (r.result_data or {}).get("boot_status")
+        count
+        for state, count in verification_by_state.items()
+        if state not in ("none", "pending", "starting")
     )
 
     apps = ManagedApp.query.all()
@@ -106,6 +115,7 @@ def collect_report(days: int | None = None, idea_ref: str | None = None) -> dict
         "results_total": len(results),
         "written_total": len(written),
         "written_with_verification": with_verification,
+        "written_verification_by_state": dict(verification_by_state),
         "managed_apps_by_state": dict(Counter(a.state for a in apps)),
         "idea_tests_by_status": dict(Counter(t.status.value for t in tests)),
         "worst_ideas_by_failed_builds": [
@@ -122,7 +132,8 @@ def format_report(report: dict) -> str:
     lines.append(f"Failure categories: {report['failure_categories']}")
     lines.append(
         f"Results: {report['results_total']} total, {report['written_total']} written, "
-        f"{report['written_with_verification']} with recorded verification"
+        f"{report['written_with_verification']} with recorded verification "
+        f"(by state: {report.get('written_verification_by_state', {})})"
     )
     lines.append(f"Managed apps by state: {report['managed_apps_by_state']}")
     lines.append(f"Idea tests by status: {report['idea_tests_by_status']}")

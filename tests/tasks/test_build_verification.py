@@ -79,3 +79,23 @@ def test_verify_build_records_failed(celery_app):
         ).one()
         assert row.result_data["verification"]["state"] == "failed"
         assert row.result_data["verification"]["message"]
+
+
+def test_verify_build_records_failure_when_spec_derivation_raises(celery_app):
+    """BUG.115 slice 2: an exception deriving the spec must still record
+    a failed verification, never strand the row at 'starting'."""
+    from app.tasks.supervision_tasks import verify_build
+
+    idea_id, target_id = _written_build(celery_app)
+    with celery_app.app_context():
+        with patch(
+            "app.services.instance_helpers._spec_from_build_version",
+            side_effect=RuntimeError("legacy spec exploded"),
+        ):
+            assert verify_build.run(idea_id, target_id) == "failed"
+        row = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="BUILD_CODE"
+        ).one()
+        verification = row.result_data["verification"]
+        assert verification["state"] == "failed"
+        assert "legacy spec exploded" in verification["message"]
