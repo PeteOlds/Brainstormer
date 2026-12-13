@@ -1411,43 +1411,73 @@ def run_secondary_action(
         if action_type == "BUILD_CODE":
             from app.schemas.ollama_schemas import BuildFile
             from app.services.build_agents import render_agents_md
+            from app.services.build_dependencies import repair_requirements
             from app.services.build_manifest_checks import (
                 BuildManifestError,
                 ensure_manifest_files,
             )
 
-            draft_files = [f.model_dump() for f in validated.files]
-            from app.services.build_dependencies import repair_requirements
-
-            for f in validated.files:
-                if str(f.path).endswith("requirements.txt"):
-                    fixed, dep_warnings = repair_requirements(f.content or "")
-                    f.content = fixed
-            try:
-                validated.build_stage = int(
-                    (extra_context or {}).get("build_stage") or 1
-                )
-            except (TypeError, ValueError):
-                validated.build_stage = 1
-            validated.files = [f for f in validated.files if f.path != "AGENTS.md"] + [
-                BuildFile(
-                    path="AGENTS.md",
-                    content=render_agents_md(
-                        draft_files,
-                        build_target.name if build_target is not None else None,
-                    ),
-                )
-            ]
-            try:
+            def _finalise_build(draft):  # type: ignore[no-untyped-def]
+                """Repair deps, inject AGENTS.md, lint. Returns warnings;
+                raises BuildManifestError with every problem found."""
+                warnings: list[str] = []
+                draft_files = [f.model_dump() for f in draft.files]
+                for f in draft.files:
+                    if str(f.path).endswith("requirements.txt"):
+                        fixed, warnings = repair_requirements(f.content or "")
+                        f.content = fixed
+                try:
+                    draft.build_stage = int(
+                        (extra_context or {}).get("build_stage") or 1
+                    )
+                except (TypeError, ValueError):
+                    draft.build_stage = 1
+                draft.files = [f for f in draft.files if f.path != "AGENTS.md"] + [
+                    BuildFile(
+                        path="AGENTS.md",
+                        content=render_agents_md(
+                            draft_files,
+                            build_target.name if build_target is not None else None,
+                        ),
+                    )
+                ]
                 ensure_manifest_files(
-                    [f.model_dump() for f in validated.files],
+                    [f.model_dump() for f in draft.files],
                     require_agents_md=True,
                 )
+                return warnings
+
+            try:
+                dep_warnings = _finalise_build(validated)
             except BuildManifestError as exc:
-                reason = f"Build preview rejected: {exc}"
-                _record_failure(run_id, reason)
-                _raise_if_pipeline(run_id, reason)
-                return
+                # One lint-feedback regeneration (BUG.110): show the model
+                # the deterministic problems and let it fix them, instead
+                # of failing the run outright on a placeholder marker.
+                if _retries_so_far() > 0:
+                    reason = f"Build preview rejected: {exc}"
+                    _record_failure(run_id, reason)
+                    _raise_if_pipeline(run_id, reason)
+                    return
+                logger.warning(
+                    "build_manifest_retrying",
+                    idea_id=idea_id,
+                    error=str(exc)[:500],
+                )
+                retry_prompt = (
+                    user_prompt + "\n\nYour previous build manifest was rejected by "
+                    "deterministic checks:\n"
+                    + str(exc)[:2000]
+                    + "\nFix every problem and regenerate the complete "
+                    "manifest. No TODO/FIXME/placeholder text anywhere."
+                )
+                validated = _call_and_validate(retry_prompt)
+                try:
+                    dep_warnings = _finalise_build(validated)
+                except BuildManifestError as exc2:
+                    reason = f"Build preview rejected: {exc2}"
+                    _record_failure(run_id, reason)
+                    _raise_if_pipeline(run_id, reason)
+                    return
 
         # Drop re-asked questions: anything already answered on a prior
         # version must not come back (models repeat them despite prompt

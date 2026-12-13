@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.21 — 2026-12-13
+
+### Bug fixes
+
+- **BUG.110 — Build preview lint rejection regenerates once instead of failing.**
+  - **What changed:** root cause — deterministic manifest lint rejected IDEA-11233's preview (`src/app.py contains a TODO/FIXME/placeholder marker`) and the run failed outright with no feedback loop. BUILD_CODE finalisation is now a helper; on `BuildManifestError` the run regenerates once with the exact lint problems appended to the prompt (mirroring the validation-feedback retry), then re-lints. A second rejection still fails with the problems recorded.
+  - **Why:** placeholder markers in first-draft generated code are common from small models; the lint was doing its job but the run gave the model no chance to fix its own output.
+  - **What you now see:** build previews that hit lint problems usually succeed on the automatic retry; persistent problems still fail with the reason on the run.
+  - **Migration/configuration:** none; restart workers after deploy.
+  - **Verification:** new `TestBuildTask` integration test (first manifest carries a TODO marker, second is clean — two generations, second prompt contains the rejection, run SUCCESS, clean manifest stored); existing build task tests green; full Python suite before merge.
+
+---
+
 ## v0.131.20 — 2026-12-13
 
 ### Bug fixes
