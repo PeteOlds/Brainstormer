@@ -121,6 +121,19 @@ class IdeasRepository {
     return Map<String, dynamic>.from(data as Map<String, dynamic>);
   }
 
+  /// Apply structured-field updates to an idea (REQ.132): merges into
+  /// the idea's structured content via the audited PATCH endpoint.
+  /// Owner/instance-admin only (backend enforces, 403 surfaces).
+  Future<void> applyStructuredFields(
+    String id,
+    Map<String, dynamic> fields,
+  ) async {
+    await api.patch(
+      '/api/v1/ideas/$id',
+      body: {'structured_content': fields},
+    );
+  }
+
   Future<Map<String, dynamic>> buildVersionDiff(
     String id,
     int fromVersion,

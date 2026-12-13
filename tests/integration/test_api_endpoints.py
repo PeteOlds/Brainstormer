@@ -2453,6 +2453,8 @@ class TestCommentEndpoints:
         most = res.get_json()["data"]["most_commented"]
         entry = next((m for m in most if m["id"] == str(idea_id)), None)
         assert entry is not None
+        # REQ.126/127: content excerpt rides along for the list format.
+        assert entry["summary"] == "Test content"
         latest = entry["latest_comment"]
         assert latest is not None
         assert latest["id"] == str(comment_id)
@@ -2460,6 +2462,38 @@ class TestCommentEndpoints:
         assert latest["upvotes_count"] == 1
         assert latest["downvotes_count"] == 0
         assert latest["net_votes"] == 1
+
+    def test_dashboard_payload_carries_summaries_and_idea_status(
+        self, client, app, admin_user, admin_prompt
+    ):
+        """REQ.126/128: most_voted summary + recent_runs idea_status."""
+        token = self._auth(client, "dashfmt@test.com")
+        with app.app_context():
+            from app.extensions import db
+            from app.models import PromptRun
+
+            idea_id = self._make_idea(app, ref="IDEA-DF1")
+            db.session.add(
+                PromptRun(
+                    idea_id=idea_id,
+                    prompt_config_id=None,
+                    action_type="REFINE",
+                    status="SUCCESS",
+                    triggered_by="manual",
+                )
+            )
+            db.session.commit()
+
+        res = client.get(
+            "/api/v1/dashboard", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert res.status_code == 200
+        data = res.get_json()["data"]
+        voted = next(i for i in data["most_voted"] if i["id"] == str(idea_id))
+        assert voted["summary"] == "Test content"
+        run_entry = next(r for r in data["recent_runs"] if r["idea_id"] == str(idea_id))
+        assert run_entry["idea_status"] == "SPARK"
+        assert run_entry["idea_reference"] == "IDEA-DF1"
 
 
 class TestIdeaEditEndpoints:

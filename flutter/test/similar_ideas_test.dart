@@ -71,27 +71,33 @@ void main() {
     expect(rows.single['reference_code'], 'IDEA-1');
   });
 
-  test('similarIdeaHeading shows code and prompt_title together', () {
+  test('similarIdeaHeading shows code, title and status (REQ.125)', () {
     expect(
       similarIdeaHeading({
         'id': 'abc',
         'reference_code': 'IDEA-1234',
         'prompt_title': 'Niche Software Development Ideas',
+        'status': 'spark',
         'summary': 'CodePilot Navigator helps teams generate API docs',
         'similarity_score': 0.85,
       }),
-      'IDEA-1234: Niche Software Development Ideas',
+      'IDEA-1234: Niche Software Development Ideas (SPARK)',
+    );
+    // No status -> plain heading.
+    expect(
+      similarIdeaHeading({'reference_code': 'IDEA-1', 'prompt_title': 'T'}),
+      'IDEA-1: T',
     );
   });
 
-  test('similarIdeaSubtitle shows summary and match score', () {
+  test('similarIdeaSubtitle shows Match % then summary (REQ.125)', () {
     expect(
       similarIdeaSubtitle({
         'summary': 'CodePilot Navigator helps teams generate API docs',
         'similarity_score': 0.85,
       }),
-      'CodePilot Navigator helps teams generate API docs\nmatch 0.85',
+      'Match: 85%\nCodePilot Navigator helps teams generate API docs',
     );
-    expect(similarIdeaSubtitle({'similarity_score': 0.9}), 'match 0.90');
+    expect(similarIdeaSubtitle({'similarity_score': 0.9}), 'Match: 90%');
   });
 }

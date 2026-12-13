@@ -234,6 +234,8 @@ def dashboard(user):
             "id": str(i.id),
             "reference_code": i.reference_code,
             "prompt_title": i.prompt_title,
+            # REQ.126: content line in the dashboard list.
+            "summary": i.excerpt(),
             "net_score": i.net_score,
             "upvotes_count": i.upvotes_count,
             "downvotes_count": i.downvotes_count,
@@ -292,6 +294,8 @@ def dashboard(user):
                 "id": str(i.id),
                 "reference_code": i.reference_code,
                 "prompt_title": i.prompt_title,
+                # REQ.127: content line above the latest comment.
+                "summary": i.excerpt(),
                 "comment_count": i.comments_count,
                 "latest_comment": latest_comment,
                 "status": (
@@ -323,6 +327,12 @@ def dashboard(user):
                 "idea_id": str(r.idea_id) if r.idea_id else None,
                 "idea_reference": idea.reference_code if idea else None,
                 "idea_title": idea.prompt_title if idea else None,
+                # REQ.128: idea status goes in the title template.
+                "idea_status": (
+                    idea.status.value
+                    if idea and hasattr(idea.status, "value")
+                    else (str(idea.status) if idea else None)
+                ),
                 "prompt_title": prompt.title if prompt else None,
             }
         )

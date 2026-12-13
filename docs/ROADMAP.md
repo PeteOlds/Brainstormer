@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.131.21 · **Date:** 2026-12-13 · **Branch:** `main`
+**Version:** 0.132.0 · **Date:** 2026-12-13 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -41,13 +41,7 @@ Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Deci
 | RM-051  | HOLD      | **Live Stripe billing loop**                    | DEFERRED — design recorded only; no Stripe work planned now. If revived: map products/prices to entitlement keys, Checkout + Customer Portal + idempotent webhook grant → gate → revoke, metered usage, prepaid credits, dunning and NZD/GST invoices.                                                                            |
 | REQ.050 | HOLD      | **Railway deployment adapter**                  | DEFERRED — design recorded only; no Railway work planned now. If revived: health-gated promotion, automatic rollback, backup-before-upgrade, expand/contract migrations and spend limits.                                                                                                                                         |
 | REQ.053 | planned   | **GitHub deploy hardening**                     | Optional hardening, not required for current PAT-based pushes. If enacted: replace per-instance PATs with short-lived App/OIDC credentials, add generated-repo CI workflows, gate pushes on `custom_deploy`, and record an immutable deploy audit row.                                                                            |
-| REQ.125 | planned   | **Similar Ideas list format**                   | On Similar Ideas, list as follows<br>IDEA-XXX: Prompt name (status) Match: xx<br>Idea Content                                                                                                                                                                                                                                     |
-| REQ.126 | planned   | **Dashboard — Most Voted format**               | Most Voted should be in the form<br>IDEA-XXX: Prompt name (status) Up Votes : Down Votes<br>Idea Content                                                                                                                                                                                                                          |
-| REQ.127 | planned   | **Dashboard — Most Commented format**           | Most Voted should be in the form<br>IDEA-XXX: Prompt name (status)<br>Idea Content<br>Date: User: Comment(s)                                                                                                                                                                                                                      |
-| REQ.128 | planned   | **Dashboard — Recently Run format**             | Recently Run should be in the form<br>IDEA-XXX: Prompt name (status) Run Status at Date time for duration (in seconds)                                                                                                                                                                                                            |
-| REQ.129 | planned   | **Dashboard — Ideas-by-stage pie chart labels** | The pie chart of Ideas by Stage show shows the number in each stage on the chart itself, with the legend below. <br>Remove the legend, and add the Status into the chart<br><br>eg - instead of the red section of the Pie Chart saying <br>  434<br>it should say <br>  434: Drop                                                |
 | REQ.130 | planned   | **Tags on Ideas**                               | Add support for Tags on Ideas<br>An idea can have 1, 1 or many tags<br>A user can search for tags<br>Tags can selected from existing, or new ones added<br><br>The idea is that Tags can allow the user to group related Ideas (by any arbitrary dimension - by Customer, by forecasted release, priority, functional capability) |
-| REQ.132 | planned | **Apply Guided Refine snapshot** | Guided Refine snapshot card gains an **Apply to idea** button: confirm dialog with per-field diffs, applies the four snapshot fields via the existing audited PATCH merge (owner/instance-admin only), then downstream Brief/Design/analyses read the refined fields. Design: `docs/design/REQ.132-apply-refine-snapshot.md`. |
 
 
 ## R5 — Agentic-ready code (OpenCode + Ollama)
@@ -240,13 +234,13 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **BUG.110** — Build preview lint rejection (TODO/FIXME/placeholder marker) now regenerates once with the deterministic problems fed back instead of failing the run. *(v0.131.21)*
 - **BUG.109** — Postgres `actiontype` enum was missing the REQ.103–107 values (no migration/psql ADD VALUE), so SWOT/Unit Economics/Risk Register results could not be stored; migration + CI parity guard + coercive secondary-output validators added. *(v0.131.20)*
 - **BUG.108** — Brief (PRD) restructured to the User Stories shape: bulleted sections, typed scope, and FR-XX requirements with AC-XX acceptance criteria; legacy string shapes coerced. Design: `docs/design/BUG.108-brief-format.md`. *(v0.131.19)*
-- **REQ.125** — Similar Ideas list format: `IDEA-XXX: Prompt name (status) Match: xx` plus idea content. *(planned)*
-- **REQ.126** — Dashboard Most Voted format: `IDEA-XXX: Prompt name (status)` with up/down votes plus idea content. *(planned)*
-- **REQ.127** — Dashboard Most Commented format: `IDEA-XXX: Prompt name (status)`, idea content, date, user and comment count. *(planned)*
-- **REQ.128** — Dashboard Recently Run format: `IDEA-XXX: Prompt name (status)`, run status, date/time and duration in seconds. *(planned)*
-- **REQ.129** — Dashboard Ideas-by-stage pie chart: stage number and status on the chart slices (e.g. `434: Drop`), legend removed. *(planned)*
+- **REQ.125** — Similar Ideas list format `IDEA-XXX: Prompt name (STATUS)`, `Match: xx%`, then idea content. *(v0.132.0)*
+- **REQ.126** — Dashboard Most Voted format: title with (STATUS), up/down vote counts, then idea summary. *(v0.132.0)*
+- **REQ.127** — Dashboard Most Commented format: title with (STATUS), idea summary, then latest comment (date, user, body). *(v0.132.0)*
+- **REQ.128** — Dashboard Recently Run format: title with idea (STATUS), then run status · job at datetime for duration. *(v0.132.0)*
+- **REQ.129** — Dashboard pie chart: `<count>: <STATUS>` labels outside slices, legend removed, tap-to-filter unchanged. *(v0.132.0)*
 - **REQ.130** — Tags on Ideas: many-to-many tags, searchable, selectable from existing or newly created, for grouping ideas by any dimension. *(planned)*
-- **REQ.132** — Apply Guided Refine snapshot to the idea: diff-confirm apply of the four snapshot fields via the audited PATCH merge. Design: `docs/design/REQ.132-apply-refine-snapshot.md`. *(planned)*
+- **REQ.132** — Apply Guided Refine snapshot to the idea via diff-confirm dialog and audited PATCH merge; applied state persists across reload. Design: `docs/design/REQ.132-apply-refine-snapshot.md`. *(v0.132.0)*
 - **REQ.131** — Analysis tab rows now record the provider and model after the version number (`Label v2 · provider · model (current)`). *(v0.131.16)*
 - **REQ.124** — Interactive Guided refine panel on the Idea tab: one question at a time in prose, Stop (or a typed stop signal) delivers the validated snapshot as the current Refine result; additive, idea fields untouched. *(v0.131.9)*
 - **REQ.103** — Value Proposition Canvas: new secondary analysis action mapping the idea through Customer Profile → Jobs/Pains/Gains, Value Map → Products/Pain Relievers/Gain Creators, strongest fit and mismatches; ordered after User Stories; the Analysis list now renders grouped by refinement, capability and risk sections. *(v0.131.8)*

@@ -52,6 +52,30 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     }
   }
 
+  /// Date + time for Recent Runs (REQ.128): `2026-12-12 14:03`.
+  String _formatDateTime(String? iso) {
+    if (iso == null || iso.isEmpty) return '';
+    try {
+      final d = DateTime.parse(iso).toLocal();
+      return '${_formatDate(iso)} '
+          '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    } catch (_) {
+      return iso;
+    }
+  }
+
+  /// Shared dashboard title template (REQ.125–128):
+  /// `IDEA-1234: Prompt name (STATUS)`.
+  String _ideaTitle(dynamic m) {
+    final code = (m['reference_code'] ?? m['idea_reference'] ?? '').toString();
+    final title = (m['prompt_title'] ?? m['idea_title'] ?? '').toString();
+    final status = (m['status'] ?? m['idea_status'] ?? '')
+        .toString()
+        .toUpperCase();
+    final base = title.isNotEmpty ? '$code: $title' : code;
+    return status.isNotEmpty ? '$base ($status)' : base;
+  }
+
   Color _statusColor(String status) {
     switch (status) {
       case 'SPARK':
@@ -149,7 +173,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                           style: Theme.of(context).textTheme.titleLarge),
                       const SizedBox(height: AppSpacing.sm),
                       SizedBox(
-                        height: 220,
+                        // REQ.129: extra height so outside slice labels fit.
+                        height: 260,
                         child: PieChart(
                           PieChartData(
                             pieTouchData: PieTouchData(
@@ -176,7 +201,17 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                                       .entries)
                                 PieChartSectionData(
                                   value: (e.value as num?)?.toDouble() ?? 0,
-                                  title: '${e.value}',
+                                  // REQ.129: `434: DROP` outside the slice.
+                                  title:
+                                      '${e.value}: ${e.key.toString().toUpperCase()}',
+                                  titleStyle: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(
+                                      context,
+                                    ).textTheme.bodyMedium?.color,
+                                  ),
+                                  titlePositionPercentageOffset: 1.35,
                                   color: _statusColor(e.key.toString()),
                                   radius: 80,
                                 ),
@@ -186,27 +221,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Wrap(
-                        spacing: AppSpacing.sm,
-                        children: [
-                          for (final e
-                              in (_data?['by_status'] as Map? ?? {}).entries)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 10,
-                                  height: 10,
-                                  color: _statusColor(e.key.toString()),
-                                ),
-                                const SizedBox(width: 4),
-                                Text('${e.key}: ${e.value}',
-                                    style: const TextStyle(fontSize: 11)),
-                              ],
-                            ),
-                        ],
-                      ),
+                      // REQ.129: legend removed — slices are labelled directly.
                       const SizedBox(height: AppSpacing.lg),
                       Text('Total ideas: ${_data?['total_ideas'] ?? 0}',
                           style: Theme.of(context).textTheme.titleMedium),
@@ -234,12 +249,21 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       const SizedBox(height: AppSpacing.sm),
                       for (final m in (_data?['most_voted'] as List? ?? []))
                         ListTile(
-                          title: Text(
-                              '${m['reference_code']}: ${m['prompt_title']}'),
-                          subtitle: Text(
-                              '${m['status'] ?? ''} · '
-                              '↑${m['upvotes_count'] ?? 0} '
-                              '↓${m['downvotes_count'] ?? 0}'),
+                          title: Text(_ideaTitle(m), maxLines: 2),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                  'Up votes: ${m['upvotes_count'] ?? 0} · '
+                                  'Down votes: ${m['downvotes_count'] ?? 0}'),
+                              if ((m['summary'] ?? '').toString().isNotEmpty)
+                                Text(
+                                  m['summary'].toString(),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                            ],
+                          ),
                           trailing: Text('${m['net_score']}'),
                           onTap: () => Navigator.of(context).pushNamed(
                             '/ideas/detail',
@@ -252,11 +276,16 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       const SizedBox(height: AppSpacing.sm),
                       for (final m in (_data?['most_commented'] as List? ?? []))
                         ListTile(
-                          title: Text(
-                              '${m['reference_code']}: ${m['prompt_title']}'),
+                          title: Text(_ideaTitle(m), maxLines: 2),
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if ((m['summary'] ?? '').toString().isNotEmpty)
+                                Text(
+                                  m['summary'].toString(),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               if (m['latest_comment'] != null)
                                 Text(
                                     '${_formatDate(m['latest_comment']['created_at'])} · ${m['latest_comment']['author'] ?? ''}: ${m['latest_comment']['body'] ?? ''}'),
@@ -277,11 +306,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       const SizedBox(height: AppSpacing.sm),
                       for (final r in (_data?['recent_runs'] as List? ?? []))
                         ListTile(
-                          title: Text(
-                              '${r['idea_reference'] ?? r['id']}: ${r['idea_title'] ?? ''}${r['prompt_title'] != null && r['prompt_title'] != r['idea_title'] ? ' · ${r['prompt_title']}' : ''}'),
+                          title: Text(_ideaTitle(r), maxLines: 2),
                           subtitle: Text(
-                              '${r['status'] ?? ''} ${_formatDate(r['created_at'])} ${r['duration_seconds'] != null ? '${(r['duration_seconds'] as num).toStringAsFixed(1)}s' : ''}'),
-                          trailing: Text(r['status']?.toString() ?? ''),
+                              '${(r['status'] ?? '').toString().toUpperCase()}'
+                              '${r['prompt_title'] != null && r['prompt_title'] != r['idea_title'] ? ' · ${r['prompt_title']}' : ''}'
+                              ' at ${_formatDateTime(r['created_at'])}'
+                              '${r['duration_seconds'] != null ? ' for ${(r['duration_seconds'] as num).toStringAsFixed(1)}s' : ''}'),
+                          // REQ.128: run status lives in the subtitle now;
+                          // no duplicate trailing status.
                           onTap: r['idea_id'] != null
                               ? () => Navigator.of(context).pushNamed(
                                     '/ideas/detail',
