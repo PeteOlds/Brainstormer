@@ -407,3 +407,33 @@ def test_list_server_models_empty_url_no_http(monkeypatch):
     monkeypatch.setattr(httpx, "Client", _fail)
     assert ob.list_server_models("") == []
     assert ob.list_server_models("   ") == []
+
+
+def test_opencode_preflight_missing_binary(monkeypatch):
+    monkeypatch.setattr(ob.shutil, "which", lambda binary: None)
+    monkeypatch.setattr(ob, "_binary", lambda: "opencode-not-installed")
+    err = ob.opencode_preflight("opencode/big-pickle")
+    assert err and "was not found on this worker" in err
+
+
+def test_opencode_preflight_model_not_in_catalog(monkeypatch):
+    monkeypatch.setattr(ob.shutil, "which", lambda binary: "/usr/bin/opencode")
+    monkeypatch.setattr(ob, "_attach_url", lambda endpoint=None: "http://server")
+    monkeypatch.setattr(
+        ob,
+        "list_server_models",
+        lambda url, provider="opencode": [
+            {"id": "opencode/big-pickle", "name": "Big Pickle"}
+        ],
+    )
+    assert ob.opencode_preflight("opencode/big-pickle") is None
+    assert ob.opencode_preflight("Big Pickle") is None  # display name resolves
+    err = ob.opencode_preflight("opencode/nope")
+    assert err and "not available on the OpenCode server" in err
+
+
+def test_opencode_preflight_empty_catalog_never_blocks(monkeypatch):
+    monkeypatch.setattr(ob.shutil, "which", lambda binary: "/usr/bin/opencode")
+    monkeypatch.setattr(ob, "_attach_url", lambda endpoint=None: "http://server")
+    monkeypatch.setattr(ob, "list_server_models", lambda url, provider="opencode": [])
+    assert ob.opencode_preflight("opencode/anything") is None

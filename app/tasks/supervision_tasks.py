@@ -269,6 +269,64 @@ def stop_managed_app(self, app_id: str, run_id: str | None = None):
     logger.info("supervise_stopped", app_id=str(app_row.id), state=app_row.state)
 
 
+_REPAIRABLE_FAILURE_KINDS = {
+    "missing_module",
+    "native_build_dep",
+    "dependency_conflict",
+}
+
+
+def _maybe_queue_boot_repair(
+    idea: Any, target: Any, version_row: Any, verification: dict
+) -> None:
+    """BUG.115 slice 3: one bounded auto-repair generation per failed
+    version, fed the boot log. The repaired preview still needs a
+    human confirm-write, so this cannot loop unattended."""
+    try:
+        if verification.get("repair_attempted"):
+            return
+        if verification.get("failure_kind") not in _REPAIRABLE_FAILURE_KINDS:
+            return
+        status = (
+            idea.status.value if hasattr(idea.status, "value") else str(idea.status)
+        )
+        if status not in ("SHIP", "SCALE"):
+            return
+        verification["repair_attempted"] = True
+        version_row.result_data = {
+            **(version_row.result_data or {}),
+            "verification": verification,
+        }
+        db.session.commit()
+        feedback = str(
+            verification.get("log_tail") or verification.get("message") or ""
+        )[:4000]
+        try:
+            stage = int((version_row.result_data or {}).get("build_stage") or 1)
+        except (TypeError, ValueError):
+            stage = 1
+        from app.services.idea_helpers import _enqueue_action
+
+        _enqueue_action(
+            idea,
+            "BUILD_CODE",
+            {
+                "target_id": str(target.id),
+                "build_stage": stage,
+                "repair_feedback": feedback,
+                "repair_failure_kind": verification.get("failure_kind"),
+            },
+            triggered_by="auto-repair",
+        )
+        logger.info(
+            "boot_repair_queued",
+            idea_id=str(idea.id),
+            failure_kind=verification.get("failure_kind"),
+        )
+    except Exception:
+        logger.exception("boot_repair_queue_failed", idea_id=str(idea.id))
+
+
 @celery.task(
     base=BaseTask,
     bind=True,
@@ -310,6 +368,13 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         logger.warning("verify_build_no_version", idea_id=str(idea_id)[:40])
         return "no-version"
 
+    # BUG.115 slice 3: a re-verify must not lose the repair-attempted
+    # flag (each run rewrites the verification dict from scratch).
+    prior_repair_attempted = bool(
+        ((version_row.result_data or {}).get("verification") or {}).get(
+            "repair_attempted"
+        )
+    )
     verification = {
         "state": "starting",
         "message": "Starting the app for verification…",
@@ -336,6 +401,7 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
             "message": spec_err,
             "log_tail": None,
             "checked_at": _now().isoformat(),
+            **({"repair_attempted": True} if prior_repair_attempted else {}),
         }
         verification.update(classify_failure(str(spec_err)))
         version_row.result_data = {
@@ -359,6 +425,7 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
             )
         except Exception:
             logger.warning("verification_notify_failed", idea_id=str(idea.id))
+        _maybe_queue_boot_repair(idea, target, version_row, verification)
         return "failed"
 
     app_row = ManagedApp.query.filter_by(idea_id=idea.id, target_id=target.id).first()
@@ -409,6 +476,7 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         "message": message,
         "log_tail": log_tail,
         "checked_at": _now().isoformat(),
+        **({"repair_attempted": True} if prior_repair_attempted else {}),
     }
     if state == "failed":
         from app.services.verification_guide import classify_failure
@@ -437,4 +505,5 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
             )
         except Exception:
             logger.warning("verification_notify_failed", idea_id=str(idea.id))
+        _maybe_queue_boot_repair(idea, target, version_row, verification)
     return state

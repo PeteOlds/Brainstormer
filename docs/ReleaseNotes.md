@@ -39,6 +39,26 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.3 — 2026-12-14
+
+### Bug fixes
+
+- **BUG.115 slice 4 — OpenCode preflight fails fast.**
+  - **What changed:** root cause — provider-environment failures (17 in the funnel: binary missing, model not installed, unrecognised model) burned a full run before surfacing. `opencode_preflight` now runs at the secondary-action preflight: binary-missing and model-empty always block with a plain-language message; when an attach-server catalog is positively available, a model not in it blocks (display names resolved); empty/unreachable catalogs never block.
+  - **Why:** these are configuration errors, not generation failures — failing in seconds saves the queue slot and tells the user exactly what to fix.
+  - **What you now see:** instant plain-language failure (`OpenCode binary '…' was not found on this worker`, `Model '…' is not available on the OpenCode server`) instead of a long doomed run.
+  - **Migration/configuration:** none; restart workers after deploy.
+  - **Verification:** preflight unit tests (missing binary, catalog miss, display-name resolution, empty catalog never blocks); full suites before merge.
+
+- **BUG.115 slice 3 — Boot-repair generation after verification failure.**
+  - **What changed:** root cause — a written build that failed to boot just sat failed; the user had to diagnose and re-run manually with no feedback loop. `verify_build` now queues exactly one bounded BUILD_CODE repair preview per failed version for deps/import/boot failure kinds, feeding the boot log back into the prompt ("previous build failed to boot … fix the root cause"); the repair-attempted flag survives re-verifies, and the repaired preview still needs a human confirm-write, so it cannot loop unattended.
+  - **Why:** most boot failures are one-fix-away (a missing dependency, a wrong pin); closing the loop at generation time converts dead builds into fixed previews.
+  - **What you now see:** after a boot failure of the repairable kinds, a new BUILD_CODE preview appears (triggered_by `auto-repair`) with the failure in its context; confirming writes it and re-verifies.
+  - **Migration/configuration:** none; restart workers after deploy.
+  - **Verification:** integration test (missing-module failure queues one repair with flask_cors feedback; second verify does not re-queue; flag persisted); full suites before merge.
+
+---
+
 ## v0.133.2 — 2026-12-14
 
 ### Bug fixes
