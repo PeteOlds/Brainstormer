@@ -352,6 +352,58 @@ def list_server_models(
     return [dict(m) for m in slugs]
 
 
+def opencode_preflight(model: str, endpoint: str | None = None) -> str | None:
+    """Fail-fast availability check before an OpenCode run (BUG.115 slice 4).
+
+    Returns a plain-language error, or None when the run may proceed.
+    Binary absence always blocks; model-catalog absence blocks only
+    when the server catalog positively does not list the model (an
+    unreachable/empty catalog never blocks — generation surfaces its
+    own error then).
+    """
+    binary = _binary()
+    resolved = shutil.which(binary)
+    if resolved is None and os.path.isabs(binary) and os.path.exists(binary):
+        resolved = binary
+    if not resolved:
+        return (
+            f"OpenCode binary '{binary}' was not found on this worker — "
+            "install OpenCode or choose the local Ollama provider."
+        )
+    if not model:
+        return "OpenCode requires a model — choose one in the run dialog."
+    attach_url = _attach_url(endpoint)
+    if attach_url:
+        try:
+            catalog = list_server_models(attach_url, provider="opencode")
+        except Exception:
+            return None
+        if catalog:
+            resolved_model = model
+            if "/" not in model:
+                match = next(
+                    (
+                        m
+                        for m in catalog
+                        if m.get("name") == model or m.get("id") == model
+                    ),
+                    None,
+                )
+                resolved_model = (
+                    match["id"]
+                    if match
+                    else f"opencode/{model.strip().lower().replace(' ', '-')}"
+                )
+            ids = {m["id"] for m in catalog}
+            if resolved_model not in ids:
+                shown = ", ".join(sorted(ids)[:5])
+                return (
+                    f"Model '{model}' is not available on the OpenCode "
+                    f"server (available: {shown}). Choose another model."
+                )
+    return None
+
+
 def opencode_generate(
     model: str,
     prompt_text: str,

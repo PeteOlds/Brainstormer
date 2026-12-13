@@ -1077,6 +1077,27 @@ def run_secondary_action(
         _raise_if_pipeline(run_id, err_msg)
         return
 
+    # BUG.115 slice 4: OpenCode preflight — binary/catalog checks fail
+    # fast in plain language instead of minutes into a doomed run.
+    if provider == "opencode" and not _build_confirm:
+        from app.services.opencode_backend import opencode_preflight
+
+        preflight_err = opencode_preflight(model)
+        if preflight_err:
+            logger.error(
+                "opencode_preflight_failed",
+                model=model,
+                action_type=action_type,
+                idea_id=idea_id,
+                error=preflight_err[:200],
+            )
+            run = _get_run()
+            if run is not None:
+                run.mark_failed(preflight_err)
+                db.session.commit()
+            _raise_if_pipeline(run_id, preflight_err)
+            return
+
     def _retries_so_far():
         try:
             return self.request.retries or 0
