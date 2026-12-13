@@ -30,6 +30,9 @@ _$IdeaSummaryImpl _$$IdeaSummaryImplFromJson(Map<String, dynamic> json) =>
           const [],
       analysisCount: (json['analysisCount'] as num?)?.toInt() ?? 0,
       pendingRuns: (json['pendingRuns'] as num?)?.toInt() ?? 0,
+      structuredContent:
+          json['structuredContent'] as Map<String, dynamic>? ??
+          const <String, dynamic>{},
     );
 
 Map<String, dynamic> _$$IdeaSummaryImplToJson(_$IdeaSummaryImpl instance) =>
@@ -52,6 +55,7 @@ Map<String, dynamic> _$$IdeaSummaryImplToJson(_$IdeaSummaryImpl instance) =>
       'actionsRun': instance.actionsRun,
       'analysisCount': instance.analysisCount,
       'pendingRuns': instance.pendingRuns,
+      'structuredContent': instance.structuredContent,
     };
 
 _$ActionResultImpl _$$ActionResultImplFromJson(Map<String, dynamic> json) =>

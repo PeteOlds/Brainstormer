@@ -72,23 +72,26 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
   }
 }
 
-/// Heading for a similar-idea row: `IDEA-1234: Prompt title` (BUG.101).
-/// The API (`Idea.to_dict`) supplies `prompt_title`, not `title`.
+/// Heading for a similar-idea row (BUG.101, REQ.125):
+/// `IDEA-1234: Prompt title (STATUS)`. The API (`Idea.to_dict`)
+/// supplies `prompt_title`, not `title`.
 String similarIdeaHeading(Map<String, dynamic> row) {
   final code = (row['reference_code'] ?? '').toString().trim();
   final title = (row['prompt_title'] ?? row['title'] ?? '').toString().trim();
-  if (code.isNotEmpty && title.isNotEmpty) return '$code: $title';
-  return code.isNotEmpty ? code : title;
+  final status = (row['status'] ?? '').toString().trim().toUpperCase();
+  final base = code.isNotEmpty && title.isNotEmpty
+      ? '$code: $title'
+      : (code.isNotEmpty ? code : title);
+  return status.isNotEmpty && base.isNotEmpty ? '$base ($status)' : base;
 }
 
-/// Summary line for a similar-idea row (BUG.101): the API excerpt plus
-/// the match score, e.g. `CodePilot Navigator helps …\nmatch 0.85`.
+/// Subtitle for a similar-idea row (BUG.101, REQ.125):
+/// `Match: 85%\nCodePilot Navigator helps …` (content = API excerpt).
 String similarIdeaSubtitle(Map<String, dynamic> row) {
   final summary = (row['summary'] ?? '').toString().trim();
-  final score = ((row['similarity_score'] as num?)?.toDouble() ?? 0)
-      .toStringAsFixed(2);
-  final match = 'match $score';
-  return summary.isNotEmpty ? '$summary\n$match' : match;
+  final score = ((row['similarity_score'] as num?)?.toDouble() ?? 0);
+  final match = 'Match: ${(score * 100).round()}%';
+  return summary.isNotEmpty ? '$match\n$summary' : match;
 }
 
 /// Canonical grouping order for secondary analyses (BUG.102), shared by
@@ -173,6 +176,30 @@ String analysisTitle(ActionResult action, String label) {
   return title.toString();
 }
 
+/// Guided-refine snapshot fields (label, structured-content key).
+const refineSnapshotFields = <(String, String)>[
+  ('Elevator pitch', 'elevator_pitch'),
+  ('Target audience', 'target_audience'),
+  ('Core value proposition', 'core_value_proposition'),
+  ('Monetization strategy', 'monetization_strategy'),
+];
+
+/// Fields a refine snapshot would change on the idea (REQ.132):
+/// snapshot key → new value, for non-empty snapshot values that differ
+/// from the idea's current structured fields.
+Map<String, String> refineSnapshotDiff(
+  Map<String, dynamic> current,
+  Map<String, dynamic> snapshot,
+) {
+  final diff = <String, String>{};
+  for (final (_, key) in refineSnapshotFields) {
+    final next = (snapshot[key] ?? '').toString().trim();
+    final existing = (current[key] ?? '').toString().trim();
+    if (next.isNotEmpty && next != existing) diff[key] = next;
+  }
+  return diff;
+}
+
 /// Stateful widget that manages its own TabController so tab selection
 /// persists across detail provider rebuilds.
 /// Shared heading shown at the top of every idea tab.
@@ -246,6 +273,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   bool _guidedRefineBusy = false;
   List<Map<String, dynamic>> _refineMessages = const [];
   Map<String, dynamic>? _refineSnapshot;
+  bool _refineApplying = false;
   String? _guidedRefineError;
 
   @override
@@ -258,6 +286,15 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         if (mounted) {
           setState(() {
             _detail = detail;
+            // REQ.132: seed the refine panel from the current REFINE
+            // result so the snapshot card (and applied state) survive
+            // a page reload.
+            if (_refineSnapshot == null) {
+              final refine = detail.actions
+                  .where((a) => a.actionType == 'REFINE' && a.isCurrent)
+                  .firstOrNull;
+              if (refine?.output != null) _refineSnapshot = refine!.output;
+            }
             if (prev?.valueOrNull?.idea.status != detail.idea.status) {
               _rebuildTabs(detail);
             }
@@ -417,6 +454,78 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     if (text.isEmpty || _guidedRefineBusy) return;
     _refineDraft.clear();
     _callGuidedRefine(message: text);
+  }
+
+  /// REQ.132: apply the refine snapshot's changed fields to the idea
+  /// (audited PATCH merge), after a diff-confirm dialog.
+  Future<void> _applyRefineSnapshot() async {
+    final snapshot = _refineSnapshot;
+    final detail = _detail;
+    if (snapshot == null || detail == null || _refineApplying) return;
+    final current = detail.idea.structuredContent;
+    final diff = refineSnapshotDiff(current, snapshot);
+    if (diff.isEmpty) return;
+    final labels = {
+      for (final (label, key) in refineSnapshotFields) key: label,
+    };
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Apply refined snapshot?'),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final entry in diff.entries) ...[
+                Text(
+                  labels[entry.key] ?? entry.key,
+                  style: Theme.of(ctx).textTheme.titleSmall,
+                ),
+                Text(
+                  'Now: ${(current[entry.key] ?? '—').toString()}',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                Text('Refined: ${entry.value}'),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Apply'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _refineApplying = true);
+    try {
+      await ref
+          .read(ideasRepositoryProvider)
+          .applyStructuredFields(widget.ideaId, diff);
+      ref.invalidate(_detailProvider(widget.ideaId));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Refined snapshot applied to this idea.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not apply snapshot: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _refineApplying = false);
+    }
   }
 
   bool get _fullPipelineRunning =>
@@ -3067,17 +3176,47 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    for (final field in const [
-                      ('Elevator pitch', 'elevator_pitch'),
-                      ('Target audience', 'target_audience'),
-                      ('Core value proposition', 'core_value_proposition'),
-                      ('Monetization strategy', 'monetization_strategy'),
-                    ])
+                    for (final field in refineSnapshotFields)
                       if ((snapshot[field.$2] as String?)?.trim().isNotEmpty ?? false)
                         Padding(
                           padding: const EdgeInsets.only(bottom: AppSpacing.xs),
                           child: Text('${field.$1}: ${snapshot[field.$2]}'),
                         ),
+                    const SizedBox(height: AppSpacing.sm),
+                    // REQ.132: apply the snapshot to the idea's fields.
+                    Builder(
+                      builder: (context) {
+                        final user = ref.watch(currentUserProvider);
+                        final canApply =
+                            currentUserIsAdmin(user) ||
+                            (user?['id']?.toString() ==
+                                _detail?.idea.createdById);
+                        final diff = refineSnapshotDiff(
+                          _detail?.idea.structuredContent ?? const {},
+                          snapshot,
+                        );
+                        if (!canApply) return const SizedBox.shrink();
+                        if (diff.isEmpty) {
+                          return const Row(
+                            children: [
+                              Icon(Icons.check_circle_outline, size: 16),
+                              SizedBox(width: AppSpacing.xs),
+                              Text('Applied to this idea'),
+                            ],
+                          );
+                        }
+                        return FilledButton.icon(
+                          key: const Key('guided_refine_apply'),
+                          onPressed: _refineApplying
+                              ? null
+                              : _applyRefineSnapshot,
+                          icon: const Icon(Icons.upload_outlined, size: 16),
+                          label: Text(
+                            _refineApplying ? 'Applying…' : 'Apply to idea',
+                          ),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),

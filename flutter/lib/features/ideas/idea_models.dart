@@ -41,6 +41,9 @@ class IdeaSummary with _$IdeaSummary {
     @Default([]) List<String> actionsRun,
     @Default(0) int analysisCount,
     @Default(0) int pendingRuns,
+    // REQ.132: current structured fields (detail payload only; list
+    // payloads without content default to empty).
+    @Default(<String, dynamic>{}) Map<String, dynamic> structuredContent,
   }) = _IdeaSummary;
 
   factory IdeaSummary.fromJson(Map<String, dynamic> json) => IdeaSummary(
@@ -65,6 +68,7 @@ class IdeaSummary with _$IdeaSummary {
     actionsRun: [for (final a in _asList(json['actions_run'])) a.toString()],
     analysisCount: _asIntOr(json['analysis_count'], 0),
     pendingRuns: _asIntOr(json['pending_runs'], 0),
+    structuredContent: _asMap(json['structured_content']) ?? const {},
   );
 
   static String? _pickSummary(dynamic structured) {

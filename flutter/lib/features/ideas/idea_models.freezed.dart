@@ -38,7 +38,11 @@ mixin _$IdeaSummary {
   String? get createdAt => throw _privateConstructorUsedError;
   List<String> get actionsRun => throw _privateConstructorUsedError;
   int get analysisCount => throw _privateConstructorUsedError;
-  int get pendingRuns => throw _privateConstructorUsedError;
+  int get pendingRuns =>
+      throw _privateConstructorUsedError; // REQ.132: current structured fields (detail payload only; list
+  // payloads without content default to empty).
+  Map<String, dynamic> get structuredContent =>
+      throw _privateConstructorUsedError;
 
   /// Serializes this IdeaSummary to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -76,6 +80,7 @@ abstract class $IdeaSummaryCopyWith<$Res> {
     List<String> actionsRun,
     int analysisCount,
     int pendingRuns,
+    Map<String, dynamic> structuredContent,
   });
 }
 
@@ -112,6 +117,7 @@ class _$IdeaSummaryCopyWithImpl<$Res, $Val extends IdeaSummary>
     Object? actionsRun = null,
     Object? analysisCount = null,
     Object? pendingRuns = null,
+    Object? structuredContent = null,
   }) {
     return _then(
       _value.copyWith(
@@ -187,6 +193,10 @@ class _$IdeaSummaryCopyWithImpl<$Res, $Val extends IdeaSummary>
                 ? _value.pendingRuns
                 : pendingRuns // ignore: cast_nullable_to_non_nullable
                       as int,
+            structuredContent: null == structuredContent
+                ? _value.structuredContent
+                : structuredContent // ignore: cast_nullable_to_non_nullable
+                      as Map<String, dynamic>,
           )
           as $Val,
     );
@@ -221,6 +231,7 @@ abstract class _$$IdeaSummaryImplCopyWith<$Res>
     List<String> actionsRun,
     int analysisCount,
     int pendingRuns,
+    Map<String, dynamic> structuredContent,
   });
 }
 
@@ -256,6 +267,7 @@ class __$$IdeaSummaryImplCopyWithImpl<$Res>
     Object? actionsRun = null,
     Object? analysisCount = null,
     Object? pendingRuns = null,
+    Object? structuredContent = null,
   }) {
     return _then(
       _$IdeaSummaryImpl(
@@ -331,6 +343,10 @@ class __$$IdeaSummaryImplCopyWithImpl<$Res>
             ? _value.pendingRuns
             : pendingRuns // ignore: cast_nullable_to_non_nullable
                   as int,
+        structuredContent: null == structuredContent
+            ? _value._structuredContent
+            : structuredContent // ignore: cast_nullable_to_non_nullable
+                  as Map<String, dynamic>,
       ),
     );
   }
@@ -358,7 +374,9 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
     final List<String> actionsRun = const [],
     this.analysisCount = 0,
     this.pendingRuns = 0,
-  }) : _actionsRun = actionsRun;
+    final Map<String, dynamic> structuredContent = const <String, dynamic>{},
+  }) : _actionsRun = actionsRun,
+       _structuredContent = structuredContent;
 
   factory _$IdeaSummaryImpl.fromJson(Map<String, dynamic> json) =>
       _$$IdeaSummaryImplFromJson(json);
@@ -412,10 +430,23 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
   @override
   @JsonKey()
   final int pendingRuns;
+  // REQ.132: current structured fields (detail payload only; list
+  // payloads without content default to empty).
+  final Map<String, dynamic> _structuredContent;
+  // REQ.132: current structured fields (detail payload only; list
+  // payloads without content default to empty).
+  @override
+  @JsonKey()
+  Map<String, dynamic> get structuredContent {
+    if (_structuredContent is EqualUnmodifiableMapView)
+      return _structuredContent;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableMapView(_structuredContent);
+  }
 
   @override
   String toString() {
-    return 'IdeaSummary(id: $id, referenceCode: $referenceCode, promptTitle: $promptTitle, summary: $summary, status: $status, promptConfigId: $promptConfigId, createdById: $createdById, instanceId: $instanceId, parentId: $parentId, commentCount: $commentCount, upvotes: $upvotes, downvotes: $downvotes, netScore: $netScore, userVote: $userVote, createdAt: $createdAt, actionsRun: $actionsRun, analysisCount: $analysisCount, pendingRuns: $pendingRuns)';
+    return 'IdeaSummary(id: $id, referenceCode: $referenceCode, promptTitle: $promptTitle, summary: $summary, status: $status, promptConfigId: $promptConfigId, createdById: $createdById, instanceId: $instanceId, parentId: $parentId, commentCount: $commentCount, upvotes: $upvotes, downvotes: $downvotes, netScore: $netScore, userVote: $userVote, createdAt: $createdAt, actionsRun: $actionsRun, analysisCount: $analysisCount, pendingRuns: $pendingRuns, structuredContent: $structuredContent)';
   }
 
   @override
@@ -456,12 +487,16 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
             (identical(other.analysisCount, analysisCount) ||
                 other.analysisCount == analysisCount) &&
             (identical(other.pendingRuns, pendingRuns) ||
-                other.pendingRuns == pendingRuns));
+                other.pendingRuns == pendingRuns) &&
+            const DeepCollectionEquality().equals(
+              other._structuredContent,
+              _structuredContent,
+            ));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     runtimeType,
     id,
     referenceCode,
@@ -481,7 +516,8 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
     const DeepCollectionEquality().hash(_actionsRun),
     analysisCount,
     pendingRuns,
-  );
+    const DeepCollectionEquality().hash(_structuredContent),
+  ]);
 
   /// Create a copy of IdeaSummary
   /// with the given fields replaced by the non-null parameter values.
@@ -517,6 +553,7 @@ abstract class _IdeaSummary implements IdeaSummary {
     final List<String> actionsRun,
     final int analysisCount,
     final int pendingRuns,
+    final Map<String, dynamic> structuredContent,
   }) = _$IdeaSummaryImpl;
 
   factory _IdeaSummary.fromJson(Map<String, dynamic> json) =
@@ -557,7 +594,10 @@ abstract class _IdeaSummary implements IdeaSummary {
   @override
   int get analysisCount;
   @override
-  int get pendingRuns;
+  int get pendingRuns; // REQ.132: current structured fields (detail payload only; list
+  // payloads without content default to empty).
+  @override
+  Map<String, dynamic> get structuredContent;
 
   /// Create a copy of IdeaSummary
   /// with the given fields replaced by the non-null parameter values.

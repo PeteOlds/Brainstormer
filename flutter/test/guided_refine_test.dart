@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:brainstormer/core/network/api_client.dart';
 import 'package:brainstormer/core/network/auth_store.dart';
+import 'package:brainstormer/features/ideas/idea_detail_page.dart';
 import 'package:brainstormer/features/ideas/ideas_repository.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,5 +98,47 @@ void main() {
     expect(data['finalized'], isTrue);
     final snapshot = data['snapshot'] as Map<String, dynamic>;
     expect(snapshot['elevator_pitch'], 'Inventory autopilot for small retailers');
+  });
+
+  test('applyStructuredFields PATCHes structured_content (REQ.132)', () async {
+    final calls = <http.Request>[];
+    final repo = repoWith((request) async {
+      calls.add(request);
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {'idea': {'id': 'idea-1'}},
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+
+    await repo.applyStructuredFields('idea-1', {
+      'elevator_pitch': 'New pitch',
+      'target_audience': 'Night-shift nurses',
+    });
+
+    expect(calls.single.method, 'PATCH');
+    expect(calls.single.url.path, '/api/v1/ideas/idea-1');
+    expect(jsonDecode(calls.single.body), {
+      'structured_content': {
+        'elevator_pitch': 'New pitch',
+        'target_audience': 'Night-shift nurses',
+      },
+    });
+  });
+
+  test('refineSnapshotDiff returns changed non-empty fields only', () {
+    final diff = refineSnapshotDiff(
+      {'elevator_pitch': 'Old pitch', 'target_audience': 'Same people'},
+      {
+        'elevator_pitch': 'New pitch',
+        'target_audience': 'Same people',
+        'core_value_proposition': '',
+        'monetization_strategy': 'Subscription',
+      },
+    );
+    expect(diff, {'elevator_pitch': 'New pitch', 'monetization_strategy': 'Subscription'});
   });
 }

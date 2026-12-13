@@ -39,6 +39,54 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.132.0 — 2026-12-13
+
+### Features
+
+- **REQ.125 — Similar Ideas list format.**
+  - **What changed:** Similar ideas rows now follow the shared template — `IDEA-XXX: Prompt name (STATUS)` on the title line, then `Match: xx%`, then the idea content excerpt.
+  - **Why:** BUG.101 showed code/title/summary; status and percentage match were missing, so rows couldn't be compared at a glance.
+  - **What you now see:** e.g. `IDEA-1234: Niche Software Development Ideas (SPARK)` / `Match: 85%` / summary. Tapping still opens the idea.
+  - **Migration/configuration:** none.
+  - **Verification:** heading/subtitle helper tests updated to the template (status present/absent, percentage match); `flutter analyze` clean.
+
+- **REQ.126 — Dashboard Most Voted format.**
+  - **What changed:** rows show `IDEA-XXX: Prompt name (STATUS)`, an `Up votes: n · Down votes: n` line, then the idea summary excerpt; the backend dashboard payload now carries `summary` (`Idea.excerpt()`).
+  - **Why:** status was buried in the subtitle, counts used bare arrows, and there was no idea content to judge by.
+  - **What you now see:** consistent title template with labelled vote counts and a two-line content excerpt; net score stays trailing.
+  - **Migration/configuration:** none (payload addition only).
+  - **Verification:** dashboard payload integration test asserts `summary` on most-voted entries.
+
+- **REQ.127 — Dashboard Most Commented format.**
+  - **What changed:** rows show the shared title template, then the idea summary, then the existing latest-comment line (`date · author: body`) with its vote control unchanged; backend payload gains `summary`.
+  - **Why:** content and status were missing from the row, making entries hard to scan.
+  - **What you now see:** title (STATUS) → summary → latest comment with author/date and vote buttons; comment count stays trailing.
+  - **Migration/configuration:** none.
+  - **Verification:** existing most-commented vote-fields test extended with the `summary` assertion; comment voting behaviour unchanged.
+
+- **REQ.128 — Dashboard Recently Run format.**
+  - **What changed:** title becomes `IDEA-XXX: Prompt name (IDEA_STATUS)`; the job name moves to the subtitle as `<RUN_STATUS> · <job> at <yyyy-MM-dd HH:mm> for <duration>s`; the duplicated trailing status is removed; backend payload gains `idea_status`.
+  - **Why:** the old subtitle crammed `status date duration` together and repeated status twice.
+  - **What you now see:** e.g. `IDEA-11233: CodeSculptor AI (SHIP)` / `SUCCESS · Brief at 2026-12-12 14:03 for 42.1s`.
+  - **Migration/configuration:** none.
+  - **Verification:** dashboard payload test asserts `idea_status` and `idea_reference` on recent runs.
+
+- **REQ.129 — Dashboard pie chart labels.**
+  - **What changed:** slices are labelled `<count>: <STATUS>` **outside** the pie (e.g. `434: DROP`); the legend under the chart is removed; tap-to-filter by status is unchanged. Chart height increased so outside labels fit.
+  - **Why:** slice counts alone weren't identifiable without cross-referencing the legend.
+  - **What you now see:** each stage labelled on the chart itself, in matching slice colours, with no legend row.
+  - **Migration/configuration:** none.
+  - **Verification:** `flutter analyze` clean; full `flutter test` green (chart is visual; layout verified in code — check at narrow widths on next manual pass).
+
+- **REQ.132 — Apply Guided Refine snapshot to the idea.**
+  - **What changed:** root cause of the follow-up gap — a Guided Refine snapshot was stored and displayed but never applied, and downstream actions only saw prior-analysis key names, so refinements never reached the Brief/Design. The snapshot card now has an **Apply to idea** button (owner/instance-admin only): a confirm dialog lists per-field old → new diffs, applying merges the four snapshot fields via the existing audited `PATCH` endpoint (`IdeaEdit` trail), then the detail refreshes and the card shows **Applied to this idea**. The panel also seeds from the current REFINE result on load, so the snapshot and applied state survive a page reload. Design: `docs/design/REQ.132-apply-refine-snapshot.md`.
+  - **Why:** without applying, rerunning downstream actions reproduced pre-refine content.
+  - **What you now see:** review the snapshot → Apply to idea → downstream runs read the refined pitch/audience/value/monetization. Snapshot creation itself is unchanged (still additive until Apply).
+  - **Migration/configuration:** none (existing PATCH merge; backend enforces owner/admin).
+  - **Verification:** repository PATCH payload test; `refineSnapshotDiff` unit tests (changed-only, empty skipped); `flutter analyze` clean; full suites before merge.
+
+---
+
 ## v0.131.21 — 2026-12-13
 
 ### Bug fixes
