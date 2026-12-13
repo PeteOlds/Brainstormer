@@ -23,6 +23,31 @@ def classify_failure(message: str, log_tail: str = "") -> Dict[str, object]:
             ],
             "suggested_requirements": ["Werkzeug>=2.0,<3"],
         }
+    if (
+        "pg_config" in text
+        or "psycopg2" in text
+        or "getting requirements to build wheel" in text
+        or "building wheel" in text
+    ):
+        # BUG.116: a native-build dependency (typically a stale
+        # psycopg2 pin with no wheel) — deterministic answer; the
+        # diagnosis model otherwise guesses "install PostgreSQL".
+        return {
+            "failure_kind": "native_build_dep",
+            "cause": (
+                "A library is being compiled from source instead of "
+                "installed prebuilt (usually a stale psycopg2 pin), and "
+                "this machine has no PostgreSQL development headers. "
+                "No database server needs installing — the app should "
+                "use the prebuilt binary or local SQLite."
+            ),
+            "next_steps": [
+                "Apply the compatible requirements below.",
+                "Press Start to confirm the app runs.",
+                "Re-verify to clear the failed status.",
+            ],
+            "suggested_requirements": ["psycopg2-binary>=2.9.9"],
+        }
     if "modulenotfounderror" in text or "no module named" in text:
         return {
             "failure_kind": "missing_module",

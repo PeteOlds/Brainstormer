@@ -546,6 +546,9 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
                 "content": render_agents_md(manifest_files, build_target.name),
             }
         )
+    # BUG.115: auto-add missing import packages before lint (preview
+    # finalise does the same); warnings flow into the write report.
+    write_warnings = _ensure_requirements(manifest_files) or []
     try:
         ensure_manifest_files(manifest_files, require_agents_md=True)
     except BuildManifestError as exc:
@@ -578,7 +581,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     # Ensure the app has a root route so "Open app" doesn't 404 for
     # non-technical users. Only inject if no existing root route.
     _inject_root_route(manifest_files)
-    write_warnings = _ensure_requirements(manifest_files) or []
+    # (requirements already ensured above, before lint)
     try:
         written, skipped = write_manifest(
             build_root,
@@ -1424,8 +1427,29 @@ def run_secondary_action(
                 draft_files = [f.model_dump() for f in draft.files]
                 for f in draft.files:
                     if str(f.path).endswith("requirements.txt"):
-                        fixed, warnings = repair_requirements(f.content or "")
+                        fixed, file_warnings = repair_requirements(f.content or "")
                         f.content = fixed
+                        warnings.extend(file_warnings)
+                # BUG.115 slice 1: auto-add requirements for known imports
+                # (e.g. flask_cors -> Flask-Cors) before lint; unmapped
+                # imports stay as lint problems for the retry loop.
+                from app.services.build_dependencies import (
+                    add_missing_import_packages,
+                )
+
+                for package in add_missing_import_packages(draft.files):
+                    warnings.append(
+                        f"Added missing dependency {package} "
+                        "(imported but not in requirements)."
+                    )
+                draft.files = [
+                    (
+                        f
+                        if isinstance(f, BuildFile)
+                        else BuildFile(path=f["path"], content=f["content"])
+                    )
+                    for f in draft.files
+                ]
                 try:
                     draft.build_stage = int(
                         (extra_context or {}).get("build_stage") or 1

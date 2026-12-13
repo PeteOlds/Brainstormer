@@ -1,0 +1,99 @@
+"""Deps correctness (BUG.116 + BUG.115 slice 1): pin repair, import
+checks/auto-add, supervision SQLite default, deterministic classify."""
+
+from app.services.build_dependencies import (
+    add_missing_import_packages,
+    check_requirements,
+    import_problems,
+    missing_imports,
+    repair_requirements,
+)
+from app.services.build_manifest_checks import check_manifest_files
+from app.services.runner import _supervision_env
+from app.services.verification_guide import classify_failure
+
+
+def test_psycopg2_source_pin_is_flagged_and_repaired():
+    text = "Flask==3.0\npsycopg2==2.9.3\n"
+    problems = check_requirements(text)
+    assert any("psycopg2 builds from source" in p for p in problems)
+    fixed, warnings = repair_requirements(text)
+    assert "psycopg2-binary>=2.9.9" in fixed
+    assert "psycopg2==" not in fixed
+    assert warnings
+    # Idempotent.
+    fixed2, _ = repair_requirements(fixed)
+    assert fixed2 == fixed
+
+
+def test_stale_psycopg2_binary_pin_is_bumped():
+    text = "psycopg2-binary==2.9.3\n"
+    assert any("no wheel" in p for p in check_requirements(text))
+    fixed, _ = repair_requirements(text)
+    assert fixed.strip() == "psycopg2-binary>=2.9.9"
+
+
+def _files(*extra):
+    base = [
+        {"path": "src/app.py", "content": "from flask_cors import CORS\n"},
+        {"path": "requirements.txt", "content": "Flask==3.0\n"},
+        {"path": "AGENTS.md", "content": "# AGENTS.md\n"},
+    ]
+    base.extend(extra)
+    return base
+
+
+def test_missing_import_reported_with_package():
+    missing = missing_imports(_files())
+    assert [(m, p) for m, p, _ in missing] == [("flask_cors", "Flask-Cors")]
+    # Mapped imports are auto-added before lint, so they are not problems.
+    assert import_problems(_files()) == []
+
+
+def test_missing_import_package_is_auto_added():
+    files = _files()
+    added = add_missing_import_packages(files)
+    assert added == ["Flask-Cors"]
+    req = next(f for f in files if f["path"] == "requirements.txt")
+    assert "Flask-Cors" in req["content"]
+    assert missing_imports(files) == []
+
+
+def test_import_check_ignores_stdlib_and_local_modules():
+    files = [
+        {
+            "path": "src/app.py",
+            "content": "import os, json\nfrom helpers import util\n",
+        },
+        {"path": "src/helpers.py", "content": "x = 1\n"},
+        {"path": "requirements.txt", "content": "Flask==3.0\n"},
+        {"path": "AGENTS.md", "content": "# AGENTS.md\n"},
+    ]
+    assert missing_imports(files) == []
+    assert check_manifest_files(files, require_agents_md=True) == []
+
+
+def test_unmapped_import_is_a_manifest_problem():
+    files = _files({"path": "src/other.py", "content": "import obscure_wibble\n"})
+    problems = check_manifest_files(files, require_agents_md=True)
+    assert any("obscure_wibble" in p for p in problems)
+
+
+def test_supervision_env_defaults_sqlite_and_spec_wins(tmp_path):
+    env = _supervision_env(str(tmp_path), ["python3", "src/app.py"])
+    assert env["DATABASE_URL"] == f"sqlite:///{tmp_path}/app.db"
+    overridden = _supervision_env(
+        str(tmp_path),
+        ["python3", "src/app.py"],
+        {"DATABASE_URL": "postgresql://db/app"},
+    )
+    assert overridden["DATABASE_URL"] == "postgresql://db/app"
+
+
+def test_classify_pg_config_failure_is_native_build_dep():
+    guide = classify_failure(
+        "Setup failed",
+        "error: pg_config executable not found\n" "psycopg2: building wheel failed",
+    )
+    assert guide["failure_kind"] == "native_build_dep"
+    assert guide["suggested_requirements"] == ["psycopg2-binary>=2.9.9"]
