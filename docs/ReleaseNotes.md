@@ -39,6 +39,26 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.1 — 2026-12-13
+
+### Bug fixes
+
+- **BUG.116 — Startup diagnosis blamed a missing PostgreSQL server.**
+  - **What changed:** root cause — IDEA-5864's requirements pinned `psycopg2-binary==2.9.3`, which has no wheel for the worker's Python, so pip fell back to a source build needing `pg_config`; the app also read `DATABASE_URL` with no default. The diagnosis model saw "psycopg2/PostgreSQL" in the log tail and advised installing PostgreSQL. Fixes: generated apps now default to SQLite (prompt policy + supervision env injects a SQLite `DATABASE_URL` unless the spec provides one); `repair_requirements` rewrites source `psycopg2` and stale binary pins to `psycopg2-binary>=2.9.9`; `classify_failure` deterministically classifies native-build failures with that suggested fix instead of LLM guessing.
+  - **Why:** a dev app should never need a database server provisioned for it, and the diagnosis pointed users at hours of irrelevant installation.
+  - **What you now see:** such apps install and boot locally; verification failures of this class show the pin fix with an Apply button.
+  - **Migration/configuration:** none; restart workers after deploy. Apps whose design explicitly requires Postgres keep working via spec env.
+  - **Verification:** pin-repair unit tests (source pin, stale binary, idempotent); supervision-env SQLite default + override tests; classifier test for pg_config tails; full suites before merge.
+
+- **BUG.115 slice 1 — Deps import check at build preview (bug remains open).**
+  - **What changed:** deterministic import analysis now runs before a preview is stored: Python imports are AST-scanned, stdlib/local modules exempted, and missing dependencies are auto-added to requirements for known module→package mappings (`flask_cors→Flask-Cors`, `yaml→PyYAML`, `PIL→Pillow`, …) with a recorded warning; unmapped imports become lint problems fed into the BUG.110 regeneration loop. Design: `docs/design/BUG.115-build-success.md`.
+  - **Why:** the funnel's biggest leak was written-but-won't-boot, exemplified by IDEA-4794 importing `flask_cors` with no `requirements.txt` generated at all.
+  - **What you now see:** previews either gain the missing dependency automatically (warning on the build) or regenerate with the problem named — never reach write missing a known import.
+  - **Migration/configuration:** none.
+  - **Verification:** import-check unit tests (mapped auto-add, unmapped problem, stdlib/local exempt); integration test proving a `flask_cors` manifest preview gains `Flask-Cors` with a warning and SUCCESS. Remaining BUG.115 slices: verification reliability, boot-repair loop, provider preflight.
+
+---
+
 ## v0.133.0 — 2026-12-13
 
 ### Bug fixes

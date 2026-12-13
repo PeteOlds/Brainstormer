@@ -8,8 +8,11 @@ stored and again before files are written (D-09).
 
 from __future__ import annotations
 
+import ast
 import re
-from typing import List, Tuple
+import sys
+from pathlib import Path
+from typing import Any, List, Tuple
 
 _BAD_FLASK = re.compile(
     r"^\s*flask\s*(?:==|~=)\s*(\d+)\.(\d+)", re.IGNORECASE | re.MULTILINE
@@ -43,7 +46,211 @@ def check_requirements(text: str) -> List[str]:
             "SQLAlchemy 1.4.x builds from source on Python 3.12; use 2.x for a "
             "faster and supported install."
         )
+    # BUG.116: psycopg2 (source) needs PostgreSQL headers (pg_config) that
+    # slim workers do not have; stale psycopg2-binary pins have no wheel
+    # for modern Python and fall back to that same source build.
+    if re.search(r"(?m)^\s*psycopg2(?![-\w])", text or "", re.IGNORECASE):
+        problems.append(
+            "psycopg2 builds from source and needs PostgreSQL headers; "
+            "use psycopg2-binary>=2.9.9 instead."
+        )
+    binary = re.search(
+        r"psycopg2-binary\s*==\s*(\d+)\.(\d+)\.(\d+)", text or "", re.IGNORECASE
+    )
+    if binary and tuple(int(p) for p in binary.groups()) < (2, 9, 9):
+        problems.append(
+            "psycopg2-binary %s.%s.%s has no wheel for Python 3.12+ and "
+            "falls back to a source build; pin >=2.9.9." % binary.groups()
+        )
     return problems
+
+
+def _stale_psycopg2_binary(line: str) -> bool:
+    match = re.search(r"==\s*(\d+)\.(\d+)\.(\d+)", line)
+    if match is None:
+        return False
+    return tuple(int(p) for p in match.groups()) < (2, 9, 9)
+
+
+# Import name -> distribution package, for the imports small models use
+# constantly. Anything not listed here and not in requirements is a lint
+# problem (fed back for regeneration); listed ones are auto-added.
+MODULE_TO_PACKAGE = {
+    "flask": "Flask",
+    "django": "Django",
+    "celery": "celery",
+    "redis": "redis",
+    "pytest": "pytest",
+    "psycopg2": "psycopg2-binary",
+    "psycopg": "psycopg",
+    "pymysql": "PyMySQL",
+    "pymongo": "pymongo",
+    "flask_cors": "Flask-Cors",
+    "flask_sqlalchemy": "Flask-SQLAlchemy",
+    "flask_socketio": "Flask-SocketIO",
+    "flask_login": "Flask-Login",
+    "flask_migrate": "Flask-Migrate",
+    "socketio": "python-socketio",
+    "dotenv": "python-dotenv",
+    "yaml": "PyYAML",
+    "PIL": "Pillow",
+    "sklearn": "scikit-learn",
+    "cv2": "opencv-python",
+    "bs4": "beautifulsoup4",
+    "jwt": "PyJWT",
+    "Crypto": "pycryptodome",
+    "dateutil": "python-dateutil",
+    "requests": "requests",
+    "httpx": "httpx",
+    "pandas": "pandas",
+    "numpy": "numpy",
+    "openai": "openai",
+    "anthropic": "anthropic",
+    "pydantic": "pydantic",
+    "uvicorn": "uvicorn",
+    "fastapi": "fastapi",
+    "sqlalchemy": "SQLAlchemy",
+    "gunicorn": "gunicorn",
+    "corsheaders": "django-cors-headers",
+}
+
+
+def _normalise_pkg(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _file_field(entry: Any, key: str) -> str:
+    if isinstance(entry, dict):
+        return str(entry.get(key) or "")
+    return str(getattr(entry, key, "") or "")
+
+
+def _set_content(entry: Any, content: str) -> None:
+    if isinstance(entry, dict):
+        entry["content"] = content
+    else:
+        entry.content = content
+
+
+def requirements_packages(files: list) -> set[str]:
+    """Normalised package names provided by any requirements*.txt file."""
+    provided: set[str] = set()
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if Path(path).name.lower().startswith("requirements") and path.endswith(".txt"):
+            for line in _file_field(entry, "content").splitlines():
+                line = line.split("#", 1)[0].strip()
+                match = re.match(r"([A-Za-z0-9_.-]+)", line)
+                if match:
+                    provided.add(_normalise_pkg(match.group(1)))
+    return provided
+
+
+def python_imports(files: list) -> dict[str, list[str]]:
+    """Top-level module -> importing file paths (AST, regex fallback)."""
+    found: dict[str, list[str]] = {}
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.endswith(".py"):
+            continue
+        content = _file_field(entry, "content")
+        modules: set[str] = set()
+        try:
+            tree = ast.parse(content)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    modules.update(a.name.split(".")[0] for a in node.names)
+                elif (
+                    isinstance(node, ast.ImportFrom) and node.level == 0 and node.module
+                ):
+                    modules.add(node.module.split(".")[0])
+        except SyntaxError:
+            modules.update(
+                re.findall(r"(?m)^\s*(?:from|import)\s+([A-Za-z_]\w*)", content)
+            )
+        for module in modules:
+            found.setdefault(module, []).append(path)
+    return found
+
+
+def _local_modules(files: list) -> set[str]:
+    names: set[str] = set()
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.endswith(".py"):
+            continue
+        parts = [p for p in path.replace("\\", "/").split("/") if p not in ("", ".")]
+        stem = parts[-1][:-3]
+        if stem != "__init__":
+            names.add(stem)
+        # Package dirs (…/<pkg>/__init__.py or …/<pkg>/mod.py) are importable.
+        names.update(parts[:-1])
+    return names
+
+
+def missing_imports(files: list) -> List[Tuple[str, Any, List[str]]]:
+    """(module, known_package_or_None, importing_paths) not in requirements."""
+    provided = requirements_packages(files)
+    local = _local_modules(files)
+    stdlib = sys.stdlib_module_names
+    missing = []
+    for module, paths in sorted(python_imports(files).items()):
+        if module in stdlib or module in local:
+            continue
+        package = MODULE_TO_PACKAGE.get(module)
+        if package and _normalise_pkg(package) in provided:
+            continue
+        if not package and _normalise_pkg(module) in provided:
+            continue
+        missing.append((module, package, sorted(set(paths))))
+    return missing
+
+
+def import_problems(files: list) -> List[str]:
+    """Lint problems for imports no requirements file provides (BUG.115).
+
+    Mapped imports are auto-added before lint on both the preview and
+    confirm-write paths, so only unmapped imports remain problems —
+    those regenerate with feedback instead of guessing a package name.
+    """
+    problems = []
+    for module, package, paths in missing_imports(files):
+        if package:
+            continue
+        where = ", ".join(paths[:3])
+        problems.append(
+            f"{where} imports {module} which is not in any requirements "
+            "file and has no known package mapping"
+        )
+    return problems
+
+
+def add_missing_import_packages(files: list) -> List[str]:
+    """Auto-add requirements for imports with a known package mapping.
+
+    Mutates file dicts/objects in place (appends to the first
+    requirements*.txt, or creates one). Returns added package names.
+    Unmapped imports are left for the manifest lint to reject.
+    """
+    added: List[str] = []
+    target = None
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if Path(path).name.lower().startswith("requirements") and path.endswith(".txt"):
+            target = entry
+            break
+    for _module, package, _paths in missing_imports(files):
+        if not package or package in added:
+            continue
+        if target is None:
+            target = {"path": "requirements.txt", "content": ""}
+            files.append(target)
+        content = _file_field(target, "content")
+        if content and not content.endswith("\n"):
+            content += "\n"
+        _set_content(target, content + package + "\n")
+        added.append(package)
+    return added
 
 
 def repair_requirements(text: str) -> Tuple[str, List[str]]:
@@ -61,6 +268,13 @@ def repair_requirements(text: str) -> Tuple[str, List[str]]:
             if pair is not None and pair <= (2, 1):
                 repaired.append("Werkzeug>=2.0,<3")
                 continue
+        # BUG.116: source psycopg2 / stale binary pins -> current binary.
+        if re.match(r"\s*psycopg2(?![-\w])", line, re.IGNORECASE) or (
+            re.match(r"\s*psycopg2-binary\s*==", line, re.IGNORECASE)
+            and _stale_psycopg2_binary(line)
+        ):
+            repaired.append("psycopg2-binary>=2.9.9")
+            continue
         repaired.append(line)
     if pair is not None and pair <= (2, 1) and not werkzeug_seen:
         repaired.append("Werkzeug>=2.0,<3")

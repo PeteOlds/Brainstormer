@@ -159,21 +159,41 @@ def _check_spec(spec: dict) -> dict:
         "health_url": str(spec.get("health_url") or "").strip() or None,
         "frontend_run_argv": list(frontend_argv),
         "frontend_workdir": frontend_workdir,
+        "env": (
+            {
+                str(k): v
+                for k, v in (spec.get("env") or {}).items()
+                if isinstance(v, str)
+            }
+            if isinstance(spec.get("env"), dict)
+            else {}
+        ),
     }
 
 
-def _supervision_env(workdir: str, argv: list) -> dict:
+def _supervision_env(workdir: str, argv: list, extra: dict | None = None) -> dict:
     """Minimal child environment. Venv bin dir first when the executable
-    lives in one, so `python`/`pip` resolve inside it without activation."""
+    lives in one, so `python`/`pip` resolve inside it without activation.
+
+    BUG.116: generated apps default to a local SQLite DATABASE_URL —
+    they must not inherit Brainstormer's own Postgres URL, and a dev
+    app should never need a database server provisioned for it. A spec
+    env override (from the runbook/spec) wins over the default.
+    """
     exe_dir = os.path.dirname(argv[0])
     path = exe_dir + ":/usr/local/bin:/usr/bin:/bin" if exe_dir else _RUNNER_PATH
-    return {
+    env = {
         "PATH": path,
         "HOME": workdir,
         "LANG": "C.UTF-8",
         "PYTHONDONTWRITEBYTECODE": "1",
         "PIP_NO_CACHE_DIR": "1",
+        "DATABASE_URL": f"sqlite:///{workdir}/app.db",
     }
+    for key, value in (extra or {}).items():
+        if isinstance(key, str) and isinstance(value, str) and key:
+            env[key] = value
+    return env
 
 
 class LocalRunner(Runner):
@@ -310,7 +330,7 @@ class LocalRunner(Runner):
                 proc = subprocess.run(
                     step,
                     cwd=norm["workdir"],
-                    env=_supervision_env(norm["workdir"], step),
+                    env=_supervision_env(norm["workdir"], step, norm.get("env")),
                     stdout=log_fh,
                     stderr=subprocess.STDOUT,
                     timeout=1500,
@@ -343,7 +363,7 @@ class LocalRunner(Runner):
                 retry = subprocess.run(
                     fallback,
                     cwd=norm["workdir"],
-                    env=_supervision_env(norm["workdir"], fallback),
+                    env=_supervision_env(norm["workdir"], fallback, norm.get("env")),
                     stdout=log_fh,
                     stderr=subprocess.STDOUT,
                     timeout=1500,
@@ -359,7 +379,9 @@ class LocalRunner(Runner):
             proc = subprocess.Popen(
                 norm["run_argv"],
                 cwd=norm["workdir"],
-                env=_supervision_env(norm["workdir"], norm["run_argv"]),
+                env=_supervision_env(
+                    norm["workdir"], norm["run_argv"], norm.get("env")
+                ),
                 stdout=log_fh,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
@@ -378,6 +400,7 @@ class LocalRunner(Runner):
                     env=_supervision_env(
                         norm.get("frontend_workdir") or norm["workdir"],
                         frontend_argv,
+                        norm.get("env"),
                     ),
                     stdout=log_fh,
                     stderr=subprocess.STDOUT,

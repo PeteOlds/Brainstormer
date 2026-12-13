@@ -464,6 +464,62 @@ class TestBuildTask:
             db.session.expire_all()
             assert db.session.get(PromptRun, rid).status.value == "SUCCESS"
 
+    def test_preview_auto_adds_missing_import_requirement(self, celery_app, tmp_path):
+        """BUG.115 slice 1: flask_cors imported but not in requirements —
+        the preview gains Flask-Cors instead of failing at boot."""
+        celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+        with celery_app.app_context():
+            inst = make_instance(88, "BIA")
+            idea = seed_idea(db, inst.id, email="bia@t.test")
+            seed_design(idea)
+            target = seed_target(inst.id, path=str(tmp_path))
+            tid, idea_id = target.id, idea.id
+            run = PromptRun(
+                prompt_config_id=None,
+                action_type="BUILD_CODE",
+                idea_id=idea.id,
+                triggered_by="manual",
+            )
+            db.session.add(run)
+            db.session.commit()
+            rid = run.id
+
+            manifest = {
+                "summary": "App importing flask_cors.",
+                "files": [
+                    {
+                        "path": "src/app.py",
+                        "content": "from flask_cors import CORS\nprint('hi')\n",
+                    },
+                    {"path": "requirements.txt", "content": "Flask==3.0\n"},
+                    MANIFEST["files"][1],
+                ],
+            }
+
+            from app.tasks.ollama_tasks import run_secondary_action
+
+            with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+                mock_cls.return_value.generate_sync.return_value = {
+                    "response": json.dumps(manifest)
+                }
+                run_secondary_action(
+                    str(idea_id),
+                    "BUILD_CODE",
+                    extra_context={"target_id": str(tid), "build_stage": 1},
+                    run_id=str(rid),
+                )
+            row = SecondaryActionResult.query.filter_by(
+                idea_id=idea_id, action_type="BUILD_CODE"
+            ).one()
+            req = next(
+                f for f in row.result_data["files"] if f["path"] == "requirements.txt"
+            )
+            assert "Flask-Cors" in req["content"]
+            warnings = row.result_data.get("dependency_warnings") or []
+            assert any("Flask-Cors" in w for w in warnings)
+            db.session.expire_all()
+            assert db.session.get(PromptRun, rid).status.value == "SUCCESS"
+
     def test_confirm_writes_files_new_version(self, celery_app, tmp_path):
         celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
         with celery_app.app_context():

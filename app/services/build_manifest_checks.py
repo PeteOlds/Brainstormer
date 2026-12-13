@@ -61,6 +61,13 @@ def check_manifest_files(
 
     if require_agents_md and "AGENTS.md" not in paths:
         problems.append("AGENTS.md is missing from the build manifest")
+
+    # BUG.115 slice 1: every third-party import must be provided by a
+    # requirements file (auto-added known packages pass; unmapped
+    # imports regenerate with feedback via the lint-retry loop).
+    from app.services.build_dependencies import import_problems
+
+    problems.extend(import_problems(files or []))
     return problems
 
 
