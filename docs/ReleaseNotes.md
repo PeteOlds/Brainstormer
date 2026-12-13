@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.131.20 — 2026-12-13
+
+### Bug fixes
+
+- **BUG.109 — Newer secondary actions could not save results on Postgres.**
+  - **What changed:** root cause — the REQ.103–107 actions added Python `ActionType` members with no migration and no psql `ADD VALUE`, so Postgres rejected every SWOT/Unit Economics/Risk Register result (`invalid input value for enum actiontype`) while SQLite tests stayed green (zero stored results DB-wide for all five types). Added migration `bug109enum01` recording the five values (applied to the live database via psql autocommit, then stamped), a CI parity guard (`tests/unit/test_enum_parity.py`) failing any enum member with no migration record, and coercive validators on the affected output schemas (string→bullet-list, dict-item flattening, missing list fields default, dict→text prose) so local-model shape variance no longer fails runs.
+  - **Why:** every run of the new analyses on IDEA-11233 failed at storage or validation; the failure class was invisible to the test suite.
+  - **What you now see:** SWOT, Unit Economics, Regulatory, Risk Register and Value Proposition Canvas runs save results normally; rerunning a previously failed action succeeds.
+  - **Migration/configuration:** apply `ALTER TYPE actiontype ADD VALUE IF NOT EXISTS …` for the five values via psql autocommit on any environment missing them, then `flask db stamp bug109enum01` (Postgres forbids `ADD VALUE` in a transaction — do not expect `flask db upgrade` to run it).
+  - **Verification:** parity tests green for `ActionType` and `IdeaStatus`; coercion tests replaying the exact shapes returned on IDEA-11233 (string `ip_notes`, dict experiment items, omitted `launch_roadmap`, dict prose, string risk entries); live enum repair verified (`pg_enum` shows all 23 values) and a live SWOT rerun on IDEA-11233 stored its first result; full Python suite before merge.
+
+---
+
 ## v0.131.19 — 2026-12-12
 
 ### Features
