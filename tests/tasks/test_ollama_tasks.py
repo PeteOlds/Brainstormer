@@ -963,10 +963,11 @@ class TestSecondaryActionRobustness:
 
 
 class TestRunSecondaryActionTask:
+    @patch("app.services.opencode_backend.opencode_preflight", return_value=None)
     @patch("app.tasks.ollama_tasks.OllamaClient")
     @patch("app.services.llm_backends.generate_for_prompt")
     def test_provider_override_routes_hosted_and_persists_context(
-        self, mock_generate, mock_client_class, celery_app
+        self, mock_generate, mock_client_class, mock_preflight, celery_app
     ):
         """provider_override wins; model/skills/guidelines stored on the row."""
         import json as _json
@@ -1030,10 +1031,11 @@ class TestRunSecondaryActionTask:
             assert row.model_used == "opencode/big-pickle"
             assert row.skills_used == ["tdd"]
 
+    @patch("app.services.opencode_backend.opencode_preflight", return_value=None)
     @patch("app.tasks.ollama_tasks.OllamaClient")
     @patch("app.services.llm_backends.generate_for_prompt")
     def test_provider_override_applies_without_prompt(
-        self, mock_generate, mock_client_class, celery_app
+        self, mock_generate, mock_client_class, mock_preflight2, celery_app
     ):
         """Prompt-less ideas honor explicit overrides (regression).
 
