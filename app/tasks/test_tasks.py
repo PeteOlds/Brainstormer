@@ -18,6 +18,11 @@ from app.tasks import BaseTask, celery
 
 logger = structlog.get_logger()
 
+# Bumped when matching/execution behaviour changes, stamped into every
+# run message (BUG.113): a run executed by a stale worker is obvious in
+# the UI instead of looking like the new code failed.
+RUNNER_VERSION = "2"
+
 
 def _now():
     return datetime.now(timezone.utc)
@@ -257,7 +262,7 @@ def run_idea_tests(
         )
         run.status = status
         run.progress = progress
-        run.message = message
+        run.message = f"{message} (runner v{RUNNER_VERSION})"
         run.output = output
         run.finished_at = _now()
         db.session.commit()
@@ -849,7 +854,7 @@ def run_idea_tests(
     run.progress = 100
     run.message = (
         f"Completed — {counts['passed']} passed, {counts['failed']} failed, "
-        f"{counts['skipped']} skipped"
+        f"{counts['skipped']} skipped (runner v{RUNNER_VERSION})"
     )
     run.status = TestRunStatus.COMPLETED
     run.finished_at = _now()

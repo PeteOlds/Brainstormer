@@ -3081,7 +3081,17 @@ def diagnose_idea_tests(user, idea_id):
         )
         from app.services.diagnosis import diagnose_with_ollama
 
-        diagnosis = diagnose_with_ollama(prompt)
+        # BUG.112: resolved stage model + chat-sized timeout, not the
+        # hardcoded default at 60s.
+        model = "llama3:8b"
+        try:
+            from app.models import resolve_stage
+
+            stage_cfg = resolve_stage(idea.instance_id, "SPARK") or {}
+            model = stage_cfg.get("model_name") or stage_cfg.get("model") or model
+        except Exception:
+            pass
+        diagnosis = diagnose_with_ollama(prompt, model=model, timeout=120.0)
     except Exception as exc:
         # Diagnosis is advisory: a failure here must never become a 500.
         return api_ok({"diagnosis": f"Diagnosis failed: {exc}"})

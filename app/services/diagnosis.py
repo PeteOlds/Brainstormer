@@ -10,7 +10,7 @@ logger = structlog.get_logger()
 
 
 def diagnose_with_ollama(
-    prompt: str, model: str = "llama3:8b", timeout: float = 60.0
+    prompt: str, model: str = "llama3:8b", timeout: float = 120.0
 ) -> str:
     """Return a diagnosis string, retrying once on a typed Ollama failure."""
     # Import lazily so tests and providers can patch the client module.
