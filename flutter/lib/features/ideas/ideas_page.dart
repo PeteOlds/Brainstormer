@@ -9,6 +9,59 @@ import 'ideas_controller.dart';
 import 'widgets/vote_control.dart';
 import 'package:brainstormer/core/auth_helpers.dart';
 
+/// Prev/Next pagination bar for the Ideas list (BUG.111). The backend
+/// paginates and the controller tracks page/pages, but no UI ever
+/// rendered controls, so pages beyond the first were unreachable.
+class IdeasPaginationBar extends StatelessWidget {
+  const IdeasPaginationBar({
+    super.key,
+    required this.page,
+    required this.pages,
+    required this.total,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final int page;
+  final int pages;
+  final int total;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          TextButton.icon(
+            key: const Key('ideas_prev_page'),
+            onPressed: page > 1 ? onPrevious : null,
+            icon: const Icon(Icons.arrow_back, size: 16),
+            label: const Text('Previous'),
+          ),
+          Expanded(
+            child: Text(
+              'Page $page of $pages · $total matching ideas',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          TextButton.icon(
+            key: const Key('ideas_next_page'),
+            onPressed: page < pages ? onNext : null,
+            icon: const Icon(Icons.arrow_forward, size: 16),
+            label: const Text('Next'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Ideas dashboard: server-side filters, list, votes, admin status menu.
 class IdeasPage extends ConsumerStatefulWidget {
   const IdeasPage({
@@ -28,6 +81,20 @@ class IdeasPage extends ConsumerStatefulWidget {
 
 class _IdeasPageState extends ConsumerState<IdeasPage> {
   final _search = TextEditingController();
+  final _scrollController = ScrollController();
+
+  void _goToPage(int page) {
+    setState(_selected.clear);
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    ref.read(ideasControllerProvider.notifier).load(page: page);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _search.dispose();
+    super.dispose();
+  }
   bool _selecting = false;
   bool _semantic = false;
   String _semanticQuery = '';
@@ -57,12 +124,6 @@ class _IdeasPageState extends ConsumerState<IdeasPage> {
         ref.read(ideasControllerProvider.notifier).load();
       });
     }
-  }
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
   }
 
   Widget _semanticResults(BuildContext context, String query) {
@@ -336,6 +397,7 @@ class _IdeasPageState extends ConsumerState<IdeasPage> {
             child: state.loading && state.items.isEmpty
                 ? const Center(child: CircularProgressIndicator())
                 : ListView.builder(
+                    controller: _scrollController,
                     itemCount: state.items.length,
                     itemBuilder: (context, i) {
                       final idea = state.items[i];
@@ -353,6 +415,16 @@ class _IdeasPageState extends ConsumerState<IdeasPage> {
                     },
                   ),
           ),
+          // BUG.111: page navigation (backend always paginated; the UI
+          // previously rendered no controls to leave page 1).
+          if (state.pages > 1)
+            IdeasPaginationBar(
+              page: state.page,
+              pages: state.pages,
+              total: state.total,
+              onPrevious: () => _goToPage(state.page - 1),
+              onNext: () => _goToPage(state.page + 1),
+            ),
           if (_selecting) _bulkBar(context, state),
         ],
       ),

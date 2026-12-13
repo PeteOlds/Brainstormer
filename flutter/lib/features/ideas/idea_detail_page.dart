@@ -265,6 +265,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   final _newTestName = TextEditingController();
   String _newTestType = 'unit';
   String? _appLogs;
+  bool _diagnosingApp = false;
   List<Map<String, dynamic>> _similar = const [];
   bool _similarLoading = false;
   String? _similarError;
@@ -2623,7 +2624,12 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                     child: const Text('Refresh logs'),
                   ),
                   OutlinedButton(
-                    onPressed: () => _copyText(context, _appLogs ?? '', 'Logs'),
+                    // BUG.114: fetch first if logs were never loaded —
+                    // copying an empty string silently did nothing.
+                    onPressed: () => _copyAppLogs(
+                      instanceId,
+                      app['id'].toString(),
+                    ),
                     child: const Text('Copy logs'),
                   ),
                   OutlinedButton(
@@ -2632,9 +2638,12 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                     child: const Text('Clear logs'),
                   ),
                   OutlinedButton(
-                    onPressed: () =>
-                        _diagnoseApp(instanceId, app['id'].toString()),
-                    child: const Text('Diagnose failures'),
+                    onPressed: _diagnosingApp
+                        ? null
+                        : () => _diagnoseApp(instanceId, app['id'].toString()),
+                    child: Text(
+                      _diagnosingApp ? 'Diagnosing…' : 'Diagnose failures',
+                    ),
                   ),
                 ],
               ),
@@ -2678,6 +2687,23 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     }
   }
 
+  /// BUG.114: load logs first when they were never refreshed, then
+  /// copy; empty logs get feedback instead of a silent no-op.
+  Future<void> _copyAppLogs(String instanceId, String appId) async {
+    if ((_appLogs ?? '').trim().isEmpty) {
+      await _loadLogs(instanceId, appId);
+    }
+    if (!mounted) return;
+    final logs = _appLogs ?? '';
+    if (logs.trim().isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('No logs yet')));
+      return;
+    }
+    await _copyText(context, logs, 'Logs');
+  }
+
   Future<void> _clearLogs(String instanceId, String appId) async {
     try {
       final data = await ref
@@ -2704,6 +2730,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   }
 
   Future<void> _diagnoseApp(String instanceId, String appId) async {
+    // BUG.112: diagnosis can now wait up to ~2 min for a cold local
+    // model — show working state instead of looking dead.
+    if (_diagnosingApp) return;
+    setState(() => _diagnosingApp = true);
     try {
       final data = await ref
           .read(apiClientProvider)
@@ -2731,6 +2761,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           context,
         ).showSnackBar(SnackBar(content: Text(e.message)));
       }
+    } finally {
+      if (mounted) setState(() => _diagnosingApp = false);
     }
   }
 

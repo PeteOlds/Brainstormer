@@ -118,3 +118,43 @@ def test_managed_app_diagnose_replaces_bare_log_echo(app, client, tmp_path):
     diagnosis = res.get_json()["data"]["diagnosis"]
     assert diagnosis != lines[-1]
     assert "failed to start" in diagnosis
+
+
+def test_managed_app_diagnose_uses_120s_timeout_and_stage_model(app, client, tmp_path):
+    """BUG.112: cold local models need chat-sized timeouts, and the
+    fallback must use the resolved stage model, not the hardcoded
+    llama3:8b default."""
+    iid, app_id, headers = _managed_app_with_log(
+        app, client, 124, "diag-timeout@t.test", tmp_path, ["boom"]
+    )
+    captured = {}
+
+    def failing_generate(_prompt_obj, prompt, **kwargs):
+        captured["timeout"] = kwargs.get("timeout")
+        captured["model"] = _prompt_obj.model_name
+        raise RuntimeError("primary down")
+
+    fallback_calls = {}
+
+    def fake_fallback(prompt, model="llama3:8b", timeout=60.0):
+        fallback_calls["model"] = model
+        fallback_calls["timeout"] = timeout
+        return "Likely a missing dependency in requirements.txt."
+
+    with (
+        patch(
+            "app.services.llm_backends.generate_for_prompt",
+            side_effect=failing_generate,
+        ),
+        patch("app.services.diagnosis.diagnose_with_ollama", side_effect=fake_fallback),
+    ):
+        res = client.post(
+            f"/api/v1/instances/{iid}/managed-apps/{app_id}/diagnose",
+            headers=headers,
+        )
+
+    assert res.status_code == 200, res.get_json()
+    assert captured["timeout"] == 120.0
+    assert fallback_calls["timeout"] == 120.0
+    assert fallback_calls["model"] == captured["model"]
+    assert "missing dependency" in res.get_json()["data"]["diagnosis"]

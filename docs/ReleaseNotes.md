@@ -39,6 +39,49 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.0 — 2026-12-13
+
+### Bug fixes
+
+- **BUG.111 — Ideas list pagination controls.**
+  - **What changed:** root cause — the backend always paginated and `IdeasController` tracked `page`/`pages`, but the Flutter page rendered no controls, so pages past the first were unreachable. Added a Prev/Next bar (`Page X of Y · <total> matching ideas`, keys `ideas_prev_page`/`ideas_next_page`, disabled at bounds) that clears selection and scrolls to top on page change; shown only when `pages > 1`.
+  - **Why:** with more ideas than one page, most of the list was simply unreachable from the UI.
+  - **What you now see:** page navigation under the list on multi-page instances.
+  - **Migration/configuration:** none.
+  - **Verification:** widget tests for the bar (callbacks fire, buttons disable at bounds); `flutter analyze` clean.
+
+- **BUG.112 — Diagnose failures timed out on cold local models.**
+  - **What changed:** root cause — both diagnose attempts capped at 20s and the fallback ignored the resolved stage model (hardcoded `llama3:8b`), so a cold start or busy queue failed with `the local model 'llama3:8b' did not respond`. Both paths now use 120s and the resolved stage model; the Diagnose failures button shows a busy state while waiting.
+  - **Why:** cold-load + queueing is normal for local Ollama; 20s was never viable.
+  - **What you now see:** diagnosis completes (with visible working state) instead of erroring within seconds.
+  - **Migration/configuration:** none; restart web/workers after deploy.
+  - **Verification:** integration tests assert timeout=120 propagation and fallback model = resolved stage model.
+
+- **BUG.113 — Tests reported not running again on IDEA-4794 (repeat of BUG.107).**
+  - **What changed:** root cause — the Dec 13 rerun still showed pre-BUG.107 skip behaviour, i.e. it executed on a stale worker (BUG.107's deploy restarted web before workers). The test runner now stamps `(runner v2)` into every run message, making stale-code runs obvious at a glance. Behind it sits the real blocker tracked under BUG.115: IDEA-4794's app can't boot (`flask_cors` imported, no `requirements.txt` in the build).
+  - **Why:** without a version marker, "fixed but still failing" was indistinguishable from "fix not deployed".
+  - **What you now see:** every test run labelled with its runner version; on current workers API checks execute and fail honestly with evidence instead of skipping.
+  - **Migration/configuration:** none; restart workers after deploy (already the standing rule).
+  - **Verification:** version marker present in completion/failure messages (unit coverage via existing test-tasks suite); live IDEA-4794 rerun is the acceptance check after deploy (checks should execute, failing on app-not-ready until the BUG.115 deps work lands).
+
+- **BUG.114 — Copy logs did nothing.**
+  - **What changed:** root cause — `_appLogs` is only set by Refresh logs, and copying the empty string silently returned. Copy logs now loads logs first when none are loaded, then copies; empty logs show a "No logs yet" message.
+  - **Why:** the button looked broken whenever it was pressed before Refresh.
+  - **What you now see:** Copy logs works straight away and always gives feedback.
+  - **Migration/configuration:** none.
+  - **Verification:** `flutter analyze` clean; handler logic covered by code path (load-then-copy with empty feedback).
+
+### Features
+
+- **BUG.115 — Measure poor build success before fixing (measure-first slice; bug remains open).**
+  - **What changed:** added read-only `scripts/build_funnel_report.py` (`--days N`, `--idea REF`, `--json`) reporting the BUILD_CODE funnel by provider/model, a failure taxonomy, preview→written counts, recorded-verification presence, managed-app states, test outcomes and worst-offender ideas. Baseline findings: 122 runs → 77 previews (63%) → 34 written → only 3/34 written with recorded verification and 0/7 managed apps running; top failure buckets are provider/opencode environment (17), timeouts (6), confirm-without-preview (4), no runnable entrypoint (4) and worker-restart orphans (4); last-30d Ollama path is 5/8 with all failures in the now-retried lint class.
+  - **Why:** "generating working apps is going very badly" needed numbers before fixes — the losses concentrate in provider environment failures and written-but-won't-boot (deps/entrypoint), not raw generation.
+  - **What you now see:** run `docker exec brainstormer-web python3 scripts/build_funnel_report.py` any time for the current funnel; follow-up slices (import↔requirements check, boot-repair loop, provider preflight, stored boot outcome) will be sized from this report.
+  - **Migration/configuration:** none (read-only script).
+  - **Verification:** taxonomy unit tests; seeded funnel collection test; live run against the production DB reproducing the baseline above.
+
+---
+
 ## v0.132.0 — 2026-12-13
 
 ### Features

@@ -1121,14 +1121,17 @@ def diagnose_managed_app(user, instance_id, app_id):
     try:
         from app.services.llm_backends import generate_for_prompt
 
-        result = generate_for_prompt(p, prompt, json_mode=False, timeout=20.0)
+        # BUG.112: 20s starved cold local models; match chat's 120s.
+        result = generate_for_prompt(p, prompt, json_mode=False, timeout=120.0)
         diagnosis = result.text
     except Exception:
-        # Fall back to local Ollama with one retry and a friendly JSON result.
+        # Fall back to local Ollama with one retry and a friendly JSON
+        # result, using the stage's resolved model (not the hardcoded
+        # default, which may not even be installed).
         try:
             from app.services.diagnosis import diagnose_with_ollama
 
-            diagnosis = diagnose_with_ollama(prompt, timeout=20.0)
+            diagnosis = diagnose_with_ollama(prompt, model=model, timeout=120.0)
         except Exception as exc2:
             return api_ok({"diagnosis": f"Diagnosis failed: {exc2}"})
     # Never hand back a bare echoed log fragment as the diagnosis.
