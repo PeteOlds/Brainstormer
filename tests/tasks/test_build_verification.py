@@ -99,3 +99,39 @@ def test_verify_build_records_failure_when_spec_derivation_raises(celery_app):
         verification = row.result_data["verification"]
         assert verification["state"] == "failed"
         assert "legacy spec exploded" in verification["message"]
+
+
+def test_verify_failure_queues_boot_repair_once(celery_app):
+    """BUG.115 slice 3: a deps-class failure queues one repair preview
+    with the boot feedback; a second verify does not queue another."""
+    from app.tasks.supervision_tasks import verify_build
+
+    idea_id, target_id = _written_build(celery_app)
+    with celery_app.app_context():
+        with (
+            patch(
+                "app.services.instance_helpers._spec_from_build_version",
+                return_value=(
+                    None,
+                    "",
+                    "ModuleNotFoundError: No module named 'flask_cors'",
+                ),
+            ),
+            patch("app.services.idea_helpers._enqueue_action") as enqueue,
+        ):
+            assert verify_build.run(idea_id, target_id) == "failed"
+            args, kwargs = enqueue.call_args
+            assert args[1] == "BUILD_CODE"
+            extra = args[2] if len(args) > 2 else kwargs.get("extra")
+            assert "flask_cors" in extra["repair_feedback"]
+            assert extra["repair_failure_kind"] == "missing_module"
+            assert kwargs.get("triggered_by") == "auto-repair"
+
+            # Second verify of the same version must not re-queue.
+            assert verify_build.run(idea_id, target_id) == "failed"
+            assert enqueue.call_count == 1
+
+        row = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="BUILD_CODE"
+        ).one()
+        assert row.result_data["verification"].get("repair_attempted") is True

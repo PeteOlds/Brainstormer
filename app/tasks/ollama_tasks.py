@@ -1388,6 +1388,19 @@ def run_secondary_action(
                 skills=skill_names,
                 guidelines=guideline_names,
             )
+        # BUG.115 slice 3: boot-repair regeneration — the previous written
+        # version failed verification; feed its boot log back so the new
+        # manifest fixes that exact failure.
+        repair_feedback = (extra_context or {}).get("repair_feedback")
+        if repair_feedback:
+            user_prompt += (
+                "\n\n### PREVIOUS BUILD FAILED TO BOOT "
+                f"({(extra_context or {}).get('repair_failure_kind') or 'boot failure'}):\n"
+                f"{str(repair_feedback)[:4000]}\n"
+                "Fix the root cause of that failure in this manifest "
+                "(missing dependencies belong in requirements.txt; "
+                "keep everything that already worked)."
+            )
         base_prompt = get_base_prompt()
         # Model/provider/prompt_config come from the canonical resolution
         # above (explicit run args win); do NOT re-derive them here — a
