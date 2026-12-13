@@ -145,3 +145,66 @@ def test_prd_output_flattens_object_personas_and_aliases():
     assert (req.id, req.title) == ("FR-01", "Weekly report")
     assert req.description == "Users generate a weekly report."
     assert out.non_functional_requirements == ["Fast"]
+
+
+def test_secondary_outputs_coerce_local_model_shapes():
+    """BUG.109 regression: shapes llama3 actually returned on IDEA-11233
+    (string-for-list, dict items, omitted required lists, dict prose)."""
+    from app.schemas.ollama_schemas import (
+        GtmStrategyOutput,
+        HypothesisTestOutput,
+        RegulatoryOutput,
+        RiskRegisterOutput,
+        ValuePropositionCanvasOutput,
+    )
+
+    reg = RegulatoryOutput.model_validate(
+        {
+            "compliance_areas": "GDPR applies to EU users",
+            "ip_notes": "Patent landscape unchecked",
+            "counsel_questions": ["Who owns the IP?"],
+        }
+    )
+    assert reg.ip_notes == ["Patent landscape unchecked"]
+
+    hyp = HypothesisTestOutput.model_validate(
+        {
+            "assumptions_matrix": "Demand assumed from interviews conducted.",
+            "experiments": [{"hypothesis_id": "H1", "action": "Landing page test"}],
+            # hypotheses/roadmap_phases omitted entirely
+        }
+    )
+    assert hyp.hypotheses == [] and hyp.roadmap_phases == []
+    assert "Landing page test" in hyp.experiments[0]
+
+    gtm = GtmStrategyOutput.model_validate(
+        {
+            "market_segmentation": {"segment": "SMB retailers across New Zealand"},
+            "value_proposition": "Stockouts prevented automatically.",
+            "pricing_packaging": "Per-store subscription pricing tiers.",
+            "acquisition_channels": "Word of mouth and partner referrals.",
+            "marketing_launch_plan": "Launch in one city first then expand.",
+            "success_metrics": "Weekly active stores and churn measured.",
+            # launch_roadmap omitted
+        }
+    )
+    assert "SMB retailers" in gtm.market_segmentation
+    assert gtm.launch_roadmap == []
+
+    vpc = ValuePropositionCanvasOutput.model_validate(
+        {
+            "customer_profile": {"jobs": "Keep shelves stocked daily"},
+            "jobs_pains_gains": "Stockouts cost sales every day today.",
+            "value_map": {"products": "Inventory autopilot alerts"},
+            "strongest_fit": "Alerts match the top pain of stockouts.",
+            "mismatches": "No mobile app in MVP scope yet",
+        }
+    )
+    assert "Keep shelves stocked" in vpc.customer_profile
+    assert vpc.mismatches == ["No mobile app in MVP scope yet"]
+
+    risk = RiskRegisterOutput.model_validate(
+        {"risks": ["Vendor lock-in on the model provider", {"likelihood": "Low"}]}
+    )
+    assert risk.risks[0].mitigation == "Vendor lock-in on the model provider"
+    assert risk.risks[1].likelihood == "Low"

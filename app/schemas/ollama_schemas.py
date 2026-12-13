@@ -91,6 +91,20 @@ def _flatten_bullet_item(item: Any) -> str:
     return str(item)
 
 
+def _coerce_text(value: Any) -> str:
+    """Coerce a prose field (BUG.109): dicts/lists from small models are
+    flattened to text instead of failing the whole run."""
+    if isinstance(value, str):
+        return value
+    if value is None:
+        return ""
+    if isinstance(value, dict):
+        return _flatten_bullet_item(value)
+    if isinstance(value, list):
+        return ". ".join(t for t in (_flatten_bullet_item(v) for v in value) if t)
+    return str(value)
+
+
 def _coerce_bullets(value: Any) -> Any:
     """Accept legacy prose strings where structured bullet lists are now
     expected (BUG.108): split prose into cleaned bullet lines so a model
@@ -395,9 +409,19 @@ class HypothesisTestOutput(BaseModel):
     """Hypothesis Test — Assumptions matrix + hypotheses + experiments + roadmap."""
 
     assumptions_matrix: str = Field(..., min_length=20)
-    hypotheses: List[str]
-    experiments: List[str]
-    roadmap_phases: List[str]
+    hypotheses: List[str] = Field(default_factory=list)
+    experiments: List[str] = Field(default_factory=list)
+    roadmap_phases: List[str] = Field(default_factory=list)
+
+    @field_validator("assumptions_matrix", mode="before")
+    @classmethod
+    def _coerce_matrix(cls, value: Any) -> Any:
+        return _coerce_text(value)
+
+    @field_validator("hypotheses", "experiments", "roadmap_phases", mode="before")
+    @classmethod
+    def _coerce_lists(cls, value: Any) -> Any:
+        return _coerce_bullets(value)
 
 
 class GtmStrategyOutput(BaseModel):
@@ -409,7 +433,25 @@ class GtmStrategyOutput(BaseModel):
     acquisition_channels: str = Field(..., min_length=20)
     marketing_launch_plan: str = Field(..., min_length=20)
     success_metrics: str = Field(..., min_length=20)
-    launch_roadmap: List[str]
+    launch_roadmap: List[str] = Field(default_factory=list)
+
+    @field_validator(
+        "market_segmentation",
+        "value_proposition",
+        "pricing_packaging",
+        "acquisition_channels",
+        "marketing_launch_plan",
+        "success_metrics",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_prose(cls, value: Any) -> Any:
+        return _coerce_text(value)
+
+    @field_validator("launch_roadmap", mode="before")
+    @classmethod
+    def _coerce_roadmap(cls, value: Any) -> Any:
+        return _coerce_bullets(value)
 
 
 BUILD_MAX_FILES = 25
@@ -551,6 +593,11 @@ class RegulatoryOutput(BaseModel):
     ip_notes: List[str] = Field(default_factory=list, max_length=10)
     counsel_questions: List[str] = Field(default_factory=list, max_length=10)
 
+    @field_validator("compliance_areas", "ip_notes", "counsel_questions", mode="before")
+    @classmethod
+    def _coerce_lists(cls, value: Any) -> Any:
+        return _coerce_bullets(value)
+
 
 class SwotOutput(BaseModel):
     """SWOT — Strengths, Weaknesses, Opportunities, Threats + strategic insights."""
@@ -560,6 +607,18 @@ class SwotOutput(BaseModel):
     opportunities: List[str] = Field(default_factory=list, max_length=10)
     threats: List[str] = Field(default_factory=list, max_length=10)
     strategic_insights: List[str] = Field(default_factory=list, max_length=3)
+
+    @field_validator(
+        "strengths",
+        "weaknesses",
+        "opportunities",
+        "threats",
+        "strategic_insights",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_lists(cls, value: Any) -> Any:
+        return _coerce_bullets(value)
 
 
 class RiskRegisterEntry(BaseModel):
@@ -571,6 +630,28 @@ class RiskRegisterEntry(BaseModel):
     mitigation: str = ""
     contingency: str = ""
     owner: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_string(cls, value: Any) -> Any:
+        # A bare string risk entry: keep its text visible as the
+        # mitigation rather than failing the whole run (BUG.109).
+        if isinstance(value, str):
+            return {"mitigation": value}
+        return value
+
+    @field_validator(
+        "likelihood",
+        "impact",
+        "early_warning",
+        "mitigation",
+        "contingency",
+        "owner",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_text_fields(cls, value: Any) -> Any:
+        return _coerce_text(value)
 
 
 class RiskRegisterOutput(BaseModel):
@@ -593,6 +674,22 @@ class ValuePropositionCanvasOutput(BaseModel):
     value_map: str = Field(..., min_length=20)
     strongest_fit: str = Field(..., min_length=20)
     mismatches: List[str] = Field(default_factory=list, max_length=10)
+
+    @field_validator(
+        "customer_profile",
+        "jobs_pains_gains",
+        "value_map",
+        "strongest_fit",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_prose(cls, value: Any) -> Any:
+        return _coerce_text(value)
+
+    @field_validator("mismatches", mode="before")
+    @classmethod
+    def _coerce_mismatches(cls, value: Any) -> Any:
+        return _coerce_bullets(value)
 
 
 class PreMortemOutput(BaseModel):
