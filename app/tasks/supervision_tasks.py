@@ -322,9 +322,12 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
     }
     db.session.commit()
 
-    spec, display, spec_err = _spec_from_build_version(
-        version_row, target, idea.reference_code
-    )
+    try:
+        spec, display, spec_err = _spec_from_build_version(
+            version_row, target, idea.reference_code
+        )
+    except Exception as exc:  # BUG.115 slice 2: never strand "starting"
+        spec, display, spec_err = None, "", f"Could not derive start command: {exc}"
     if spec_err:
         from app.services.verification_guide import classify_failure
 
@@ -385,7 +388,10 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         logger.warning("verify_build_start_error", error=str(exc)[:200])
     db.session.refresh(app_row)
 
-    healthy = poll_health(app_row.health_url)
+    try:
+        healthy = poll_health(app_row.health_url)
+    except Exception:
+        healthy = None
     state = "healthy" if healthy is True else "failed"
     message = (
         "App started and answered its health check."

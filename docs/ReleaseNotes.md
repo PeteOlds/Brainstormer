@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.2 — 2026-12-14
+
+### Bug fixes
+
+- **BUG.115 slice 2 — Every written build now records a verification outcome.**
+  - **What changed:** root cause — only 3/34 written builds had any verification record: the outcome was written only if `verify_build` ran to completion, enqueue failures were swallowed, and exceptions in spec derivation stranded rows at `starting`. Fixes: new written versions now start life with `verification: pending`; an enqueue failure immediately records a failed outcome ("press Re-verify"); spec-derivation and health-poll exceptions record a failed outcome with the plain-language classifier instead of stranding or crashing. The funnel report now breaks written builds down by verification state (none/pending/starting/healthy/failed).
+  - **Why:** without a recorded outcome, "written but won't boot" was invisible — the funnel's biggest leak couldn't even be measured.
+  - **What you now see:** every written build's Verification card shows pending → healthy/failed with the cause; nothing silently lacks a record.
+  - **Migration/configuration:** none; restart workers after deploy. Historical written builds keep their (mostly absent) records until Re-verify is pressed.
+  - **Verification:** spec-derivation exception regression test (failed outcome recorded with the cause); funnel by-state counting test; full Python suite before merge.
+
+---
+
 ## v0.133.1 — 2026-12-13
 
 ### Bug fixes
