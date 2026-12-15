@@ -42,6 +42,18 @@ def test_actiontype_members_all_have_migrations():
     )
 
 
+def test_registry_actions_all_have_enum_members():
+    """BUG.117: every registry action key must be an ActionType member —
+    BUILD_REVIEW was registered and auto-queued but had no enum member,
+    so its results could never store on Postgres."""
+    from app.services.secondary_actions import list_actions
+
+    registry_keys = {a["key"] for a in list_actions()}
+    members = {m.value for m in ActionType}
+    missing = sorted(registry_keys - members)
+    assert not missing, f"Registry actions without ActionType members: {missing}"
+
+
 def test_ideastatus_members_all_have_migrations():
     known = _migration_values("ideastatus")
     missing = [m.value for m in IdeaStatus if m.value not in known]

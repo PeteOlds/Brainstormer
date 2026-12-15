@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.133.3 · **Date:** 2026-12-14 · **Branch:** `main`
+**Version:** 0.133.4 · **Date:** 2026-12-15 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -65,8 +65,8 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 |          |             |                                                |                                                                                                                                                                                                                                                                                                                                                             |
 
 
-| BUG.117 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
 | REQ.133 | planned | _(next REQ id — reserve)_ | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused. |
+| BUG.118 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
 ---
 
 ## Agentic-readiness design notes
@@ -236,6 +236,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **BUG.112** — Diagnose failures timed out at 20s on cold local models; both diagnose paths now use 120s and the resolved stage model, with a busy state on the button. *(v0.133.0)*
 - **BUG.113** — Repeat of BUG.107 reported on IDEA-4794: Dec 13 rerun still showed pre-fix skip behaviour (stale-worker run); test runner now stamps `runner v2` into run messages so stale code is obvious, and checks execute/fail honestly on current workers. *(v0.133.0)*
 - **BUG.114** — Copy logs on the Build tab silently did nothing before logs were loaded; it now fetches logs first and reports empty logs. *(v0.133.0)*
+- **BUG.117** — BUILD_REVIEW auto-reviews could never store on Postgres: registered and auto-queued after every write but missing from the ActionType enum and PG `actiontype`; member + migration `bug117enum01` added and registry↔enum parity guard extended. *(v0.133.4)*
 - **BUG.116** — Startup diagnosis blamed missing PostgreSQL for IDEA-5864: stale `psycopg2-binary==2.9.3` pin fell back to a source build needing `pg_config`, and the app had no `DATABASE_URL` default. Fixed by SQLite-by-default policy, pin repair, and deterministic native-build classification. *(v0.133.1)*
 - **BUG.115** — Poor success generating working apps: measured funnel (122 runs → 77 previews → 34 written → 0/7 running) via `scripts/build_funnel_report.py`; slice 1 (deps import check, pin repair, SQLite-default supervision) shipped v0.133.1 — all four slices shipped (v0.133.1–v0.133.3); measurement gate remains. *(in-progress)*
 - **BUG.106** — App start failed with `name '_re' is not defined` (runner called `_re.fullmatch` with only `re` imported) for bare-interpreter specs like IDEA-4794's `python3 src/app.py`; diagnose endpoints now send real log context and never echo a raw fragment. *(v0.131.17)*
