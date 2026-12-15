@@ -97,3 +97,15 @@ def test_classify_pg_config_failure_is_native_build_dep():
     )
     assert guide["failure_kind"] == "native_build_dep"
     assert guide["suggested_requirements"] == ["psycopg2-binary>=2.9.9"]
+
+
+def test_classify_sqlalchemy_uri_missing_is_missing_config():
+    """BUG.119: IDEA-11358 live case — wrong config key name."""
+    guide = classify_failure(
+        "The app exited immediately.",
+        "RuntimeError: Either 'SQLALCHEMY_DATABASE_URI' or "
+        "'SQLALCHEMY_BINDS' must be set.",
+    )
+    assert guide["failure_kind"] == "missing_config"
+    assert "SQLALCHEMY_DATABASE_URI" in guide["cause"]
+    assert any("SQLALCHEMY_DATABASE_URI" in step for step in guide["next_steps"])

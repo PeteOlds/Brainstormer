@@ -135,3 +135,30 @@ def test_verify_failure_queues_boot_repair_once(celery_app):
             idea_id=idea_id, action_type="BUILD_CODE"
         ).one()
         assert row.result_data["verification"].get("repair_attempted") is True
+
+
+def test_verify_missing_config_queues_boot_repair(celery_app):
+    """BUG.119: SQLALCHEMY_DATABASE_URI failure is repairable-kind and
+    queues exactly one repair preview with the boot feedback."""
+    from app.tasks.supervision_tasks import verify_build
+
+    idea_id, target_id = _written_build(celery_app)
+    with celery_app.app_context():
+        with (
+            patch(
+                "app.services.instance_helpers._spec_from_build_version",
+                return_value=(
+                    None,
+                    "",
+                    "RuntimeError: Either 'SQLALCHEMY_DATABASE_URI' or "
+                    "'SQLALCHEMY_BINDS' must be set.",
+                ),
+            ),
+            patch("app.services.idea_helpers._enqueue_action") as enqueue,
+        ):
+            assert verify_build.run(idea_id, target_id) == "failed"
+            assert enqueue.call_count == 1
+            args, kwargs = enqueue.call_args
+            extra = args[2]
+            assert extra["repair_failure_kind"] == "missing_config"
+            assert "SQLALCHEMY_DATABASE_URI" in extra["repair_feedback"]

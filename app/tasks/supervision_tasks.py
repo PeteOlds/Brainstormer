@@ -273,6 +273,7 @@ _REPAIRABLE_FAILURE_KINDS = {
     "missing_module",
     "native_build_dep",
     "dependency_conflict",
+    "missing_config",
 }
 
 
