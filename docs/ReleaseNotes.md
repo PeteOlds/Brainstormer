@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.7 — 2026-12-16
+
+### Bug fixes
+
+- **BUG.120 — Deterministic repairs for the config-key mistake and syntax errors.**
+  - **What changed:** root cause — the first live boot-repair regeneration (IDEA-11358) reproduced the exact `DATABASE_URL` config-key mistake and introduced a syntax error, proving LLM feedback alone won't fix this class. Fixes: `repair_sqlalchemy_config` deterministically renames `app.config['DATABASE_URL']` to `SQLALCHEMY_DATABASE_URI` at preview finalise and again at confirm-write (only when the correct key is absent), and manifest lint now `compile()`s every Python file so syntax errors are caught at preview and fed into the lint-retry loop instead of failing only at boot.
+  - **Why:** these are mechanical, checkable defects — deterministic repair/checks beat hoping the model reads the log.
+  - **What you now see:** previews with the config-key mistake are corrected automatically (warning recorded); syntax-broken previews regenerate with the error named instead of failing verification later.
+  - **Migration/configuration:** none; restart workers after deploy.
+  - **Verification:** unit tests for the rename (incl. idempotence and correct-key no-op) and the syntax problem; integration test proving a wrong-key manifest stores the corrected preview; full suites before merge.
+
+---
+
 ## v0.133.6 — 2026-12-16
 
 ### Bug fixes

@@ -574,6 +574,59 @@ class TestBuildTask:
             db.session.expire_all()
             assert db.session.get(PromptRun, rid).status.value == "SUCCESS"
 
+    def test_preview_repairs_sqlalchemy_config_key(self, celery_app, tmp_path):
+        """BUG.120: wrong DATABASE_URL config key is rewritten at preview."""
+        celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+        with celery_app.app_context():
+            inst = make_instance(91, "BRC")
+            idea = seed_idea(db, inst.id, email="brc@t.test")
+            seed_design(idea)
+            target = seed_target(inst.id, path=str(tmp_path))
+            tid, idea_id = target.id, idea.id
+            run = PromptRun(
+                prompt_config_id=None,
+                action_type="BUILD_CODE",
+                idea_id=idea.id,
+                triggered_by="manual",
+            )
+            db.session.add(run)
+            db.session.commit()
+            rid = run.id
+            manifest = {
+                "summary": "App with the classic config-key mistake.",
+                "files": [
+                    {
+                        "path": "src/app.py",
+                        "content": (
+                            "from flask import Flask\n"
+                            "app = Flask(__name__)\n"
+                            "app.config['DATABASE_URL'] = 'sqlite:///app.db'\n"
+                        ),
+                    },
+                    {"path": "requirements.txt", "content": "Flask==3.0\n"},
+                ],
+            }
+            from app.tasks.ollama_tasks import run_secondary_action
+
+            with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+                mock_cls.return_value.generate_sync.return_value = {
+                    "response": json.dumps(manifest)
+                }
+                run_secondary_action(
+                    str(idea_id),
+                    "BUILD_CODE",
+                    extra_context={"target_id": str(tid), "build_stage": 1},
+                    run_id=str(rid),
+                )
+            row = SecondaryActionResult.query.filter_by(
+                idea_id=idea_id, action_type="BUILD_CODE"
+            ).one()
+            app_py = next(
+                f for f in row.result_data["files"] if f["path"] == "src/app.py"
+            )
+            assert "SQLALCHEMY_DATABASE_URI" in app_py["content"]
+            assert "config['DATABASE_URL']" not in app_py["content"]
+
     def test_confirm_writes_files_new_version(self, celery_app, tmp_path):
         celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
         with celery_app.app_context():
