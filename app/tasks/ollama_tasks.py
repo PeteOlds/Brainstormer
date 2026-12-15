@@ -549,6 +549,10 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     # BUG.115: auto-add missing import packages before lint (preview
     # finalise does the same); warnings flow into the write report.
     write_warnings = _ensure_requirements(manifest_files) or []
+    # BUG.120: deterministic SQLAlchemy config-key repair before lint.
+    from app.services.build_dependencies import repair_sqlalchemy_config
+
+    write_warnings += repair_sqlalchemy_config(manifest_files)
     try:
         ensure_manifest_files(manifest_files, require_agents_md=True)
     except BuildManifestError as exc:
@@ -1509,6 +1513,12 @@ def run_secondary_action(
                         f"Added missing dependency {package} "
                         "(imported but not in requirements)."
                     )
+                # BUG.120: deterministic SQLAlchemy config-key repair.
+                from app.services.build_dependencies import (
+                    repair_sqlalchemy_config,
+                )
+
+                warnings.extend(repair_sqlalchemy_config(draft.files))
                 draft.files = [
                     (
                         f

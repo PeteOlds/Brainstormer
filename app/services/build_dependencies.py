@@ -253,6 +253,37 @@ def add_missing_import_packages(files: list) -> List[str]:
     return added
 
 
+_DATABASE_URL_CONFIG_RE = re.compile(r"(app\.config\[['\"])DATABASE_URL(['\"]\])")
+
+
+def repair_sqlalchemy_config(files: list) -> List[str]:
+    """BUG.120: rewrite the classic config-key mistake deterministically.
+
+    Generated apps set ``app.config['DATABASE_URL']`` (the env-var name)
+    instead of ``SQLALCHEMY_DATABASE_URI`` (the key Flask-SQLAlchemy
+    reads) and die at boot. When a file lacks the correct key, rename
+    the wrong one in place. Returns warnings for the write report.
+    """
+    warnings: List[str] = []
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.endswith(".py"):
+            continue
+        content = _file_field(entry, "content")
+        if "SQLALCHEMY_DATABASE_URI" in content:
+            continue
+        fixed, count = _DATABASE_URL_CONFIG_RE.subn(
+            r"\g<1>SQLALCHEMY_DATABASE_URI\g<2>", content
+        )
+        if count:
+            _set_content(entry, fixed)
+            warnings.append(
+                f"{path}: renamed DATABASE_URL config key to "
+                "SQLALCHEMY_DATABASE_URI (Flask-SQLAlchemy reads the latter)."
+            )
+    return warnings
+
+
 def repair_requirements(text: str) -> Tuple[str, List[str]]:
     """Return repaired text and the warnings that should be shown to users."""
     warnings = check_requirements(text)

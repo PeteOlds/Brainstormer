@@ -58,6 +58,15 @@ def check_manifest_files(
             problems.append(f"{path} has {len(lines)} lines (max {MAX_LINES})")
         if PLACEHOLDER_RE.search(content):
             problems.append(f"{path} contains a TODO/FIXME/placeholder marker")
+        # BUG.120: syntax errors are deterministic — catch at preview and
+        # feed the lint-retry loop instead of failing only at boot.
+        if suffix == ".py":
+            try:
+                compile(content, path, "exec")
+            except SyntaxError as exc:
+                problems.append(
+                    f"{path} has a syntax error: {exc.msg} (line {exc.lineno})"
+                )
 
     if require_agents_md and "AGENTS.md" not in paths:
         problems.append("AGENTS.md is missing from the build manifest")

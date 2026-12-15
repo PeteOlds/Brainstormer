@@ -109,3 +109,34 @@ def test_classify_sqlalchemy_uri_missing_is_missing_config():
     assert guide["failure_kind"] == "missing_config"
     assert "SQLALCHEMY_DATABASE_URI" in guide["cause"]
     assert any("SQLALCHEMY_DATABASE_URI" in step for step in guide["next_steps"])
+
+
+def test_repair_sqlalchemy_config_renames_wrong_key():
+    """BUG.120 live case (IDEA-11358): DATABASE_URL config key renamed."""
+    from app.services.build_dependencies import repair_sqlalchemy_config
+
+    files = [
+        {
+            "path": "src/app.py",
+            "content": "app.config['DATABASE_URL'] = 'sqlite:///app.db'\n",
+        },
+        {"path": "notes.txt", "content": "app.config['DATABASE_URL']\n"},
+    ]
+    warnings = repair_sqlalchemy_config(files)
+    assert "SQLALCHEMY_DATABASE_URI" in files[0]["content"]
+    assert "app.config['DATABASE_URL']" not in files[0]["content"]
+    assert len(warnings) == 1
+    # Already-correct files untouched; second call is a no-op.
+    assert repair_sqlalchemy_config(files) == []
+
+
+def test_manifest_syntax_error_is_a_problem():
+    from app.services.build_manifest_checks import check_manifest_files
+
+    files = [
+        {"path": "app.py", "content": "class Broken(\n"},
+        {"path": "requirements.txt", "content": "Flask==3.0\n"},
+        {"path": "AGENTS.md", "content": "# AGENTS.md\n"},
+    ]
+    problems = check_manifest_files(files, require_agents_md=True)
+    assert any("app.py has a syntax error" in p for p in problems)
