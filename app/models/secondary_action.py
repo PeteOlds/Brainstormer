@@ -30,6 +30,7 @@ class ActionType(str, Enum):
     SWOT = "SWOT"
     REGULATORY = "REGULATORY"
     RISK_REGISTER = "RISK_REGISTER"
+    BUILD_REVIEW = "BUILD_REVIEW"
 
 
 class SecondaryActionResult(db.Model):

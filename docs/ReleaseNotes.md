@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.4 — 2026-12-15
+
+### Bug fixes
+
+- **BUG.117 — BUILD_REVIEW results could never be stored on Postgres.**
+  - **What changed:** root cause — BUILD_REVIEW was in the action registry and auto-queued after every confirmed write, but was never added to the Python `ActionType` enum or the Postgres `actiontype` enum, so storing a review failed with an enum error (found in the BUG.115 review of the six bookmarked Site 90 ideas: IDEA-4794 had three failed BUILD_REVIEW runs). Added the enum member plus migration `bug117enum01` (applied live via psql autocommit, then stamped), and extended the parity guard to require every registry action key to have an enum member.
+  - **Why:** every automatic build review on Postgres silently failed, so written builds never got their review.
+  - **What you now see:** auto-reviews after confirmed writes store and appear as before in tests; on Postgres they now persist.
+  - **Migration/configuration:** `ALTER TYPE actiontype ADD VALUE IF NOT EXISTS 'BUILD_REVIEW'` via psql autocommit on any environment missing it, then `flask db stamp bug117enum01`.
+  - **Verification:** extended parity test (registry ⊆ enum) green; live `pg_enum` shows 24 values; full suites before merge.
+
+---
+
 ## v0.133.3 — 2026-12-14
 
 ### Bug fixes
