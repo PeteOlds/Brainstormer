@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.5 — 2026-12-15
+
+### Bug fixes
+
+- **BUG.118 — Build lint retry strengthened after repeated stub regeneration.**
+  - **What changed:** root cause — Dec 15 evidence on IDEA-11233/11437 showed gemma3 re-emitting TODO stubs after the single BUG.110 retry, so the run still failed. The lint-feedback loop now allows two regenerations, feeds back the exact offending lines (`path:line: text`), and escalates on the second rejection ("write simple complete implementations rather than stubs"). A third rejection still fails with the problems recorded.
+  - **Why:** one retry with only the problem summary wasn't enough for this model; naming the exact lines makes the fix concrete.
+  - **What you now see:** build previews hitting placeholder lint usually self-correct within the run; persistent failures name the offending lines on the run.
+  - **Migration/configuration:** none; restart workers after deploy.
+  - **Verification:** integration test (two TODO manifests then clean → SUCCESS, retry prompts contain the offending line and the escalation); existing single-retry test still green; full suites before merge.
+
+---
+
 ## v0.133.4 — 2026-12-15
 
 ### Bug fixes

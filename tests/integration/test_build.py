@@ -520,6 +520,60 @@ class TestBuildTask:
             db.session.expire_all()
             assert db.session.get(PromptRun, rid).status.value == "SUCCESS"
 
+    def test_preview_retries_twice_when_lint_rejects_twice(self, celery_app, tmp_path):
+        """BUG.118: two lint rejections then a clean manifest succeeds;
+        retry prompts name the offending lines."""
+        celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+        with celery_app.app_context():
+            inst = make_instance(89, "BL2")
+            idea = seed_idea(db, inst.id, email="bl2@t.test")
+            seed_design(idea)
+            target = seed_target(inst.id, path=str(tmp_path))
+            tid, idea_id = target.id, idea.id
+            run = PromptRun(
+                prompt_config_id=None,
+                action_type="BUILD_CODE",
+                idea_id=idea.id,
+                triggered_by="manual",
+            )
+            db.session.add(run)
+            db.session.commit()
+            rid = run.id
+
+            bad = {
+                "summary": MANIFEST["summary"],
+                "files": [
+                    {"path": "src/app.py", "content": "# TODO: later\n"},
+                    MANIFEST["files"][1],
+                ],
+            }
+            prompts_seen = []
+
+            def fake_generate(**kwargs):
+                prompts_seen.append(kwargs.get("prompt") or "")
+                payload = bad if len(prompts_seen) < 3 else MANIFEST
+                return {"response": json.dumps(payload)}
+
+            from app.tasks.ollama_tasks import run_secondary_action
+
+            with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+                mock_cls.return_value.generate_sync.side_effect = fake_generate
+                run_secondary_action(
+                    str(idea_id),
+                    "BUILD_CODE",
+                    extra_context={"target_id": str(tid), "build_stage": 1},
+                    run_id=str(rid),
+                )
+            assert len(prompts_seen) == 3
+            assert "src/app.py:1" in prompts_seen[1]
+            assert "second rejection" in prompts_seen[2]
+            row = SecondaryActionResult.query.filter_by(
+                idea_id=idea_id, action_type="BUILD_CODE"
+            ).one()
+            assert row.is_current is True
+            db.session.expire_all()
+            assert db.session.get(PromptRun, rid).status.value == "SUCCESS"
+
     def test_confirm_writes_files_new_version(self, celery_app, tmp_path):
         celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
         with celery_app.app_context():

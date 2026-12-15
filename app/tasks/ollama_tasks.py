@@ -1538,37 +1538,62 @@ def run_secondary_action(
                 )
                 return warnings
 
-            try:
-                dep_warnings = _finalise_build(validated)
-            except BuildManifestError as exc:
-                # One lint-feedback regeneration (BUG.110): show the model
-                # the deterministic problems and let it fix them, instead
-                # of failing the run outright on a placeholder marker.
-                if _retries_so_far() > 0:
-                    reason = f"Build preview rejected: {exc}"
-                    _record_failure(run_id, reason)
-                    _raise_if_pipeline(run_id, reason)
-                    return
-                logger.warning(
-                    "build_manifest_retrying",
-                    idea_id=idea_id,
-                    error=str(exc)[:500],
-                )
-                retry_prompt = (
-                    user_prompt + "\n\nYour previous build manifest was rejected by "
-                    "deterministic checks:\n"
-                    + str(exc)[:2000]
-                    + "\nFix every problem and regenerate the complete "
-                    "manifest. No TODO/FIXME/placeholder text anywhere."
-                )
-                validated = _call_and_validate(retry_prompt)
+            # Lint-feedback regenerations (BUG.110, strengthened BUG.118):
+            # up to two retries showing the deterministic problems plus
+            # the offending lines, escalating on the second. Dec 15
+            # evidence: gemma3 re-emitted stubs after a single retry.
+            from app.services.build_manifest_checks import PLACEHOLDER_RE
+
+            def _offending_lines(draft) -> list[str]:  # type: ignore[no-untyped-def]
+                lines = []
+                for f in draft.files:
+                    for number, text in enumerate((f.content or "").splitlines(), 1):
+                        if PLACEHOLDER_RE.search(text):
+                            lines.append(f"{f.path}:{number}: {text.strip()[:160]}")
+                return lines[:20]
+
+            lint_attempt = 0
+            while True:
                 try:
                     dep_warnings = _finalise_build(validated)
-                except BuildManifestError as exc2:
-                    reason = f"Build preview rejected: {exc2}"
-                    _record_failure(run_id, reason)
-                    _raise_if_pipeline(run_id, reason)
-                    return
+                    break
+                except BuildManifestError as exc:
+                    if _retries_so_far() > 0 or lint_attempt >= 2:
+                        reason = f"Build preview rejected: {exc}"
+                        _record_failure(run_id, reason)
+                        _raise_if_pipeline(run_id, reason)
+                        return
+                    lint_attempt += 1
+                    logger.warning(
+                        "build_manifest_retrying",
+                        idea_id=idea_id,
+                        attempt=lint_attempt,
+                        error=str(exc)[:500],
+                    )
+                    offending = _offending_lines(validated)
+                    escalation = (
+                        "\nThis is the second rejection. Do not leave any "
+                        "function, route or file as a stub: write simple, "
+                        "complete implementations even if they are minimal, "
+                        "rather than TODO comments or `pass` bodies."
+                        if lint_attempt >= 2
+                        else ""
+                    )
+                    retry_prompt = (
+                        user_prompt
+                        + "\n\nYour previous build manifest was rejected by "
+                        "deterministic checks:\n"
+                        + str(exc)[:2000]
+                        + (
+                            "\nOffending lines:\n" + "\n".join(offending)
+                            if offending
+                            else ""
+                        )
+                        + "\nFix every problem and regenerate the complete "
+                        "manifest. No TODO/FIXME/placeholder text anywhere."
+                        + escalation
+                    )
+                    validated = _call_and_validate(retry_prompt)
 
         # Drop re-asked questions: anything already answered on a prior
         # version must not come back (models repeat them despite prompt
