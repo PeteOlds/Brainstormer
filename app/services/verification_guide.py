@@ -48,6 +48,26 @@ def classify_failure(message: str, log_tail: str = "") -> Dict[str, object]:
             ],
             "suggested_requirements": ["psycopg2-binary>=2.9.9"],
         }
+    if "sqlalchemy_database_uri" in text or "sqlalchemy_binds" in text:
+        # BUG.119: app set config['DATABASE_URL'] instead of the
+        # SQLALCHEMY_DATABASE_URI key Flask-SQLAlchemy reads.
+        return {
+            "failure_kind": "missing_config",
+            "cause": (
+                "The app never told SQLAlchemy where its database is: "
+                "it set a DATABASE_URL config key, but Flask-SQLAlchemy "
+                "reads SQLALCHEMY_DATABASE_URI. The fix is one line in "
+                "the app code."
+            ),
+            "next_steps": [
+                "Set app.config['SQLALCHEMY_DATABASE_URI'] from the "
+                "DATABASE_URL environment variable with a SQLite default.",
+                "Re-run the build (or apply the queued repair preview), "
+                "then press Start again.",
+                "Re-verify to clear the failed status.",
+            ],
+            "suggested_requirements": None,
+        }
     if "modulenotfounderror" in text or "no module named" in text:
         return {
             "failure_kind": "missing_module",

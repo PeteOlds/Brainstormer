@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.6 — 2026-12-16
+
+### Bug fixes
+
+- **BUG.119 — SQLAlchemy config-key mistake classified and auto-repaired.**
+  - **What changed:** root cause — generated apps set `app.config['DATABASE_URL']` (the env-var name) instead of `SQLALCHEMY_DATABASE_URI` (the config key Flask-SQLAlchemy reads), so first boot died with `RuntimeError: Either 'SQLALCHEMY_DATABASE_URI' or 'SQLALCHEMY_BINDS' must be set`, classified `unknown` with no repair queued (found live on IDEA-11358's first confirm-write end-to-end test). The classifier now recognises this as `missing_config` with the exact one-line fix, `missing_config` joins the boot-repair kinds (one bounded repair preview per version), and the build prompt spells out the exact idiom: `app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'sqlite:///app.db')`.
+  - **Why:** the supervision env injection can't help an app that never reads it into the right key; the failure was deterministic and one-line-fixable, but classified as unknowable.
+  - **What you now see:** this failure class shows the plain-language cause and queues a repair preview automatically.
+  - **Migration/configuration:** none; restart workers after deploy.
+  - **Verification:** classifier unit test on the IDEA-11358 traceback; boot-repair queue test for `missing_config`; full suites before merge. Live acceptance: re-verify IDEA-11358 after deploy and confirm the repair preview queues.
+
+---
+
 ## v0.133.5 — 2026-12-15
 
 ### Bug fixes
