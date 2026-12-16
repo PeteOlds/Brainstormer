@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.133.7 · **Date:** 2026-12-16 · **Branch:** `main`
+**Version:** 0.133.8 · **Date:** 2026-12-16 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -62,10 +62,9 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | REQ.073  | planned     | **Guardrails**                                 | Guardrails.                                                                                                                                                                                                                                                                                                                       |
 | BUG.115  | in-progress | Review poor success in generating working apps | Slices 1–4 shipped (deps check v0.133.1; verification reliability v0.133.2; provider preflight + boot-repair loop v0.133.3). Remaining: measurement gate only — re-run `scripts/build_funnel_report.py` after ~10 new written builds; close when >80% boot on first verify over a rolling 10-build window.                        |
 | REQ.130  | planned     | **Tags on Ideas**                              | Add support for Tags on Ideas<br>An idea can have 1, 1 or many tags<br>A user can search for tags<br>Tags can selected from existing, or new ones added<br><br>The idea is that Tags can allow the user to group related Ideas (by any arbitrary dimension - by Customer, by forecasted release, priority, functional capability) |
-| REQ      | planned     |                                                | On the Dashboard, the bookmared Ideas should show a similar format to the Most Voted and Most Commented <br><br>IDEA-xx: Proimpt Name (Status)<br>Idea Summary                                                                                                                                                                    |
 
 
-| REQ.133 | planned | _(next REQ id — reserve)_ | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused. |
+| REQ.134 | planned | _(next REQ id — reserve)_ | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused. |
 | BUG.121 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
 ---
 
@@ -252,6 +251,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **REQ.127** — Dashboard Most Commented format: title with (STATUS), idea summary, then latest comment (date, user, body). *(v0.132.0)*
 - **REQ.128** — Dashboard Recently Run format: title with idea (STATUS), then run status · job at datetime for duration. *(v0.132.0)*
 - **REQ.129** — Dashboard pie chart: `<count>: <STATUS>` labels outside slices, legend removed, tap-to-filter unchanged. *(v0.132.0)*
+- **REQ.133** — Dashboard Bookmarked format: shared `IDEA-XXX: Prompt name (STATUS)` template with summary excerpt (payload gains `summary`). *(v0.133.8)*
 - **REQ.130** — Tags on Ideas: many-to-many tags, searchable, selectable from existing or newly created, for grouping ideas by any dimension. *(planned)*
 - **REQ.132** — Apply Guided Refine snapshot to the idea via diff-confirm dialog and audited PATCH merge; applied state persists across reload. Design: `docs/design/REQ.132-apply-refine-snapshot.md`. *(v0.132.0)*
 - **REQ.131** — Analysis tab rows now record the provider and model after the version number (`Label v2 · provider · model (current)`). *(v0.131.16)*

@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.8 — 2026-12-16
+
+### Features
+
+- **REQ.133 — Dashboard Bookmarked format.**
+  - **What changed:** the Bookmarked section was the last dashboard list not on the shared template: title now reads `IDEA-XXX: Prompt name (STATUS)` (via the same `_ideaTitle` helper as Most Voted/Commented) and the subtitle shows the idea summary excerpt instead of the bare status; the backend bookmarks payload gains `summary` (`Idea.excerpt()`). Bookmark icon, ordering, limit and tap-to-detail are unchanged; rows without a summary fall back to the status line.
+  - **Why:** bookmarked ideas are the dashboard's "my ideas" shortcut and should scan identically to the lists beside them.
+  - **What you now see:** e.g. `IDEA-11233: Niche Software Development ideas (SHIP)` over a two-line summary.
+  - **Migration/configuration:** none (payload addition only).
+  - **Verification:** dashboard bookmarks integration test extended (`summary` + `status` asserted); `flutter analyze` clean; full suites before merge.
+
+---
+
 ## v0.133.7 — 2026-12-16
 
 ### Bug fixes

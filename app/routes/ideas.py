@@ -363,6 +363,8 @@ def dashboard(user):
                 "id": str(idea.id),
                 "reference_code": idea.reference_code,
                 "prompt_title": idea.prompt_title,
+                # REQ.133: content line in the shared dashboard template.
+                "summary": idea.excerpt(),
                 "status": (
                     idea.status.value
                     if hasattr(idea.status, "value")
