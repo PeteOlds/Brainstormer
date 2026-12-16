@@ -274,6 +274,7 @@ _REPAIRABLE_FAILURE_KINDS = {
     "native_build_dep",
     "dependency_conflict",
     "missing_config",
+    "bad_dependency",
 }
 
 

@@ -140,3 +140,18 @@ def test_manifest_syntax_error_is_a_problem():
     ]
     problems = check_manifest_files(files, require_agents_md=True)
     assert any("app.py has a syntax error" in p for p in problems)
+
+
+def test_classify_pip_resolution_failure_is_bad_dependency():
+    """BUG.121 live tails: invented osqlite (IDEA-11334) and unresolvable
+    sqlite-utils pin (IDEA-11422)."""
+    from app.services.verification_guide import classify_failure
+
+    for tail in (
+        "ERROR: Could not find a version that satisfies the requirement "
+        "osqlite>=3.41.0 (from versions: none)",
+        "ERROR: No matching distribution found for sqlite-utils==0.31.0",
+    ):
+        guide = classify_failure("Setup failed (step pip install exited 1)", tail)
+        assert guide["failure_kind"] == "bad_dependency"
+        assert guide["suggested_requirements"] is None

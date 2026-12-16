@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.9 — 2026-12-16
+
+### Bug fixes
+
+- **BUG.121 — Pip resolution failures classified and auto-repaired.**
+  - **What changed:** root cause — IDEA-11422 (`sqlite-utils==0.31.0`: no matching distribution) and IDEA-11334 (`osqlite>=3.41.0`: a hallucinated package) both failed verification as `unknown`, so no boot-repair preview queued. `classify_failure` now recognises pip resolution failures as `bad_dependency` with a plain-language cause, `bad_dependency` joins the boot-repair kinds (one bounded repair preview fed the pip output), and the build prompt now requires only well-known PyPI packages — stdlib sqlite3 instead of inventing names.
+  - **Why:** these were the only two post-slice written builds besides IDEA-11358, and both died on invented/unresolvable dependencies with no path forward short of manual surgery.
+  - **What you now see:** verification failures of this class name the dependency problem and queue a repair preview automatically.
+  - **Migration/configuration:** none; restart workers after deploy.
+  - **Verification:** classifier tests on both live tails (`osqlite`, `sqlite-utils`); boot-repair queue test for `bad_dependency`; full suites before merge. Live acceptance: re-verify IDEA-11422/11334 after deploy and confirm repair previews queue.
+
+---
+
 ## v0.133.8 — 2026-12-16
 
 ### Features

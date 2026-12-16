@@ -48,6 +48,30 @@ def classify_failure(message: str, log_tail: str = "") -> Dict[str, object]:
             ],
             "suggested_requirements": ["psycopg2-binary>=2.9.9"],
         }
+    if (
+        "no matching distribution" in text
+        or "could not find a version that satisfies" in text
+    ):
+        # BUG.121: pip could not resolve a requirement — invented package
+        # names (osqlite) and non-existent pins (sqlite-utils==0.31.0)
+        # seen live on IDEA-11334/11422. Deterministic, repairable.
+        return {
+            "failure_kind": "bad_dependency",
+            "cause": (
+                "A package in requirements.txt could not be installed — "
+                "the version may not exist, or the package name is wrong "
+                "or made up. Nothing needs installing on this machine; "
+                "the dependency list itself needs fixing."
+            ),
+            "next_steps": [
+                "Remove or replace the unresolvable requirement (a "
+                "repair preview with the correct dependencies is "
+                "queued automatically).",
+                "Confirm-write the repair preview, then press Start.",
+                "Re-verify to clear the failed status.",
+            ],
+            "suggested_requirements": None,
+        }
     if "sqlalchemy_database_uri" in text or "sqlalchemy_binds" in text:
         # BUG.119: app set config['DATABASE_URL'] instead of the
         # SQLALCHEMY_DATABASE_URI key Flask-SQLAlchemy reads.
