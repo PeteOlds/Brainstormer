@@ -520,6 +520,24 @@ class BuildCodeOutput(BaseModel):
 
     summary: str = Field(..., min_length=20)
     files: List[BuildFile] = Field(..., min_length=1, max_length=BUILD_MAX_FILES)
+
+    @field_validator("files", mode="before")
+    @classmethod
+    def _coerce_file_entries(cls, value):
+        """BUG.123: small models emit non-object file entries; coerce a
+        string into content with a derived path, drop clearly invalid
+        entries instead of failing the whole manifest."""
+        if not isinstance(value, list):
+            return value
+        result = []
+        for index, entry in enumerate(value):
+            if isinstance(entry, dict):
+                result.append(entry)
+            elif isinstance(entry, str) and entry.strip():
+                result.append({"path": f"src/file_{index + 1}.txt", "content": entry})
+            # other shapes are dropped; if none remain, min_length fails
+        return result
+
     # Checks a reviewer should perform once the build is written. The task
     # keeps these (and adds deterministic ones) as Test-tab rows; older
     # manifests without the key still validate.

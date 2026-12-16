@@ -508,4 +508,30 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         except Exception:
             logger.warning("verification_notify_failed", idea_id=str(idea.id))
         _maybe_queue_boot_repair(idea, target, version_row, verification)
+    if state == "healthy":
+        # BUG.122: tests are seeded on write but were only ever run when a
+        # user pressed Run. Enqueue exactly one auto run per written
+        # version, so the Test tab fills in without manual action.
+        try:
+            from app.models import TestRun
+            from app.tasks.test_tasks import run_idea_tests
+
+            already = TestRun.query.filter_by(
+                idea_id=idea.id, triggered_by="auto-verify"
+            ).count()
+            if already == 0:
+                run_idea_tests.apply_async(
+                    args=[str(idea.id), []],
+                    kwargs={"triggered_by": "auto-verify"},
+                    queue="default",
+                )
+                verification["auto_tests_queued"] = True
+                version_row.result_data = {
+                    **(version_row.result_data or {}),
+                    "verification": verification,
+                }
+                db.session.commit()
+                logger.info("auto_tests_queued", idea_id=str(idea.id))
+        except Exception:
+            logger.exception("auto_tests_enqueue_failed", idea_id=str(idea.id))
     return state

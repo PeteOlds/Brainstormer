@@ -1071,9 +1071,26 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           ],
           if (selected.output?['written'] != true) ...[
             const SizedBox(height: AppSpacing.sm),
-            FilledButton(
-              onPressed: () => _writeBuildFiles(detail.idea.id, selected),
-              child: const Text('Write files'),
+            Builder(
+              builder: (context) {
+                // BUG.124: a broken/unwritable preview must say why instead
+                // of leaving a button that silently does nothing.
+                final files = selected.output?['files'];
+                final valid = files is List && files.isNotEmpty;
+                final reason = !valid
+                    ? 'No preview files to write — run Build first.'
+                    : 'Write files';
+                return Tooltip(
+                  message: valid ? '' : reason,
+                  child: FilledButton(
+                    key: const Key('build_write_files'),
+                    onPressed: valid
+                        ? () => _writeBuildFiles(detail.idea.id, selected)
+                        : null,
+                    child: Text(reason),
+                  ),
+                );
+              },
             ),
           ],
           if (selected.output?['dependency_warnings'] is List &&

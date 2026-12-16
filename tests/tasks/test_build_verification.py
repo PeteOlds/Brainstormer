@@ -189,3 +189,51 @@ def test_verify_bad_dependency_queues_boot_repair(celery_app):
             extra = _args[2]
             assert extra["repair_failure_kind"] == "bad_dependency"
             assert "osqlite" in extra["repair_feedback"]
+
+
+def test_healthy_verification_enqueues_one_auto_test_run(celery_app):
+    """BUG.122: verification success enqueues a single auto-verify test run."""
+    from app.tasks.supervision_tasks import verify_build
+
+    idea_id, target_id = _written_build(celery_app)
+    with celery_app.app_context():
+        with (
+            patch(
+                "app.services.instance_helpers._spec_from_build_version",
+                return_value=(SPEC, "run app", None),
+            ),
+            patch("app.tasks.supervision_tasks.start_managed_app.run"),
+            patch("app.services.runner.poll_health", return_value=True),
+            patch("app.tasks.test_tasks.run_idea_tests.apply_async") as enqueued,
+        ):
+            assert verify_build.run(idea_id, target_id) == "healthy"
+            assert enqueued.call_count == 1
+            assert enqueued.call_args.kwargs["queue"] == "default"
+            assert enqueued.call_args.kwargs["kwargs"] == {
+                "triggered_by": "auto-verify"
+            }
+        # A second verify of the same version does not re-enqueue.
+        with (
+            patch(
+                "app.services.instance_helpers._spec_from_build_version",
+                return_value=(SPEC, "run app", None),
+            ),
+            patch("app.tasks.supervision_tasks.start_managed_app.run"),
+            patch("app.services.runner.poll_health", return_value=True),
+            patch("app.tasks.test_tasks.run_idea_tests.apply_async") as enqueued,
+        ):
+            # Simulate the recorded run from the first call.
+            from app.extensions import db
+            from app.models.idea_test import TestRun, TestRunStatus
+
+            db.session.add(
+                TestRun(
+                    idea_id=idea_id,
+                    status=TestRunStatus.COMPLETED,
+                    triggered_by="auto-verify",
+                    message="done",
+                )
+            )
+            db.session.commit()
+            assert verify_build.run(idea_id, target_id) == "healthy"
+            assert enqueued.call_count == 0
