@@ -162,3 +162,30 @@ def test_verify_missing_config_queues_boot_repair(celery_app):
             extra = args[2]
             assert extra["repair_failure_kind"] == "missing_config"
             assert "SQLALCHEMY_DATABASE_URI" in extra["repair_feedback"]
+
+
+def test_verify_bad_dependency_queues_boot_repair(celery_app):
+    """BUG.121: pip resolution failures are repairable-kind and queue
+    one repair preview with the pip output as feedback."""
+    from app.tasks.supervision_tasks import verify_build
+
+    idea_id, target_id = _written_build(celery_app)
+    with celery_app.app_context():
+        with (
+            patch(
+                "app.services.instance_helpers._spec_from_build_version",
+                return_value=(
+                    None,
+                    "",
+                    "Setup failed: ERROR: No matching distribution found "
+                    "for osqlite>=3.41.0",
+                ),
+            ),
+            patch("app.services.idea_helpers._enqueue_action") as enqueue,
+        ):
+            assert verify_build.run(idea_id, target_id) == "failed"
+            assert enqueue.call_count == 1
+            _args, kwargs = enqueue.call_args
+            extra = _args[2]
+            assert extra["repair_failure_kind"] == "bad_dependency"
+            assert "osqlite" in extra["repair_feedback"]
