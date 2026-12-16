@@ -108,3 +108,6 @@ def test_dashboard_includes_bookmarks(app, client):
     assert len(bookmarks) == 1
     assert bookmarks[0]["id"] == idea_id
     assert bookmarks[0]["reference_code"] == "IDEA-BM1"
+    # REQ.133: shared dashboard template fields.
+    assert bookmarks[0]["status"]
+    assert bookmarks[0]["summary"]

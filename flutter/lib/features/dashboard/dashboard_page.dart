@@ -235,9 +235,18 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                         for (final b in (_data?['bookmarks'] as List? ?? []))
                           ListTile(
                             leading: const Icon(Icons.bookmark),
-                            title: Text(
-                                '${b['reference_code'] ?? ''}: ${b['prompt_title'] ?? ''}'),
-                            subtitle: Text(b['status']?.toString() ?? ''),
+                            // REQ.133: shared template with summary content.
+                            title: Text(_ideaTitle(b), maxLines: 2),
+                            subtitle:
+                                (b['summary'] ?? '').toString().isNotEmpty
+                                ? Text(
+                                    b['summary'].toString(),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  )
+                                : Text(
+                                    (b['status'] ?? '').toString().toUpperCase(),
+                                  ),
                             onTap: () => Navigator.of(context).pushNamed(
                               '/ideas/detail',
                               arguments: b['id'],
