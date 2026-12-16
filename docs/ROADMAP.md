@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.133.10 · **Date:** 2026-12-16 · **Branch:** `main`
+**Version:** 0.133.11 · **Date:** 2026-12-17 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -41,6 +41,8 @@ Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Deci
 | RM-051  | HOLD    | **Live Stripe billing loop**   | DEFERRED — design recorded only; no Stripe work planned now. If revived: map products/prices to entitlement keys, Checkout + Customer Portal + idempotent webhook grant → gate → revoke, metered usage, prepaid credits, dunning and NZD/GST invoices. |
 | REQ.050 | HOLD    | **Railway deployment adapter** | DEFERRED — design recorded only; no Railway work planned now. If revived: health-gated promotion, automatic rollback, backup-before-upgrade, expand/contract migrations and spend limits.                                                              |
 | REQ.053 | planned | **GitHub deploy hardening**    | Optional hardening, not required for current PAT-based pushes. If enacted: replace per-instance PATs with short-lived App/OIDC credentials, add generated-repo CI workflows, gate pushes on `custom_deploy`, and record an immutable deploy audit row. |
+| BUG     |         |                                | Format of all buttons should be consistent - eg Reverify, tail logs, enable one click run are not the same as the other buttons                                                                                                                        |
+| REQ     |         |                                | Need indicator on a tab that a a task (such as a Build) is still running - there is a popup message, but that then disappears after a few seconds.                                                                                                     |
 
 
 
@@ -67,7 +69,7 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 
 | REQ.134 | planned | _(next REQ id — reserve)_ | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused. |
-| BUG.126 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
+| BUG.130 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
 ---
 
 ## Agentic-readiness design notes
@@ -240,6 +242,10 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **BUG.122** — Tests now auto-run once after a build verifies healthy (new `test_runs.triggered_by`); failed verification marks seeded checks skipped with the cause instead of leaving them not_run. *(v0.133.10)*
 - **BUG.123** — Deterministic sanitizer: module-level DATABASE_URL assignment rewritten to SQLALCHEMY_DATABASE_URI, known-bad package pins/names sanitized (osqlite / sqlite-utils==0.31.0 / sqlalchemy>=2.6), malformed build file entries coerced. *(v0.133.10)*
 - **BUG.124** — Build tab Write files button disabled with a plain reason when no valid preview exists (was a silent no-op). *(v0.133.10)*
+- **BUG.126** — Re-verify now repairs written files in place (known-bad pins, config keys) before booting — no model call or user edits. *(v0.133.11)*
+- **BUG.127** — Confirm-write lint exempts imports of files already present in the build repo (e.g. `from app import db`), so incremental previews aren't rejected. *(v0.133.11)*
+- **BUG.128** — Build preview with no runnable entry point fails with a precise reason fed into the retry loop. *(v0.133.11)*
+- **BUG.129** — Test-run status marks runs started before the current build verification as stale. *(v0.133.11)*
 - **BUG.125** — Orphaned auto-repair runs release their one-shot flag so Re-verify can queue a new repair after a worker restart. *(v0.133.10)*
 - **BUG.121** — Pip dependency-resolution failures (`osqlite`, unresolvable `sqlite-utils` pin on IDEA-11334/11422) classified `unknown` so no repair queued; new `bad_dependency` kind (repairable) + prompt package guidance. *(v0.133.9)*
 - **BUG.120** — Boot-repair regeneration reproduced the SQLAlchemy config-key mistake (and a syntax error): added deterministic config-key repair at preview/confirm and a Python syntax check in manifest lint feeding the retry loop. *(v0.133.7)*

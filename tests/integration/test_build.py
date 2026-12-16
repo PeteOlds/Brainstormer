@@ -729,24 +729,20 @@ class TestBuildTask:
                     str(idea_id),
                     "BUILD_CODE",
                     extra_context={"target_id": str(tid)},
-                )
-                run_secondary_action(
-                    str(idea_id),
-                    "BUILD_CODE",
-                    extra_context={"target_id": str(tid), "confirm_build": True},
                     run_id=str(rid),
                 )
             db.session.expire_all()
             failed = db.session.get(PromptRun, rid)
             assert failed.status.value == "FAILED"
+            # BUG.128: the precise reason arrives at preview time now,
+            # fed into the lint-retry loop (including the entry-point hint).
             assert "runnable entry point" in (failed.error or "")
             # Nothing was written, and no version claims to be Built.
             assert not (tmp_path / "README.md").exists()
             rows = SecondaryActionResult.query.filter_by(
                 idea_id=idea_id, action_type="BUILD_CODE"
             ).all()
-            assert len(rows) == 1
-            assert rows[0].result_data["written"] is False
+            assert all(not r.result_data["written"] for r in rows)
 
     def test_confirm_without_preview_fails(self, celery_app, tmp_path):
         celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)

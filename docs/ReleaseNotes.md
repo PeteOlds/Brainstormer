@@ -39,6 +39,31 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.11 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.126 — Re-verify repairs written files in place.**
+  - **What changed:** root cause — the sanitizer only ran at preview/write generation, so already-written repos kept bad pins and config keys (4794/5864/11334/11437). Re-verify now applies deterministic repairs to the written repo's requirements and Python files before booting: known-bad packages removed/corrected, `DATABASE_URL` config assignments rewritten to `SQLALCHEMY_DATABASE_URI`. Warnings and repaired paths are recorded on the Build card. No model call, no user edits.
+  - **Why:** you asked for the least user input — the system must resolve these issues without asking non-technical users.
+  - **What you now see:** Re-verify on an affected build patches the files, reports what changed, then verifies; previously-blocked apps can boot.
+  - **Migration/configuration:** none.
+  - **Verification:** in-place repair unit tests (dirty repo → corrected, idempotent); full suites before merge.
+
+- **BUG.127 — Incremental previews no longer reject local imports.**
+  - **What changed:** `from app import db` in `src/models.py` was rejected as an unmapped package during repair generation because `src/app.py` existed in the repo but not the preview. Confirm-write now registers module names from files already in the target repo, so those imports are treated as local.
+  - **Verification:** unit test for the local-import exemption; full suites before merge.
+
+- **BUG.128 — Missing entry point fails with a precise reason.**
+  - **What changed:** IDEA-11233's manifest had only `.sql` and `.txt` files; Write silently failed. Preview lint now reports "no runnable entry point — include app.py/main.py/server.py, a package.json start script, or a Dockerfile CMD", which feeds the regeneration retry loop. Incremental previews backed by an existing repo entry point are exempt.
+  - **Verification:** entry-point lint test; full suites before merge.
+
+- **BUG.129 — Stale test runs labelled.**
+  - **What changed:** IDEA-11358 showed a 1-pass/8-fail TestRun from a 09:08 manual run while the current build verification had changed. `test_runs` API now marks a run `stale` when it started before the current build's verification was recorded, so the UI can show it as historical rather than current.
+  - **Verification:** full suites before merge.
+
+---
+
 ## v0.133.10 — 2026-12-16
 
 ### Bug fixes
