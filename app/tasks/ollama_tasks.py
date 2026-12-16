@@ -550,9 +550,13 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     # finalise does the same); warnings flow into the write report.
     write_warnings = _ensure_requirements(manifest_files) or []
     # BUG.120: deterministic SQLAlchemy config-key repair before lint.
-    from app.services.build_dependencies import repair_sqlalchemy_config
+    from app.services.build_dependencies import (
+        repair_sqlalchemy_config,
+        sanitize_known_bad_packages,
+    )
 
     write_warnings += repair_sqlalchemy_config(manifest_files)
+    write_warnings += sanitize_known_bad_packages(manifest_files)
     try:
         ensure_manifest_files(manifest_files, require_agents_md=True)
     except BuildManifestError as exc:
@@ -1519,6 +1523,11 @@ def run_secondary_action(
                 )
 
                 warnings.extend(repair_sqlalchemy_config(draft.files))
+                from app.services.build_dependencies import (
+                    sanitize_known_bad_packages,
+                )
+
+                warnings.extend(sanitize_known_bad_packages(draft.files))
                 draft.files = [
                     (
                         f
@@ -1569,6 +1578,12 @@ def run_secondary_action(
                     break
                 except BuildManifestError as exc:
                     if _retries_so_far() > 0 or lint_attempt >= 2:
+                        if (extra_context or {}).get("repair_feedback"):
+                            logger.warning(
+                                "boot_repair_regeneration_failed",
+                                idea_id=idea_id,
+                                error=str(exc)[:200],
+                            )
                         reason = f"Build preview rejected: {exc}"
                         _record_failure(run_id, reason)
                         _raise_if_pipeline(run_id, reason)
@@ -1773,6 +1788,23 @@ def check_due_prompts():
             stale.mark_failed(
                 "Orphaned: no live job (worker restarted or queue purged)"
             )
+            # BUG.125: an orphaned auto-repair never actually attempted a
+            # repair — release its one-shot flag so Re-verify can retry.
+            if str(stale.triggered_by or "") == "auto-repair":
+                from app.models import SecondaryActionResult
+
+                for row in SecondaryActionResult.query.filter_by(
+                    idea_id=stale.idea_id, is_current=True
+                ).all():
+                    verification = (row.result_data or {}).get("verification")
+                    if isinstance(verification, dict) and verification.get(
+                        "repair_attempted"
+                    ):
+                        verification.pop("repair_attempted", None)
+                        row.result_data = {
+                            **(row.result_data or {}),
+                            "verification": verification,
+                        }
         if stale_pending:
             db.session.commit()
             logger.info("reconciled_orphaned_runs", count=len(stale_pending))

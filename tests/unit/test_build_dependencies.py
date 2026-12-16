@@ -155,3 +155,66 @@ def test_classify_pip_resolution_failure_is_bad_dependency():
         guide = classify_failure("Setup failed (step pip install exited 1)", tail)
         assert guide["failure_kind"] == "bad_dependency"
         assert guide["suggested_requirements"] is None
+
+
+def test_repair_toplevel_database_url_assignment():
+    """BUG.123: IDEA-11358 v3 / IDEA-11233 v1 shape — module-level
+    DATABASE_URL assignment rewritten to the Flask config line."""
+    from app.services.build_dependencies import repair_sqlalchemy_config
+
+    files = [
+        {
+            "path": "src/app.py",
+            "content": (
+                "from flask import Flask\n"
+                "app = Flask(__name__)\n"
+                "DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///app.db')\n"
+            ),
+        }
+    ]
+    warnings = repair_sqlalchemy_config(files)
+    assert "SQLALCHEMY_DATABASE_URI" in files[0]["content"]
+    assert "\nDATABASE_URL =" not in files[0]["content"]
+    assert warnings and "top-level DATABASE_URL" in warnings[0]
+
+
+def test_sanitize_known_bad_packages_live_shapes():
+    """BUG.123: hallucinated osqlite + bad sqlalchemy pin + bad sqlite-utils."""
+    from app.services.build_dependencies import sanitize_known_bad_packages
+
+    files = [
+        {
+            "path": "src/requirements.txt",
+            "content": (
+                "Flask==3.0\n"
+                "osqlite>=3.41.0\n"
+                "sqlalchemy>=2.6.2\n"
+                "sqlite-utils==0.31.0\n"
+            ),
+        }
+    ]
+    warnings = sanitize_known_bad_packages(files)
+    text = files[0]["content"]
+    assert "osqlite" not in text
+    assert "sqlite-utils==0.31.0" not in text
+    assert "sqlite-utils" in text
+    assert "SQLAlchemy>=2.0,<3" in text
+    assert "Flask==3.0" in text  # untouched
+    assert len(warnings) == 3
+
+
+def test_build_code_output_coerces_bad_file_entries():
+    """BUG.123: IDEA-11437 shape — files.1 was a string, not an object."""
+    from app.schemas.ollama_schemas import BuildCodeOutput
+
+    out = BuildCodeOutput.model_validate(
+        {
+            "summary": "A complete little app with a working endpoint and UI.",
+            "files": [
+                {"path": "src/app.py", "content": "print('hello')\n"},
+                "plain string entry",
+            ],
+        }
+    )
+    assert len(out.files) == 2
+    assert out.files[1].path == "src/file_2.txt"

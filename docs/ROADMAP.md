@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.133.9 · **Date:** 2026-12-16 · **Branch:** `main`
+**Version:** 0.133.10 · **Date:** 2026-12-16 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -67,7 +67,7 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 
 | REQ.134 | planned | _(next REQ id — reserve)_ | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused. |
-| BUG.122 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
+| BUG.126 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
 ---
 
 ## Agentic-readiness design notes
@@ -237,6 +237,10 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **BUG.112** — Diagnose failures timed out at 20s on cold local models; both diagnose paths now use 120s and the resolved stage model, with a busy state on the button. *(v0.133.0)*
 - **BUG.113** — Repeat of BUG.107 reported on IDEA-4794: Dec 13 rerun still showed pre-fix skip behaviour (stale-worker run); test runner now stamps `runner v2` into run messages so stale code is obvious, and checks execute/fail honestly on current workers. *(v0.133.0)*
 - **BUG.114** — Copy logs on the Build tab silently did nothing before logs were loaded; it now fetches logs first and reports empty logs. *(v0.133.0)*
+- **BUG.122** — Tests now auto-run once after a build verifies healthy (new `test_runs.triggered_by`); failed verification marks seeded checks skipped with the cause instead of leaving them not_run. *(v0.133.10)*
+- **BUG.123** — Deterministic sanitizer: module-level DATABASE_URL assignment rewritten to SQLALCHEMY_DATABASE_URI, known-bad package pins/names sanitized (osqlite / sqlite-utils==0.31.0 / sqlalchemy>=2.6), malformed build file entries coerced. *(v0.133.10)*
+- **BUG.124** — Build tab Write files button disabled with a plain reason when no valid preview exists (was a silent no-op). *(v0.133.10)*
+- **BUG.125** — Orphaned auto-repair runs release their one-shot flag so Re-verify can queue a new repair after a worker restart. *(v0.133.10)*
 - **BUG.121** — Pip dependency-resolution failures (`osqlite`, unresolvable `sqlite-utils` pin on IDEA-11334/11422) classified `unknown` so no repair queued; new `bad_dependency` kind (repairable) + prompt package guidance. *(v0.133.9)*
 - **BUG.120** — Boot-repair regeneration reproduced the SQLAlchemy config-key mistake (and a syntax error): added deterministic config-key repair at preview/confirm and a Python syntax check in manifest lint feeding the retry loop. *(v0.133.7)*
 - **BUG.119** — Generated Flask apps set `config['DATABASE_URL']` instead of `SQLALCHEMY_DATABASE_URI`, so first boot died with a RuntimeError classified `unknown` (no repair queued). Found live on IDEA-11358's first confirm-write; classifier + repairable kind + exact prompt idiom added. *(v0.133.6)*

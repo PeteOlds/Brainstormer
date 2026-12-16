@@ -254,6 +254,22 @@ def add_missing_import_packages(files: list) -> List[str]:
 
 
 _DATABASE_URL_CONFIG_RE = re.compile(r"(app\.config\[['\"])DATABASE_URL(['\"]\])")
+# BUG.123: generated apps also emit a module-level
+# `DATABASE_URL = os.getenv(...)` line, which Flask-SQLAlchemy ignores.
+_TOPLEVEL_DATABASE_URL_RE = re.compile(r"^\s*DATABASE_URL\s*=\s*[^\n]+$", re.MULTILINE)
+_FLASK_CONFIG_LINE = (
+    "app.config['SQLALCHEMY_DATABASE_URI'] = "
+    "os.getenv('DATABASE_URL', 'sqlite:///app.db')"
+)
+
+# Explicit known-bad pins/names seen in generated builds (no network).
+_KNOWN_BAD_PACKAGES = {
+    "osqlite": None,  # hallucinated — stdlib sqlite3 covers it
+    "osqlite>=3.41.0": None,
+    "sqlite-utils==0.31.0": "sqlite-utils",  # non-existent pin; unpin
+    "sqlalchemy>=2.6.2": "SQLAlchemy>=2.0,<3",
+    "sqlalchemy>=2.6": "SQLAlchemy>=2.0,<3",
+}
 
 
 def repair_sqlalchemy_config(files: list) -> List[str]:
@@ -281,6 +297,59 @@ def repair_sqlalchemy_config(files: list) -> List[str]:
                 f"{path}: renamed DATABASE_URL config key to "
                 "SQLALCHEMY_DATABASE_URI (Flask-SQLAlchemy reads the latter)."
             )
+            continue
+        # BUG.123: module-level `DATABASE_URL = os.getenv(...)` is ignored
+        # by Flask-SQLAlchemy too — rewrite it to the exact config line.
+        if _TOPLEVEL_DATABASE_URL_RE.search(content):
+            fixed = _TOPLEVEL_DATABASE_URL_RE.sub(
+                lambda _m: _FLASK_CONFIG_LINE, content, count=1
+            )
+            _set_content(entry, fixed)
+            warnings.append(
+                f"{path}: replaced top-level DATABASE_URL assignment with "
+                "the SQLALCHEMY_DATABASE_URI config line."
+            )
+    return warnings
+
+
+def sanitize_known_bad_packages(files: list) -> List[str]:
+    """BUG.123: deterministic fixes for packages known to be unresolvable.
+
+    Explicit map only (your "known-bad only" choice) — plausible packages
+    the map doesn't know about are left untouched. Applies at preview and
+    confirm-write; returns warnings for the write report.
+    """
+    warnings: List[str] = []
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.lower().endswith("requirements.txt"):
+            continue
+        lines = _file_field(entry, "content").splitlines()
+        changed = False
+        out: List[str] = []
+        for line in lines:
+            key = line.strip().split("#", 1)[0].strip().lower()
+            # Match the whole pin first, then bare package name (e.g.
+            # hallucinated `osqlite>=3.41.0` from IDEA-11334).
+            bare = re.split(r"[<>=!~\[]", key, 1)[0].strip()
+            replacement = _KNOWN_BAD_PACKAGES.get(key)
+            if key not in _KNOWN_BAD_PACKAGES:
+                replacement = _KNOWN_BAD_PACKAGES.get(bare)
+                key = bare
+            if replacement is None and key not in _KNOWN_BAD_PACKAGES:
+                out.append(line)
+                continue
+            changed = True
+            if replacement:
+                out.append(replacement)
+                warnings.append(f"{path}: replaced {key} with {replacement}.")
+            else:
+                warnings.append(
+                    f"{path}: removed hallucinated package {key} "
+                    "(use the standard library instead)."
+                )
+        if changed:
+            _set_content(entry, "\n".join(out) + ("\n" if out else ""))
     return warnings
 
 

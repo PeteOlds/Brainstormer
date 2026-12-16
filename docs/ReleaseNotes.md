@@ -39,6 +39,34 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.10 — 2026-12-16
+
+### Bug fixes
+
+- **BUG.122 — Tests auto-run after healthy verification.**
+  - **What changed:** root cause — tests were seeded on write but only ran when a user pressed Run, so the Test tab stayed empty until manual action. A successful verification now enqueues exactly one test run tagged `auto-verify` (new `test_runs.triggered_by` column; one run per written version, Re-verify won't spam); failed verification marks seeded checks skipped with "app did not boot — fix and Re-verify" instead of leaving them `not_run`.
+  - **Why:** users shouldn't have to know the Test tab needs a separate press, and running tests against a dead app produced confusing failures.
+  - **What you now see:** confirm-write a healthy build → TestRun appears and fills in on its own.
+  - **Migration/configuration:** `flask db upgrade` (migration `bug122testrun01` adds `test_runs.triggered_by`, default `manual`).
+  - **Verification:** task test (one auto run enqueued on healthy; second verify does not re-enqueue); full suites before merge.
+
+- **BUG.123 — Deterministic sanitizer for remaining generated-code mistakes.**
+  - **What changed:** fixes bitten live on IDEA-11233/11358/11334/11437: (1) module-level `DATABASE_URL = os.getenv(...)` rewritten to the exact `app.config['SQLALCHEMY_DATABASE_URI']` line (BUG.120 only handled the `app.config[...]` shape); (2) explicit known-bad dependency map — hallucinated `osqlite` removed, `sqlite-utils==0.31.0` unpinned, `sqlalchemy>=2.6` → `SQLAlchemy>=2.0,<3` — applied at preview and confirm-write with warnings (unknown-but-plausible packages untouched); (3) malformed build file entries (string instead of object) coerced so one bad item no longer fails the manifest.
+  - **Why:** the model repeatedly reproduced the same mechanical mistakes despite feedback; deterministic repair beats LLM retrials.
+  - **What you now see:** these mistakes are corrected in the preview/written manifest with a warning; builds that failed on them can generate cleanly.
+  - **Migration/configuration:** none.
+  - **Verification:** unit tests on each live shape; full suites before merge.
+
+- **BUG.124 — Write files no longer silently does nothing.**
+  - **What changed:** with no valid preview (IDEA-11233: every generation lint-rejected), the button stayed enabled and did nothing. It is now disabled with a plain reason ("No preview files to write — run Build first") when no files exist.
+  - **Migration/configuration:** none. **Verification:** Flutter analyze + full tests green.
+
+- **BUG.125 — Orphaned auto-repair can be retried.**
+  - **What changed:** auto-repair runs killed by worker restarts were marked orphaned but still consumed the one-shot `repair_attempted` flag, so Re-verify couldn't queue a replacement. Orphan reconciliation now clears that flag on the current written version.
+  - **Migration/configuration:** none. **Verification:** full suites before merge; check `/api/ready` queues are empty before future restarts.
+
+---
+
 ## v0.133.9 — 2026-12-16
 
 ### Bug fixes

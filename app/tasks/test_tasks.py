@@ -221,7 +221,11 @@ def _http_ok(url, timeout=5):
     soft_time_limit=840,
 )
 def run_idea_tests(
-    self, idea_id: str, selected_test_ids: list | None = None, run_id: str | None = None
+    self,
+    idea_id: str,
+    selected_test_ids: list | None = None,
+    run_id: str | None = None,
+    triggered_by: str = "manual",
 ):
     """Execute the build's verification pipeline and record results.
 
@@ -250,6 +254,7 @@ def run_idea_tests(
         progress=2,
         message="Preparing build…",
         selected_ids=selected_test_ids or [],
+        triggered_by=triggered_by or "manual",
         started_at=_now(),
     )
     db.session.add(run)
@@ -258,7 +263,8 @@ def run_idea_tests(
     def _finish(status, progress, message, output=None):
         _skip_unrun(
             idea,
-            "Not run automatically. Open the built app to verify this check.",
+            "The built app did not boot. Fix the verification failure and "
+            "press Re-verify, then Run tests.",
         )
         run.status = status
         run.progress = progress

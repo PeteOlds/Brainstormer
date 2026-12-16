@@ -48,6 +48,9 @@ class TestRun(db.Model):
     progress = db.Column(db.Integer, nullable=False, default=0)
     message = db.Column(db.String(500), nullable=True)
     selected_ids = db.Column(db.JSON, nullable=True)
+    # BUG.122: "manual" (default) or "auto-verify" — one auto run per
+    # written version; prevents Re-verify from spamming test runs.
+    triggered_by = db.Column(db.String(30), nullable=False, default="manual")
     started_at = db.Column(db.DateTime(timezone=True), nullable=True)
     finished_at = db.Column(db.DateTime(timezone=True), nullable=True)
     output = db.Column(db.Text, nullable=True)
@@ -62,6 +65,7 @@ class TestRun(db.Model):
             "progress": self.progress or 0,
             "message": self.message,
             "selected_ids": self.selected_ids or [],
+            "triggered_by": self.triggered_by or "manual",
             "started_at": self.started_at.isoformat() if self.started_at else None,
             "finished_at": self.finished_at.isoformat() if self.finished_at else None,
             "output": self.output,
