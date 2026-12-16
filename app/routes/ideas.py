@@ -910,12 +910,28 @@ def reverify_build(user, idea_id):
     )
     if target is None:
         return api_error(reason or "Build repo not found.", status_code=404)
+    # BUG.126: apply known deterministic fixes to the written repo before
+    # re-verifying — no model call, no user edits needed.
+    from app.services.build_repair import repair_written_build
+    from app.services.build_service import resolve_target
+
+    warnings, repaired_paths = repair_written_build(resolve_target(target))
+    if repaired_paths:
+        data = dict(row.result_data or {})
+        data["dependency_warnings"] = list(
+            dict.fromkeys(list(data.get("dependency_warnings") or []) + warnings)
+        )
+        data["repair_history"] = list(data.get("repair_history") or []) + [
+            {"paths": repaired_paths, "warnings": warnings}
+        ]
+        row.result_data = data
+        db.session.commit()
     from app.tasks.supervision_tasks import verify_build
 
     task = verify_build.apply_async(
         args=[str(idea.id), str(target.id)], queue="default"
     )
-    return api_ok({"task_id": task.id})
+    return api_ok({"task_id": task.id, "repaired": repaired_paths})
 
 
 @bp.route("/ideas/<uuid:idea_id>/build-verification/fix", methods=["POST"])
@@ -2877,7 +2893,7 @@ def idea_tests_run_status(user, idea_id):
     denied = check_access(idea)
     if denied is not None:
         return denied
-    from app.models import TestRun
+    from app.models import SecondaryActionResult, TestRun
 
     row = (
         TestRun.query.filter_by(idea_id=idea.id)
@@ -2886,7 +2902,25 @@ def idea_tests_run_status(user, idea_id):
     )
     if row is None:
         return api_ok({"run": None})
-    return api_ok({"run": row.to_dict()})
+    data = row.to_dict()
+    # BUG.129: a run started before the current build's verification was
+    # recorded is stale — don't present it as the state of this build.
+    written = SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type="BUILD_CODE", is_current=True
+    ).first()
+    verification = (written.result_data or {}).get("verification") or {}
+    checked_at = (
+        verification.get("checked_at") if isinstance(verification, dict) else None
+    )
+    if checked_at and row.started_at is not None:
+        from app.models.types import ensure_aware
+
+        data["stale"] = ensure_aware(row.started_at) < ensure_aware(
+            __import__("datetime").datetime.fromisoformat(checked_at)
+        )
+    else:
+        data["stale"] = False
+    return api_ok({"run": data})
 
 
 @bp.route("/ideas/<uuid:idea_id>/tests", methods=["POST"])

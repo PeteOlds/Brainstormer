@@ -85,3 +85,31 @@ def test_node_stack_detected():
     )
     assert "Node.js" in content
     assert "npm start" in content
+
+
+def test_existing_repo_modules_exempt_local_import_on_confirm():
+    """BUG.127: `from app import db` with src/app.py already in the
+    target repo must not be rejected as an unmapped package."""
+    from app.services.build_manifest_checks import check_manifest_files
+
+    files = [
+        {"path": "src/models.py", "content": "from app import db\n"},
+        {"path": "requirements.txt", "content": "Flask==3.0\n"},
+        {"path": "AGENTS.md", "content": "# AGENTS.md\n"},
+    ]
+    assert any("imports app" in p for p in check_manifest_files(files))
+    assert check_manifest_files(files, existing_modules={"app"}) == []
+
+
+def test_no_runnable_entry_point_is_a_problem():
+    from app.services.build_manifest_checks import check_manifest_files
+
+    files = [
+        {"path": "src/initial.sql", "content": "CREATE TABLE t();\n"},
+        {"path": "src/file.txt", "content": "notes\n"},
+        {"path": "requirements.txt", "content": "Flask==3.0\n"},
+        {"path": "AGENTS.md", "content": "# AGENTS.md\n"},
+    ]
+    problems = check_manifest_files(files, require_agents_md=True)
+    assert any("no runnable entry point" in p for p in problems)
+    assert any("app.py/main.py/server.py" in p for p in problems)

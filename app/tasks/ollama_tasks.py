@@ -557,8 +557,21 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
 
     write_warnings += repair_sqlalchemy_config(manifest_files)
     write_warnings += sanitize_known_bad_packages(manifest_files)
+    # BUG.127: imports of files already in the target repo are local.
+    # `context` merges on-disk repo files with this incremental preview.
+    existing_modules = {
+        str(f.get("path") or "").rsplit("/", 1)[-1][:-3]
+        for f in context
+        if isinstance(f, dict)
+        and str(f.get("path") or "").endswith(".py")
+        and not str(f.get("path") or "").endswith("__init__.py")
+    }
     try:
-        ensure_manifest_files(manifest_files, require_agents_md=True)
+        ensure_manifest_files(
+            manifest_files,
+            require_agents_md=True,
+            existing_modules=existing_modules,
+        )
     except BuildManifestError as exc:
         _record_failure(run_id, f"Build rejected: {exc}")
         return
