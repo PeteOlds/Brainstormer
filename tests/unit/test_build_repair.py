@@ -16,7 +16,7 @@ def test_repair_written_build_fixes_requirements_and_config(tmp_path):
     requirements = (tmp_path / "requirements.txt").read_text()
     app_py = (tmp_path / "app.py").read_text()
     assert "osqlite" not in requirements
-    assert "SQLAlchemy>=2.0,<3" in requirements
+    assert "SQLAlchemy>=2.0,<2.1" in requirements
     assert "SQLALCHEMY_DATABASE_URI" in app_py
     assert set(paths) == {"requirements.txt", "app.py"}
     assert warnings and all(isinstance(w, str) for w in warnings)

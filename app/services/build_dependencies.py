@@ -267,8 +267,10 @@ _KNOWN_BAD_PACKAGES = {
     "osqlite": None,  # hallucinated — stdlib sqlite3 covers it
     "osqlite>=3.41.0": None,
     "sqlite-utils==0.31.0": "sqlite-utils",  # non-existent pin; unpin
-    "sqlalchemy>=2.6.2": "SQLAlchemy>=2.0,<3",
-    "sqlalchemy>=2.6": "SQLAlchemy>=2.0,<3",
+    "sqlalchemy>=2.6.2": "SQLAlchemy>=2.0,<2.1",
+    "sqlalchemy>=2.6": "SQLAlchemy>=2.0,<2.1",
+    "sqlalchemy>=2.0,<3": "SQLAlchemy>=2.0,<2.1",
+    "sqlalchemy": "SQLAlchemy>=2.0,<2.1",
 }
 
 
