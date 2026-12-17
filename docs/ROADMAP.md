@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.133.26 · **Date:** 2026-12-17 · **Branch:** `main`
+**Version:** 0.133.27 · **Date:** 2026-12-18 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -65,10 +65,9 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | BUG.115  | in-progress | Review poor success in generating working apps | Slices 1–4 shipped (deps check v0.133.1; verification reliability v0.133.2; provider preflight + boot-repair loop v0.133.3). Remaining: measurement gate only — re-run `scripts/build_funnel_report.py` after ~10 new written builds; close when >80% boot on first verify over a rolling 10-build window.                        |
 | REQ.130  | planned     | **Tags on Ideas**                              | Add support for Tags on Ideas<br>An idea can have 1, 1 or many tags<br>A user can search for tags<br>Tags can selected from existing, or new ones added<br><br>The idea is that Tags can allow the user to group related Ideas (by any arbitrary dimension - by Customer, by forecasted release, priority, functional capability) |
 | BUG      |             |                                                | Child ideas are not showing their association with their parent (see IDEA-3553 - a Child of IDEA-11334)                                                                                                                                                                                                                           |
+| REQ.134  | planned     | _(next REQ id — reserve)_                      | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused.                                                                                                                                                                                                                        |
+| BUG.155  | planned     | _(next BUG id — reserve)_                      | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused.                                                                                                                                                                                                                                |
 
-
-| REQ.134 | planned | _(next REQ id — reserve)_ | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused. |
-| BUG.155 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
 ---
 
 ## Agentic-readiness design notes
@@ -246,6 +245,9 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **BUG.128** — Build preview with no runnable entry point fails with a precise reason fed into the retry loop. *(v0.133.11)*
 - **BUG.132** — Port validation is now mandatory on every Start: derive the real port from source/argv/spec, allocate a free one (Brainstormer itself owns 8000), rewrite source, argv, health/open URLs. *(v0.133.13)*
 - **BUG.133** — SQLAlchemy config repair replaces an existing defaultless assignment and dedupes duplicate assignments instead of appending a second line. *(v0.133.13)*
+- **BUG.134** — In-place repair upgrades old Flask-SQLAlchemy pins to >=3.1,<4 and old Flask pins to >=2.2.5,<3 so written builds install a compatible stack. *(v0.133.13)*
+- **BUG.155** — _(reserve — next free BUG id; fill this row when a new bug is planned, then bump the reserve.)_ *(outstanding)*
+- **REQ.134** — _(reserve — next free REQ id; fill this row when a new requirement is planned, then bump the reserve.)_ *(outstanding)*
 - **BUG.154** — Negative-input detection for sample payloads uses the check name (or a description expecting 400/422 without a success code), so derived positive POST checks get valid data. *(v0.133.26)*
 - **BUG.153** — Positive POST/GET API checks send sample payloads derived from the handler's fields (negative checks still send `{}`). *(v0.133.25)*
 - **BUG.152** — API checks without a named expected status require a 2xx/3xx response (404 no longer passes). *(v0.133.24)*
