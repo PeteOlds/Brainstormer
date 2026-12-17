@@ -198,7 +198,7 @@ def test_sanitize_known_bad_packages_live_shapes():
     assert "osqlite" not in text
     assert "sqlite-utils==0.31.0" not in text
     assert "sqlite-utils" in text
-    assert "SQLAlchemy>=2.0,<3" in text
+    assert "SQLAlchemy>=2.0,<2.1" in text
     assert "Flask==3.0" in text  # untouched
     assert len(warnings) == 3
 

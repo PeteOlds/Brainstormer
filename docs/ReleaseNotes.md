@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.12 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.130 — SQLAlchemy 2.1 broke generated Flask apps at boot.**
+  - **What changed:** root cause — the sanitizer pinned `SQLAlchemy>=2.0,<3`, which resolves to 2.1.10; SQLAlchemy 2.1 removed `__all__`, so Flask-SQLAlchemy 2.5.1/3.0.1 crashed with `AttributeError: module 'sqlalchemy' has no attribute '__all__'` (found live after Re-verify patched IDEA-5864/11334). Pin narrowed to `SQLAlchemy>=2.0,<2.1` in both generated manifests and the in-place repair path, including broad/bare `sqlalchemy` requirement lines.
+  - **Why:** the first in-place repair succeeded at removing hallucinated deps but left a version range that installs an incompatible SQLAlchemy, so apps still wouldn't boot.
+  - **What you now see:** Re-verify on these apps patches to a working SQLAlchemy 2.0.x and boots.
+  - **Migration/configuration:** none; restart workers after deploy.
+  - **Verification:** unit assertions on the narrowed pin; full suites before merge.
+
+---
+
 ## v0.133.11 — 2026-12-17
 
 ### Bug fixes
