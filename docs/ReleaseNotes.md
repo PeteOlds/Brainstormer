@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.17 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.144 — Port rewrite no longer corrupts `flask run --port N` argument lists.**
+  - **What changed:** the port preflight replaced the `--port`/`-p` flag token with the new number and left the old value behind, producing `flask run … --host 0.0.0.0 5002 5000` and a startup error. It now rewrites the value after the flag and keeps the flag (`--port 5002`).
+  - **Why:** IDEA-11334 and IDEA-11437 use `flask run --port 5000`; after BUG.143 let the preflight run, their rewritten command was malformed at launch.
+  - **What you now see:** apps started via the Flask CLI relocate cleanly to a free port and boot.
+  - **Migration/configuration:** none; workers restarted.
+  - **Verification:** unit test asserting the exact rewritten argv and health URL for a Flask CLI command; live re-verify of IDEA-11334 and IDEA-11437.
+
+---
+
 ## v0.133.16 — 2026-12-17
 
 ### Bug fixes
