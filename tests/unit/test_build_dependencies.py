@@ -258,3 +258,22 @@ def test_repair_replaces_defaultless_config_assignment():
     repair_sqlalchemy_config(files)
     assert files[0]["content"].count("SQLALCHEMY_DATABASE_URI") == 1
     assert "sqlite:///app.db" in files[0]["content"]
+
+
+def test_ensure_compat_upgrades_old_flask_sqlalchemy():
+    """SQLAlchemy 2.x needs Flask-SQLAlchemy >=3.1 (3.0.x fails __all__)."""
+    from app.services.build_dependencies import ensure_sqlalchemy_compat
+
+    files = [
+        {
+            "path": "requirements.txt",
+            "content": (
+                "Flask==2.1\nFlask-SQLAlchemy==2.5.1\n" "SQLAlchemy>=2.0,<2.1\n"
+            ),
+        }
+    ]
+    warnings = ensure_sqlalchemy_compat(files)
+    text = files[0]["content"]
+    assert "Flask-SQLAlchemy>=3.1,<4" in text
+    assert "==2.5.1" not in text
+    assert warnings and "Flask-SQLAlchemy" in warnings[0]
