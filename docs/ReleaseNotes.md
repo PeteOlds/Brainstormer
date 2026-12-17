@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.29 — 2026-12-18
+
+### Bug fixes
+
+- **BUG.157 — The `db.create_all()` repair only runs in files that own a Flask app.**
+  - **What changed:** `repair_create_all` now requires an app object (`app = Flask(...)` / `app = create_app(...)`) in the same file; a models-only module (`db = SQLAlchemy()` plus `db.Model` classes, as in IDEA-11358's `src/models.py`) is left untouched.
+  - **Why:** v0.133.28's split-module repair also matched models-only files and injected `with app.app_context(): db.create_all()` where `app` did not exist, causing `NameError: name 'app' is not defined` at import.
+  - **What you now see:** Re-verify repairs only the app module; the models module imports cleanly and IDEA-11358 boots healthy again.
+  - **Migration/configuration:** none; removed the stray block from IDEA-11358's `src/models.py` and re-verified.
+  - **Verification:** unit test for a models-only module (no change); live Re-verify and test run of IDEA-11358.
+
+---
+
 ## v0.133.28 — 2026-12-18
 
 ### Bug fixes

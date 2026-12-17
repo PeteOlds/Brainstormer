@@ -419,10 +419,11 @@ def repair_create_all(files: list) -> List[str]:
                 r"\b" + re.escape(model_match.group(1)) + r"\.init_app\(", content
             ):
                 db_var = model_match.group(1)
-        if db_var is None:
+        # Only files that own a Flask app may run create_all at import —
+        # a models-only module has `db = SQLAlchemy()` but no `app`
+        # (BUG.157: never inject `with app.app_context()` there).
+        if db_var is None or app_var is None:
             continue
-        if app_var is None:
-            app_var = "app"
         snippet = f"with {app_var}.app_context():\n" f"    {db_var}.create_all()\n"
         if main_start is not None:
             fixed = (

@@ -517,3 +517,19 @@ def test_repair_sqlite_row_usage_makes_json_and_attrs_safe():
     assert "vulnerability_id['id']" in fixed
     assert warnings and "sqlite3.Row" in warnings[0]
     assert repair_sqlite_row_usage(files) == []
+
+
+def test_repair_create_all_skips_models_only_module():
+    """BUG.157: a models module has db = SQLAlchemy() but no Flask app —
+    injecting with app.app_context() there raised NameError."""
+    from app.services.build_dependencies import repair_create_all
+
+    content = (
+        "from flask_sqlalchemy import SQLAlchemy\n\n"
+        "db = SQLAlchemy()\n\n"
+        "class Document(db.Model):\n"
+        "    id = db.Column(db.Integer, primary_key=True)\n"
+    )
+    files = [{"path": "src/models.py", "content": content}]
+    assert repair_create_all(files) == []
+    assert "app_context" not in files[0]["content"]
