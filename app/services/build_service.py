@@ -567,6 +567,40 @@ def port_in_use(port: int) -> bool:
     return False
 
 
+def app_source_port(text: str) -> int | None:
+    """Port an app source hard-codes (Flask/FastAPI/uvicorn forms)."""
+    import re
+
+    for pattern in (
+        r"\.run\([^)]*?\bport\s*=\s*(\d+)",
+        r"\bfastapi\s+run\b[^\n]*?--port\s+(\d+)",
+        r"\.listen\(\s*(\d+)",
+        r"\bport\s*=\s*(\d+)",
+    ):
+        match = re.search(pattern, text or "", re.I | re.S)
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def argv_port(argv: list[str]) -> int | None:
+    """Port an explicit `--port N` / `--port=N` start argument gives."""
+    import re
+
+    for index, arg in enumerate(argv or []):
+        if not isinstance(arg, str):
+            continue
+        if arg in ("--port", "-p") and index + 1 < len(argv):
+            try:
+                return int(argv[index + 1])
+            except (TypeError, ValueError):
+                continue
+        match = re.match(r"--port=(\d+)$", arg)
+        if match:
+            return int(match.group(1))
+    return None
+
+
 def allocate_port(preferred: int, max_tries: int = 25) -> tuple[int, bool]:
     """Return a free port, preferring ``preferred``.
 
