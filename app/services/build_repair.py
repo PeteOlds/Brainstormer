@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import List, Tuple
 
 from app.services.build_dependencies import (
+    ensure_sqlalchemy_compat,
     repair_requirements,
     repair_sqlalchemy_config,
     sanitize_known_bad_packages,
@@ -55,6 +56,8 @@ def repair_written_build(build_root: str) -> Tuple[List[str], List[str]]:
             content = entry["content"]
             warnings.extend(pin_warnings)
             warnings.extend(pkg_warnings)
+            warnings.extend(ensure_sqlalchemy_compat([entry]))
+            content = entry["content"]
         if path.suffix == ".py":
             entry = {"path": str(path.relative_to(root)), "content": content}
             config_warnings = repair_sqlalchemy_config([entry])

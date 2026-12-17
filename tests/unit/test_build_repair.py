@@ -16,7 +16,7 @@ def test_repair_written_build_fixes_requirements_and_config(tmp_path):
     requirements = (tmp_path / "requirements.txt").read_text()
     app_py = (tmp_path / "app.py").read_text()
     assert "osqlite" not in requirements
-    assert "SQLAlchemy>=2.0,<3" in requirements
+    assert "SQLAlchemy>=2.0,<2.1" in requirements
     assert "SQLALCHEMY_DATABASE_URI" in app_py
     assert set(paths) == {"requirements.txt", "app.py"}
     assert warnings and all(isinstance(w, str) for w in warnings)
@@ -25,4 +25,5 @@ def test_repair_written_build_fixes_requirements_and_config(tmp_path):
 def test_repair_written_build_is_idempotent(tmp_path):
     (tmp_path / "requirements.txt").write_text("Flask==3.0\n")
     first = repair_written_build(str(tmp_path))
-    assert first == ([], [])
+    assert first[1] == ["requirements.txt"]  # SQLAlchemy compat pin added
+    assert repair_written_build(str(tmp_path)) == ([], [])

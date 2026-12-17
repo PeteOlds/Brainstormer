@@ -267,8 +267,10 @@ _KNOWN_BAD_PACKAGES = {
     "osqlite": None,  # hallucinated — stdlib sqlite3 covers it
     "osqlite>=3.41.0": None,
     "sqlite-utils==0.31.0": "sqlite-utils",  # non-existent pin; unpin
-    "sqlalchemy>=2.6.2": "SQLAlchemy>=2.0,<3",
-    "sqlalchemy>=2.6": "SQLAlchemy>=2.0,<3",
+    "sqlalchemy>=2.6.2": "SQLAlchemy>=2.0,<2.1",
+    "sqlalchemy>=2.6": "SQLAlchemy>=2.0,<2.1",
+    "sqlalchemy>=2.0,<3": "SQLAlchemy>=2.0,<2.1",
+    "sqlalchemy": "SQLAlchemy>=2.0,<2.1",
 }
 
 
@@ -312,6 +314,32 @@ def repair_sqlalchemy_config(files: list) -> List[str]:
     return warnings
 
 
+def ensure_sqlalchemy_compat(files: list) -> List[str]:
+    """BUG.130: Flask-SQLAlchemy 2.x needs SQLAlchemy <2; 3.x needs >=2,<2.1.
+
+    Adds a compatible pin when requirements has none, so a fresh venv
+    can't pull SQLAlchemy 2.1 (which removed ``__all__``).
+    """
+    warnings: List[str] = []
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.lower().endswith("requirements.txt"):
+            continue
+        lines = _file_field(entry, "content").splitlines()
+        if any(re.match(r"\s*sqlalchemy\s*(?:[<>=~!])", line, re.I) for line in lines):
+            continue
+        fs2 = any(
+            re.search(r"flask[-_]sqlalchemy\s*==\s*2\.", line, re.I) for line in lines
+        )
+        pin = "SQLAlchemy>=1.4,<2" if fs2 else "SQLAlchemy>=2.0,<2.1"
+        content = _file_field(entry, "content")
+        if content and not content.endswith("\n"):
+            content += "\n"
+        _set_content(entry, content + pin + "\n")
+        warnings.append(f"{path}: added compatible {pin}.")
+    return warnings
+
+
 def sanitize_known_bad_packages(files: list) -> List[str]:
     """BUG.123: deterministic fixes for packages known to be unresolvable.
 
@@ -339,11 +367,13 @@ def sanitize_known_bad_packages(files: list) -> List[str]:
             if replacement is None and key not in _KNOWN_BAD_PACKAGES:
                 out.append(line)
                 continue
-            changed = True
             if replacement:
                 out.append(replacement)
-                warnings.append(f"{path}: replaced {key} with {replacement}.")
+                if replacement.lower() != line.strip().lower():
+                    changed = True
+                    warnings.append(f"{path}: replaced {key} with {replacement}.")
             else:
+                changed = True
                 warnings.append(
                     f"{path}: removed hallucinated package {key} "
                     "(use the standard library instead)."
