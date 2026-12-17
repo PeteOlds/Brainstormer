@@ -149,10 +149,20 @@ def _spec_from_build_version(version_row, target, idea_ref):
     start_command = out.get("start_command") or runtime.get("start_command")
     inferred_port = runtime.get("port")
     runbook = out.get("runbook") if isinstance(out.get("runbook"), dict) else None
+    # BUG.137: in-place repair can write a requirements.txt into a build
+    # that was originally stored without one. Its runbook then has no pip
+    # step, so verification installs nothing and the new dependency is
+    # never seen. Re-derive whenever the repo now has a manifest but the
+    # stored runbook has no pip step.
+    repo_has_requirements = any(
+        str((f or {}).get("path") or "").lower().endswith("requirements.txt")
+        for f in repo_files
+    )
     needs_repair = (
         runbook is None
         or not (runbook or {}).get("workdir_container")
         or not _runbook_entry_exists(runbook, host_root)
+        or (repo_has_requirements and not (runbook or {}).get("pip_argv"))
     )
     fresh = None
     if needs_repair:

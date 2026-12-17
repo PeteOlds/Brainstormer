@@ -13,7 +13,9 @@ from pathlib import Path
 from typing import List, Tuple
 
 from app.services.build_dependencies import (
+    add_missing_import_packages,
     ensure_sqlalchemy_compat,
+    missing_imports,
     repair_requirements,
     repair_sqlalchemy_config,
     sanitize_known_bad_packages,
@@ -25,7 +27,9 @@ def repair_written_build(build_root: str) -> Tuple[List[str], List[str]]:
 
     Reads requirements*.txt and *.py files at the repository root and
     one level down (src/, backend/); applies exactly the same
-    deterministic repairs used on generated manifests.
+    deterministic repairs used on generated manifests. BUG.137: also
+    adds known packages for imports the model used but forgot to list
+    (IDEA-4794's ``flask_cors``), creating requirements.txt when absent.
     """
     root = Path(build_root)
     if not root.is_dir():
@@ -44,26 +48,69 @@ def repair_written_build(build_root: str) -> Tuple[List[str], List[str]]:
             if path.is_file()
         }
     )
+    entries = [
+        {
+            "path": str(path.relative_to(root)),
+            "content": path.read_text(encoding="utf-8", errors="replace"),
+        }
+        for path in candidates
+    ]
+    before = {entry["path"]: entry["content"] for entry in entries}
+
     warnings: List[str] = []
     written: List[str] = []
-    for path in candidates:
-        original = path.read_text(encoding="utf-8", errors="replace")
-        content = original
-        if path.name.lower().startswith("requirements") and path.suffix == ".txt":
+
+    # BUG.137: scope dependency fixes to the folder the app actually runs
+    # from. Many builds keep the app in backend/ while the repo root also
+    # holds a stale requirements file — adding there leaves the real
+    # setup step (run from backend/) without the package (IDEA-4794).
+    app_prefix = (
+        "backend"
+        if any(p.startswith("backend/") and p.endswith(".py") for p in before)
+        else ""
+    )
+    scoped = [
+        entry
+        for entry in entries
+        if not app_prefix or entry["path"].startswith(app_prefix + "/")
+    ]
+    known_missing = [m for m in missing_imports(scoped) if m[1]]
+    if known_missing and not any(
+        entry["path"].lower().endswith("requirements.txt") for entry in scoped
+    ):
+        rel = f"{app_prefix}/requirements.txt" if app_prefix else "requirements.txt"
+        synthetic = {"path": rel, "content": ""}
+        scoped.insert(0, synthetic)
+        entries.append(synthetic)
+    added = add_missing_import_packages(scoped)
+    if added:
+        for entry in entries:
+            if entry["path"].lower().endswith("requirements.txt") and entry[
+                "content"
+            ] != before.get(entry["path"]):
+                warnings.append(
+                    f"{entry['path']}: added {', '.join(added)} "
+                    "for imports used by the app."
+                )
+                break
+
+    for entry in entries:
+        path = root / entry["path"]
+        content = entry["content"]
+        if entry["path"].lower().endswith("requirements.txt"):
             content, pin_warnings = repair_requirements(content)
-            entry = {"path": str(path.relative_to(root)), "content": content}
-            pkg_warnings = sanitize_known_bad_packages([entry])
-            content = entry["content"]
+            entry["content"] = content
             warnings.extend(pin_warnings)
-            warnings.extend(pkg_warnings)
+            sanitize_known_bad_packages([entry])
+            content = entry["content"]
             warnings.extend(ensure_sqlalchemy_compat([entry]))
             content = entry["content"]
-        if path.suffix == ".py":
-            entry = {"path": str(path.relative_to(root)), "content": content}
+        if entry["path"].endswith(".py"):
             config_warnings = repair_sqlalchemy_config([entry])
             content = entry["content"]
             warnings.extend(config_warnings)
-        if content != original:
+        if content != before.get(entry["path"]):
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
-            written.append(str(path.relative_to(root)))
+            written.append(entry["path"])
     return warnings, written

@@ -1738,6 +1738,43 @@ class TestManagedApps:
 
         assert spec["open_url"] == f"http://{_host_network_ip()}:8001"
 
+    def test_spec_installs_requirements_added_after_write(self, tmp_path):
+        """BUG.137: a repair-created requirements.txt needs a pip step even
+        when the stored runbook was derived from a manifest without one."""
+        from types import SimpleNamespace
+
+        from app.routes.instances import _spec_from_build_version
+
+        (tmp_path / "backend" / "src").mkdir(parents=True)
+        (tmp_path / "backend" / "src" / "app.py").write_text(
+            "from flask_cors import CORS\n"
+        )
+        (tmp_path / "backend" / "requirements.txt").write_text("Flask-Cors\n")
+        row = SimpleNamespace(
+            result_data={
+                "written": True,
+                "target_path": str(tmp_path),
+                "target_host_path": str(tmp_path),
+                "start_command": "python3 src/app.py",
+                "app_url": "http://localhost:8001",
+                "port": 8001,
+                "runbook": {
+                    "workdir": str(tmp_path / "backend"),
+                    "workdir_container": str(tmp_path / "backend"),
+                    "run_argv": ["python3", "src/app.py"],
+                    "setup_argv": [],
+                    "pip_argv": [],
+                    "run": f'cd "{tmp_path}/backend" && python3 src/app.py',
+                },
+                "files": [{"path": "backend/src/app.py", "content": "x"}],
+            }
+        )
+        spec, _display, err = _spec_from_build_version(
+            row, SimpleNamespace(path=str(tmp_path)), "IDEA-4794"
+        )
+        assert err is None
+        assert spec["pip_argv"], "repair-added requirements must be installed"
+
     def test_spec_rederives_command_for_legacy_row(self, tmp_path):
         """Rows written before entry-point inference still become runnable."""
         from types import SimpleNamespace

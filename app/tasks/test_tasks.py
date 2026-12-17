@@ -21,7 +21,7 @@ logger = structlog.get_logger()
 # Bumped when matching/execution behaviour changes, stamped into every
 # run message (BUG.113): a run executed by a stale worker is obvious in
 # the UI instead of looking like the new code failed.
-RUNNER_VERSION = "2"
+RUNNER_VERSION = "3"
 
 
 def _now():
@@ -33,7 +33,15 @@ def _is_runnable(row) -> bool:
     return "test suite passes" in name or "generated test suite" in name
 
 
-def _build_env(venv_python):
+def _build_env(venv_python: str | None, workdir: str | None = None) -> dict[str, str]:
+    """Environment for verification steps and the smoke app.
+
+    BUG.136: a generated test run inherits the worker's DATABASE_URL
+    (Brainstormer's own Postgres). Generated apps default to SQLite, so
+    they then crash on a missing psycopg2 and every HTTP check reports
+    "app not ready". Mirror the supervised runner: point DATABASE_URL at
+    a local SQLite file unless the build spec overrides it.
+    """
     env = dict(os.environ)
     env["PATH"] = (
         (os.path.dirname(venv_python) if venv_python else "")
@@ -41,7 +49,24 @@ def _build_env(venv_python):
         + env.get("PATH", "")
     )
     env["CI"] = "1"
+    if workdir:
+        env["DATABASE_URL"] = f"sqlite:///{workdir}/app.db"
+    else:
+        env.pop("DATABASE_URL", None)
     return env
+
+
+def _reset_rows(rows: list) -> None:
+    """Re-arm checks for a new run (BUG.139).
+
+    Without this, a second Run keeps the first run's PASS/FAIL/SKIP —
+    even after a fix or a new automation path is deployed — so the Test
+    tab can never show that anything changed.
+    """
+    for row in rows or []:
+        row.status = TestStatus.NOT_RUN
+        row.last_run_output = None
+    db.session.commit()
 
 
 def _skip_unrun(idea, message):
@@ -51,6 +76,10 @@ def _skip_unrun(idea, message):
     ).all():
         _update_row(row, TestStatus.SKIPPED, message)
 
+
+# A valid 1x1 JPEG, bundled so upload smoke checks never depend on Pillow
+# being installed in the worker container.
+_SMOKE_JPEG_B64 = "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwcJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AmAA//9k="  # noqa: E501
 
 _API_CHECK_RE = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE)\s+(/[^\s\"')\]]*)", re.I)
 _EXPECTED_STATUS_RE = re.compile(
@@ -71,12 +100,24 @@ def _parse_api_check(name, description=""):
     """
     text = f"{name or ''} {description or ''}"
     match = _API_CHECK_RE.search(text)
-    if not match:
-        return None
-    method = match.group(1).upper()
-    path = match.group(2).rstrip(".,;:")
+    if match:
+        method, path = match.group(1).upper(), match.group(2)
+    else:
+        # BUG.135: generated e2e checks often split verb and path across
+        # the name and description — e.g. IDEA-11334's "UI: Add Policy -
+        # Successful POST" with "navigates to /policies ... a 201 Created
+        # response". Pair the first verb with the first path instead of
+        # skipping the check as "no automated command".
+        verb = re.search(r"\b(GET|POST|PUT|PATCH|DELETE)\b", text, re.I)
+        route = re.search(r"/[A-Za-z0-9_./{}<>:-]+", text)
+        if not verb or not route:
+            return None
+        method, path = verb.group(1).upper(), route.group(0)
+    path = path.rstrip(".,;:")
     path = re.sub(r"<[^>]+>|\{[^}]+\}|:[A-Za-z_]\w*", "1", path)
-    expected_match = _EXPECTED_STATUS_RE.search(text)
+    expected_match = _EXPECTED_STATUS_RE.search(text) or re.search(
+        r"\b([1-5]\d\d)\s+(?:Created|OK|Accepted|response|status)\b", text, re.I
+    )
     expected = int(expected_match.group(1)) if expected_match else None
     return method, path, expected
 
@@ -103,6 +144,32 @@ def _execute_api_check(app_url, method, path, expected=None):
         ok = status < 500
         evidence = f"{method} {path} -> {status}"
     return ok, evidence
+
+
+def _upload_form_actions(files: list) -> list[str]:
+    """Paths of multipart upload forms in the generated app (BUG.138).
+
+    A form that submits to an endpoint the app never defined is the
+    classic "File Not Found" report (IDEA-3553). The checklist may not
+    mention upload at all, so derive the endpoint from source and probe
+    it regardless of the generated test rows.
+    """
+    actions: list[str] = []
+    for entry in files or []:
+        if not isinstance(entry, dict):
+            continue
+        content = str(entry.get("content") or "")
+        for match in re.finditer(r"<form\b[^>]*>", content, re.I | re.S):
+            tag = match.group(0)
+            if "multipart/form-data" not in tag.lower():
+                continue
+            action = re.search(r"action\s*=\s*['\"]([^'\"]+)['\"]", tag, re.I)
+            if not action:
+                continue
+            path = action.group(1).split("?", 1)[0].split("#", 1)[0]
+            if path.startswith("/") and path not in actions:
+                actions.append(path)
+    return actions
 
 
 def _find_row(idea, predicate):
@@ -314,7 +381,12 @@ def run_idea_tests(
         if os.path.isfile(cand):
             venv_python = cand
     has_node = os.path.exists(os.path.join(workdir, "package.json"))
-    env = _build_env(venv_python)
+    env = _build_env(venv_python, workdir)
+    # An explicit runbook/spec env wins over the SQLite default.
+    if isinstance(spec.get("env"), dict):
+        for key, value in spec["env"].items():
+            if isinstance(key, str) and isinstance(value, str):
+                env[key] = value
 
     run.progress = 5
     run.message = "Starting verification pipeline…"
@@ -326,6 +398,11 @@ def run_idea_tests(
     selected = [by_id[i] for i in (selected_test_ids or []) if i in by_id]
     if not selected:
         selected = list(rows)
+
+    # BUG.139: a re-run must re-evaluate its checks. Without this reset,
+    # rows keep the previous run's PASS/FAIL/SKIP, so fixing a bug or
+    # deploying better automation never changes what the Test tab shows.
+    _reset_rows(selected)
 
     # Helper to decide if a row should be automated.
     def _name(r):
@@ -760,6 +837,7 @@ def run_idea_tests(
                 if (
                     "ui:" in low
                     or "main screen" in low
+                    or "opens in a browser" in low
                     or "app responds at its url" in low
                     or "app starts from" in low
                 ):
@@ -769,55 +847,94 @@ def run_idea_tests(
                         f"Automated smoke check passed: GET {app_url} responded.",
                     )
 
-        # Try an actual image upload to verify the upload endpoint.
+        # BUG.138: actually submit every upload form the generated app
+        # renders. IDEA-11334's home page posted to /upload, which the app
+        # never defined; the checklist had no upload row, so the runner
+        # skipped the flow and the "File Not Found" bug shipped. Derive
+        # the endpoint from source (fall back to /upload when a generated
+        # check mentions it) and require a 2xx — a 404 is a failure.
+        from app.models.idea_test import TestType
+
+        build_files = (build.result_data or {}).get("files") or []
+        try:
+            from app.services.build_service import existing_repo_files
+
+            repo_files = existing_repo_files(workdir)
+        except Exception:  # noqa: BLE001
+            repo_files = []
+        # The stored manifest can be incremental — read the repo as well,
+        # or the form the user actually sees is invisible to the runner.
+        upload_paths = _upload_form_actions(list(build_files) + list(repo_files))
         upload_row = _find_row(idea, lambda n: "upload" in n)
-        if upload_row is not None and ready:
+        if not upload_paths and upload_row is not None:
+            upload_paths = ["/upload"]
+        for upload_path in upload_paths[:3]:
+            row = _find_row(
+                idea,
+                lambda n, p=upload_path: "upload" in n and p in n,
+            ) or _find_row(idea, lambda n: "upload" in n)
+            if row is None:
+                row = IdeaTest(
+                    idea_id=idea.id,
+                    instance_id=idea.instance_id,
+                    name=f"Upload form endpoint POST {upload_path}",
+                    description=(
+                        f"Submit a small image to {upload_path} as the app's "
+                        "upload form does. Expect a 2xx and a stored file."
+                    ),
+                    test_type=TestType.INTEGRATION,
+                    status=TestStatus.NOT_RUN,
+                    source="build",
+                )
+                db.session.add(row)
+                db.session.commit()
+            if not ready:
+                _update_row(
+                    row,
+                    TestStatus.FAILED,
+                    f"POST {upload_path} -> app not ready",
+                )
+                continue
             try:
-                import io as _io
+                import base64 as _base64
 
-                # Build a tiny valid JPEG in memory.
+                img_bytes = _base64.b64decode(_SMOKE_JPEG_B64)
+                boundary = "----brainstormer-smoke"
+                body = (
+                    (
+                        f"--{boundary}\r\n"
+                        f'Content-Disposition: form-data; name="image"; '
+                        'filename="smoke.jpg"\r\n'
+                        "Content-Type: image/jpeg\r\n\r\n"
+                    ).encode()
+                    + img_bytes
+                    + f"\r\n--{boundary}--\r\n".encode()
+                )
+                req = urllib.request.Request(
+                    app_url.rstrip("/") + upload_path, data=body, method="POST"
+                )
+                req.add_header(
+                    "Content-Type", f"multipart/form-data; boundary={boundary}"
+                )
+                status = None
                 try:
-                    from PIL import Image as _PILImage
-
-                    buf = _io.BytesIO()
-                    _PILImage.new("RGB", (4, 4), "red").save(buf, format="JPEG")
-                    img_bytes = buf.getvalue()
+                    # URL is the supervised app on localhost.
+                    with urllib.request.urlopen(req, timeout=10) as res:  # nosec B310
+                        status = res.status
+                except urllib.error.HTTPError as e:
+                    status = e.code
                 except Exception:  # noqa: BLE001
-                    img_bytes = b""
-                if img_bytes:
-                    boundary = "----brainstormer-smoke"
-                    body = (
-                        (
-                            f"--{boundary}\r\n"
-                            f'Content-Disposition: form-data; name="image"; filename="smoke.jpg"\r\n'
-                            f"Content-Type: image/jpeg\r\n\r\n"
-                        ).encode()
-                        + img_bytes
-                        + f"\r\n--{boundary}--\r\n".encode()
-                    )
-                    req = urllib.request.Request(
-                        app_url.rstrip("/") + "/upload", data=body, method="POST"
-                    )
-                    req.add_header(
-                        "Content-Type", f"multipart/form-data; boundary={boundary}"
-                    )
-                    try:
-                        # URL is the supervised app on localhost.
-                        with urllib.request.urlopen(
-                            req, timeout=10
-                        ) as res:  # nosec B310
-                            ok = 200 <= res.status < 300
-                    except urllib.error.HTTPError as e:
-                        ok = e.code < 500
-                    except Exception:  # noqa: BLE001
-                        ok = False
-                    _update_row(
-                        upload_row,
-                        TestStatus.PASSED if ok else TestStatus.FAILED,
-                        f"POST /upload -> {'ok' if ok else 'failed'}",
-                    )
+                    status = None
+                ok = status is not None and 200 <= status < 300
+                detail = status if status is not None else "request failed"
+                _update_row(
+                    row,
+                    TestStatus.PASSED if ok else TestStatus.FAILED,
+                    f"POST {upload_path} -> {detail}"
+                    + ("" if ok else " (expected 2xx)"),
+                )
             except Exception as exc:  # noqa: BLE001
-                _update_row(upload_row, TestStatus.FAILED, str(exc))
+                _update_row(row, TestStatus.FAILED, str(exc))
 
     finally:
         if app_proc is not None:
