@@ -149,7 +149,9 @@ def _execute_api_check(app_url, method, path, expected=None):
             ok = status == expected
             evidence = f"{method} {path} -> {status} (expected {expected})"
     else:
-        ok = status < 500
+        # BUG.152: a check with no named status still describes a working
+        # endpoint — a 404/400 must fail, not pass as "under 500".
+        ok = 200 <= status < 400
         evidence = f"{method} {path} -> {status}"
     return ok, evidence
 

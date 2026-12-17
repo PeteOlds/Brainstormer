@@ -424,3 +424,30 @@ def test_execute_api_check_post_accepts_201_for_200_expectation():
         )
     assert ok is True
     assert "expected 2xx" in evidence
+
+
+def test_execute_api_check_without_expected_status_requires_success():
+    """BUG.152: a 404 on a named endpoint must not pass."""
+
+    def _resp(code):
+        class _R:
+            status = code
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        return _R()
+
+    with patch("urllib.request.urlopen", return_value=_resp(404)):
+        ok, _evidence = test_tasks._execute_api_check(
+            "http://127.0.0.1:8001", "GET", "/tokens"
+        )
+    assert ok is False
+    with patch("urllib.request.urlopen", return_value=_resp(200)):
+        ok, _evidence = test_tasks._execute_api_check(
+            "http://127.0.0.1:8001", "GET", "/tokens"
+        )
+    assert ok is True
