@@ -165,3 +165,32 @@ def test_repair_written_build_adds_create_all_and_to_dict(tmp_path):
     assert text.index("db.create_all()") < text.index("if __name__")
     assert any("to_dict" in w for w in warnings)
     assert repair_written_build(str(tmp_path))[1] == []
+
+
+def test_repair_moves_late_routes_before_main_block(tmp_path):
+    """BUG.149: IDEA-4794's injected / route sat after app.run(), so a
+    script-run app blocked before registering it (GET / 404)."""
+    (tmp_path / "app.py").write_text(
+        "from flask import Flask, jsonify\n"
+        "app = Flask(__name__)\n"
+        "@app.route('/api/sessions')\n"
+        "def sessions():\n"
+        "    return jsonify([])\n"
+        "if __name__ == '__main__':\n"
+        "    app.run(debug=True)\n"
+        "\n"
+        "os.makedirs('uploads', exist_ok=True)\n"
+        "@app.route('/')\n"
+        "def _brainstormer_home():\n"
+        '    return (\'<form action="/upload" method="POST" '
+        'enctype="multipart/form-data">\'\n'
+        '            \'<input type="file" name="image"></form>\')\n'
+    )
+    warnings, paths = repair_written_build(str(tmp_path))
+    text = (tmp_path / "app.py").read_text()
+    compile(text, "app.py", "exec")
+    assert text.index("@app.route('/')") < text.index("if __name__")
+    assert "@app.route('/upload', methods=['POST'])" in text
+    assert text.index("@app.route('/upload'") < text.index("if __name__")
+    assert any("after the main block" in w for w in warnings)
+    assert repair_written_build(str(tmp_path))[1] == []

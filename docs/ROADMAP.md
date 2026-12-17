@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.133.20 · **Date:** 2026-12-17 · **Branch:** `main`
+**Version:** 0.133.21 · **Date:** 2026-12-17 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -68,7 +68,7 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 
 | REQ.134 | planned | _(next REQ id — reserve)_ | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused. |
-| BUG.149 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
+| BUG.150 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
 ---
 
 ## Agentic-readiness design notes
@@ -246,6 +246,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **BUG.128** — Build preview with no runnable entry point fails with a precise reason fed into the retry loop. *(v0.133.11)*
 - **BUG.132** — Port validation is now mandatory on every Start: derive the real port from source/argv/spec, allocate a free one (Brainstormer itself owns 8000), rewrite source, argv, health/open URLs. *(v0.133.13)*
 - **BUG.133** — SQLAlchemy config repair replaces an existing defaultless assignment and dedupes duplicate assignments instead of appending a second line. *(v0.133.13)*
+- **BUG.149** — Late routes after `if __name__ == '__main__':` are moved before it; smoke readiness accepts any HTTP response (404 = app up); upload-form detection requires a file input. *(v0.133.21)*
 - **BUG.148** — Derived POST checks accept any 2xx (201 Created no longer flagged as a failure of an expected-200 check). *(v0.133.20)*
 - **BUG.146** — Generated Flask-SQLAlchemy apps get `db.create_all()` before the main block when models exist without it. *(v0.133.19)*
 - **BUG.147** — Model classes referenced via `.to_dict()` get a default column-based `to_dict()` method. *(v0.133.19)*

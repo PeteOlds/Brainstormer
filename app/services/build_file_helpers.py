@@ -107,6 +107,72 @@ def _flask_app_var(content: str) -> str:
 _MAIN_BLOCK_RE = re.compile(r"(?m)^if\s+__name__\s*==\s*['\"]__main__['\"]\s*:")
 
 
+def repair_late_code_after_main(content: str) -> tuple[str, str | None]:
+    """BUG.149: move top-level code found after ``if __name__ == '__main__':``
+    to before it.
+
+    Models sometimes append routes after the ``if __name__`` block, and
+    older Brainstormer builds injected the home/upload routes there too.
+    For script-run apps (``python app.py``) ``app.run()`` blocks at that
+    line, so those routes were never registered and every request 404ed.
+    """
+    if not isinstance(content, str):
+        return content, None
+    match = _MAIN_BLOCK_RE.search(content)
+    if not match:
+        return content, None
+    lines = content.splitlines()
+    # 1-based line number of the main block; find the end of its body
+    # (subsequent indented or blank lines) and any code after it.
+    start_index = content[: match.start()].count("\n")
+    block_end = start_index + 1
+    while block_end < len(lines) and (
+        lines[block_end].startswith((" ", "\t")) or not lines[block_end].strip()
+    ):
+        block_end += 1
+    late_lines = lines[block_end:]
+    while late_lines and not late_lines[-1].strip():
+        late_lines.pop()
+    if not any(line.strip() for line in late_lines):
+        return content, None
+    main_lines = lines[start_index:block_end]
+    head = lines[:start_index]
+    while head and not head[-1].strip():
+        head.pop()
+    fixed = (
+        "\n".join(head)
+        + "\n\n"
+        + "\n".join(late_lines)
+        + "\n\n"
+        + "\n".join(main_lines)
+        + "\n"
+    )
+    try:
+        compile(fixed, "app.py", "exec")
+    except SyntaxError:
+        return content, None
+    return fixed, "moved route definitions that sat after the main block."
+
+
+def repair_late_routes(files: list) -> list[str]:
+    """Apply ``repair_late_code_after_main`` across manifest entries."""
+    warnings: list[str] = []
+    for entry in files or []:
+        is_obj = hasattr(entry, "path")
+        path = str(entry.path if is_obj else entry.get("path") or "")
+        if not path.endswith(".py"):
+            continue
+        content = str(entry.content if is_obj else entry.get("content") or "")
+        fixed, warning = repair_late_code_after_main(content)
+        if warning:
+            if is_obj:
+                entry.content = fixed
+            else:
+                entry["content"] = fixed
+            warnings.append(f"{path}: {warning}")
+    return warnings
+
+
 def _append_before_main(content: str, snippet: str) -> str:
     """Insert ``snippet`` before an ``if __name__ == '__main__':`` block.
 

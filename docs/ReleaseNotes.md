@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.21 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.149 — Routes after `if __name__ == '__main__':` are moved before it; smoke readiness accepts any HTTP response.**
+  - **What changed:** in-place repair, preview and confirm-write now move top-level code that sits after the `if __name__ == '__main__':` block to before it. This includes Brainstormer's older injected `/` and `/upload` routes (IDEA-4794). The test runner's smoke readiness now treats any HTTP response (including 404) as "app is up" rather than requiring a 2xx on `/`, and upload-form detection requires an actual `type="file"` input so plain multipart text forms (IDEA-11437's skeleton form) are not submitted as image uploads.
+  - **Why:** for script-run apps (`python app.py`), `app.run()` blocks at the main block; any route defined after it is never registered, so IDEA-4794 returned 404 on `/` and every check reported "app not ready". Separately, requiring 2xx on `/` made an app with no root route look not ready for every check.
+  - **What you now see:** script-run apps register all their routes; a missing root page is reported as `GET / -> 404`, while API checks report their real statuses.
+  - **Migration/configuration:** none; repair runs on Re-verify.
+  - **Verification:** unit tests for moving late routes (compiled, idempotent), 404 readiness, and file-input filtering; full suite and live IDEA-4794 test run.
+
+---
+
 ## v0.133.20 — 2026-12-17
 
 ### Bug fixes
