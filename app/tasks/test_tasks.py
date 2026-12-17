@@ -138,8 +138,15 @@ def _execute_api_check(app_url, method, path, expected=None):
     except Exception:
         return False, f"{method} {path} -> request failed (app not responding)"
     if expected is not None:
-        ok = status == expected
-        evidence = f"{method} {path} -> {status} (expected {expected})"
+        # BUG.148: a create POST returning 201 Created (or 204) is a
+        # success — expecting exactly 200 flagged working endpoints as
+        # failed. Other explicit codes stay exact.
+        if expected == 200 and method in ("POST", "PUT", "PATCH"):
+            ok = 200 <= status < 300
+            evidence = f"{method} {path} -> {status} (expected 2xx)"
+        else:
+            ok = status == expected
+            evidence = f"{method} {path} -> {status} (expected {expected})"
     else:
         ok = status < 500
         evidence = f"{method} {path} -> {status}"

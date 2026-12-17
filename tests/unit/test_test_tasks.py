@@ -389,3 +389,23 @@ class TestSmokeCommand:
         test_tasks._smoke_command(["python", "app.py"], str(tmp_path), 35126)
         assert "port=35126" in source.read_text()
         assert "5000" not in source.read_text()
+
+
+def test_execute_api_check_post_accepts_201_for_200_expectation():
+    """BUG.148: derived POST checks expect a 2xx, not exactly 200."""
+
+    class _Resp:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    with patch("urllib.request.urlopen", return_value=_Resp()):
+        ok, evidence = test_tasks._execute_api_check(
+            "http://127.0.0.1:8001", "POST", "/policies", 200
+        )
+    assert ok is True
+    assert "expected 2xx" in evidence

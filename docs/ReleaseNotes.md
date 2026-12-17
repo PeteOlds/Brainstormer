@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.20 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.148 — Derived POST checks accept any 2xx response.**
+  - **What changed:** the deterministic POST check description now says "Expect a 2xx success response" instead of "Expect HTTP 200", and the executor treats an expected 200 on POST/PUT/PATCH as any 2xx. Explicit expectations (e.g. 201 Created) stay exact.
+  - **Why:** IDEA-11334's `POST /policies` correctly returned 201 Created, but the derived check expected 200 and reported a working endpoint as failed (`POST /policies -> 201 (expected 200)`).
+  - **What you now see:** create endpoints that return 201/204 pass their generated check; IDEA-11334's Test tab now shows 7 passed, 1 skipped (no generated test files).
+  - **Migration/configuration:** none.
+  - **Verification:** unit test that POST expected-200 accepts 201; live IDEA-11334 test run.
+
+---
+
 ## v0.133.19 — 2026-12-17
 
 ### Bug fixes
