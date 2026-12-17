@@ -353,15 +353,46 @@ def ensure_sqlalchemy_compat(files: list) -> List[str]:
         if not path.lower().endswith("requirements.txt"):
             continue
         lines = _file_field(entry, "content").splitlines()
+        # Flask-SQLAlchemy <3.1 reads sqlalchemy.__all__, removed in SQLAlchemy
+        # 2.x — bump old pins rather than downgrading SQLAlchemy.
+        old_fs = [
+            line
+            for line in lines
+            if re.search(r"flask[-_]sqlalchemy\s*==\s*(2\.|3\.0\.)", line, re.I)
+        ]
+        if old_fs:
+            lines = [
+                "Flask-SQLAlchemy>=3.1,<4" if line in old_fs else line for line in lines
+            ]
+            # Flask-SQLAlchemy 3.1 requires Flask >=2.2.5.
+            lines = [
+                (
+                    "Flask>=2.2.5,<3"
+                    if re.search(r"flask\s*==\s*2\.(?:0|1)\.", line, re.I)
+                    else line
+                )
+                for line in lines
+            ]
+            _set_content(entry, "\n".join(lines) + ("\n" if lines else ""))
+            warnings.append(f"{path}: upgraded Flask-SQLAlchemy to >=3.1,<4.")
+        if any(
+            re.search(r"flask[-_]sqlalchemy\s*>=\s*3\.1", line, re.I) for line in lines
+        ):
+            lines = [
+                (
+                    "Flask>=2.2.5,<3"
+                    if re.search(r"flask\s*==\s*2\.(?:0|1)\.", line, re.I)
+                    else line
+                )
+                for line in lines
+            ]
+            _set_content(entry, "\n".join(lines) + ("\n" if lines else ""))
         if any(re.match(r"\s*sqlalchemy\s*(?:[<>=~!])", line, re.I) for line in lines):
             continue
-        fs2 = any(
-            re.search(r"flask[-_]sqlalchemy\s*==\s*2\.", line, re.I) for line in lines
-        )
-        pin = "SQLAlchemy>=1.4,<2" if fs2 else "SQLAlchemy>=2.0,<2.1"
         content = _file_field(entry, "content")
         if content and not content.endswith("\n"):
             content += "\n"
+        pin = "SQLAlchemy>=2.0,<2.1"
         _set_content(entry, content + pin + "\n")
         warnings.append(f"{path}: added compatible {pin}.")
     return warnings
