@@ -152,14 +152,24 @@ def start_managed_app(self, app_id: str, run_id: str | None = None):
                         source_text,
                     )
                 )
-        argv = [
-            (
-                str(new_port)
-                if i > 0 and str(a) in ("--port", "-p")
-                else (f"--port={new_port}" if re.match(r"--port=\d+$", str(a)) else a)
-            )
-            for i, a in enumerate(spec.get("run_argv") or [])
-        ]
+        # BUG.144: `--port 5000` takes its value as the NEXT argument.
+        # The previous rewrite replaced the `--port` flag itself and left
+        # the old number behind (`flask run ... 5002 5000`).
+        argv: list = []
+        source_argv = list(spec.get("run_argv") or [])
+        index = 0
+        while index < len(source_argv):
+            item = source_argv[index]
+            text = str(item)
+            if text in ("--port", "-p") and index + 1 < len(source_argv):
+                argv.extend([text, str(new_port)])
+                index += 2
+                continue
+            if re.match(r"--port=\d+$", text):
+                argv.append(f"--port={new_port}")
+            else:
+                argv.append(item)
+            index += 1
         spec["run_argv"] = argv
         for key in ("health_url", "open_url"):
             if spec.get(key):

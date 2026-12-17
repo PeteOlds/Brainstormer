@@ -328,3 +328,44 @@ def test_stop_success_when_the_port_is_quiet(app, monkeypatch):
     assert row.state == "stopped"
     assert row.stopped_at is not None
     db.session.commit.assert_called_once()
+
+
+def test_start_rewrites_flask_cli_port_value(app, monkeypatch, tmp_path):
+    """BUG.144: `flask run --port 5000` must become `--port 5002`,
+    not `--port 5002 5000`."""
+    entry = tmp_path / "app.py"
+    entry.write_text("app.run(debug=True)\n")
+    row = _row(
+        workdir=str(tmp_path),
+        port=5000,
+        health_url="http://127.0.0.1:5000/",
+        spec={
+            "run_argv": [
+                "python3",
+                "-m",
+                "flask",
+                "--app",
+                "src.app",
+                "run",
+                "--host",
+                "0.0.0.0",
+                "--port",
+                "5000",
+            ],
+            "log_path": "/tmp/app.log",
+        },
+    )
+    runner = MagicMock()
+    runner.status.return_value = {"state": "stopped", "pid": None}
+    runner.start.return_value = {"pid": 7001, "pids": [7001]}
+    _patch_db(monkeypatch, row)
+    _patch_runner(monkeypatch, runner)
+    _patch_ports(monkeypatch, busy=True, new_port=5002)
+
+    with app.app_context():
+        supervision_tasks.start_managed_app.run("123e4567-e89b-12d3-a456-426614174000")
+
+    argv = row.spec["run_argv"]
+    assert argv[-2:] == ["--port", "5002"], argv
+    assert "5000" not in argv
+    assert row.spec["health_url"] == "http://127.0.0.1:5002/"
