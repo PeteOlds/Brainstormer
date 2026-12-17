@@ -326,3 +326,57 @@ def test_repair_duplicate_flask_assignment_keeps_first():
     assert "SECRET_KEY" in text
     assert warnings and "duplicate Flask app" in warnings[0]
     assert repair_duplicate_app_assignments(files) == []
+
+
+def test_repair_create_all_before_main_block():
+    """BUG.146: models without db.create_all() fail with no such table."""
+    from app.services.build_dependencies import repair_create_all
+
+    content = (
+        "from flask import Flask\nfrom flask_sqlalchemy import SQLAlchemy\n"
+        "app = Flask(__name__)\napp.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///a.db'\n"
+        "db = SQLAlchemy(app)\n\nclass Item(db.Model):\n"
+        "    id = db.Column(db.Integer, primary_key=True)\n\n"
+        "@app.route('/items')\ndef items():\n    return str(Item.query.all())\n\n"
+        "if __name__ == '__main__':\n    app.run(debug=True)\n"
+    )
+    files = [{"path": "app.py", "content": content}]
+    warnings = repair_create_all(files)
+    fixed = files[0]["content"]
+    compile(fixed, "app.py", "exec")
+    assert "with app.app_context():\n    db.create_all()" in fixed
+    assert fixed.index("db.create_all()") < fixed.index("if __name__")
+    assert warnings and "create_all" in warnings[0]
+    assert repair_create_all(files) == []
+
+
+def test_repair_model_to_dict_adds_method_to_model():
+    """BUG.147: routes call model.to_dict() with no method defined."""
+    from app.services.build_dependencies import repair_model_to_dict
+
+    content = (
+        "from flask import Flask, jsonify\n"
+        "from flask_sqlalchemy import SQLAlchemy\n"
+        "app = Flask(__name__)\ndb = SQLAlchemy(app)\n\n"
+        "class Policy(db.Model):\n"
+        "    id = db.Column(db.Integer, primary_key=True)\n"
+        "    code = db.Column(db.String(50))\n\n"
+        "@app.route('/policies')\n"
+        "def list_policies():\n"
+        "    return jsonify([p.to_dict() for p in Policy.query.all()])\n"
+    )
+    files = [{"path": "app.py", "content": content}]
+    warnings = repair_model_to_dict(files)
+    fixed = files[0]["content"]
+    compile(fixed, "app.py", "exec")
+    assert "    def to_dict(self):" in fixed
+    assert "self.__table__.columns" in fixed
+    assert warnings and "to_dict" in warnings[0]
+    assert repair_model_to_dict(files) == []
+
+
+def test_repair_model_to_dict_ignores_unreferenced_models():
+    from app.services.build_dependencies import repair_model_to_dict
+
+    files = [{"path": "app.py", "content": "class M(db.Model):\n    id = 1\n"}]
+    assert repair_model_to_dict(files) == []

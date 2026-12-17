@@ -551,8 +551,10 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     write_warnings = _ensure_requirements(manifest_files) or []
     # BUG.120: deterministic SQLAlchemy config-key repair before lint.
     from app.services.build_dependencies import (
+        repair_create_all,
         repair_create_engine_calls,
         repair_duplicate_app_assignments,
+        repair_model_to_dict,
         repair_sqlalchemy_config,
         sanitize_known_bad_packages,
     )
@@ -560,6 +562,8 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     write_warnings += repair_sqlalchemy_config(manifest_files)
     write_warnings += repair_create_engine_calls(manifest_files)
     write_warnings += repair_duplicate_app_assignments(manifest_files)
+    write_warnings += repair_create_all(manifest_files)
+    write_warnings += repair_model_to_dict(manifest_files)
     write_warnings += sanitize_known_bad_packages(manifest_files)
     # BUG.127: imports of files already in the target repo are local.
     # `context` merges on-disk repo files with this incremental preview.
@@ -1539,8 +1543,10 @@ def run_secondary_action(
                     )
                 # BUG.120: deterministic SQLAlchemy config-key repair.
                 from app.services.build_dependencies import (
+                    repair_create_all,
                     repair_create_engine_calls,
                     repair_duplicate_app_assignments,
+                    repair_model_to_dict,
                     repair_sqlalchemy_config,
                     sanitize_known_bad_packages,
                 )
@@ -1548,6 +1554,8 @@ def run_secondary_action(
                 warnings.extend(repair_sqlalchemy_config(draft.files))
                 warnings.extend(repair_create_engine_calls(draft.files))
                 warnings.extend(repair_duplicate_app_assignments(draft.files))
+                warnings.extend(repair_create_all(draft.files))
+                warnings.extend(repair_model_to_dict(draft.files))
                 warnings.extend(sanitize_known_bad_packages(draft.files))
                 draft.files = [
                     (

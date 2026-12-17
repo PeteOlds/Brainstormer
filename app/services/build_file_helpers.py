@@ -104,6 +104,27 @@ def _flask_app_var(content: str) -> str:
     return match.group(1) if match else "app"
 
 
+_MAIN_BLOCK_RE = re.compile(r"(?m)^if\s+__name__\s*==\s*['\"]__main__['\"]\s*:")
+
+
+def _append_before_main(content: str, snippet: str) -> str:
+    """Insert ``snippet`` before an ``if __name__ == '__main__':`` block.
+
+    Routes defined after ``app.run(...)`` never register for apps started
+    as a script, because ``app.run`` blocks at that line.
+    """
+    match = _MAIN_BLOCK_RE.search(content)
+    if not match:
+        return content.rstrip() + "\n" + snippet
+    return (
+        content[: match.start()].rstrip()
+        + "\n"
+        + snippet
+        + "\n"
+        + content[match.start() :]
+    )
+
+
 def repair_upload_route(content: str) -> tuple[str, str | None]:
     """Return (content, warning) adding a POST /upload handler when the
     page renders an upload form but the app defines no upload route."""
@@ -116,7 +137,7 @@ def repair_upload_route(content: str) -> tuple[str, str | None]:
     if "Flask(" not in content:
         return content, None
     app_var = _flask_app_var(content)
-    fixed = content.rstrip() + "\n" + _upload_route_snippet(app_var)
+    fixed = _append_before_main(content, _upload_route_snippet(app_var))
     return fixed, "added the missing POST /upload handler for the upload form."
 
 
@@ -148,7 +169,7 @@ def _inject_root_route(files: list) -> None:
             app_var = m.group(1)
         if "Flask(" in content:
             snippet = (
-                f"\n\n@{app_var}.route('/')\n"
+                f"\n@{app_var}.route('/')\n"
                 "def _brainstormer_home():\n" + _HOME_FORM_SNIPPET
             )
             if not _UPLOAD_ROUTE_RE.search(content):
@@ -157,11 +178,11 @@ def _inject_root_route(files: list) -> None:
             # FastAPI file uploads need python-multipart; keep the home
             # page simple so the injected route cannot break boot.
             snippet = (
-                f"\n\n@{app_var}.get('/')\n"
+                f"\n@{app_var}.get('/')\n"
                 "def _brainstormer_home():\n"
                 "    return '<h1>App is running</h1>'\n"
             )
-        entry["content"] = content.rstrip() + "\n" + snippet
+        entry["content"] = _append_before_main(content, snippet)
 
 
 def _ensure_requirements(files: list) -> list[str]:
