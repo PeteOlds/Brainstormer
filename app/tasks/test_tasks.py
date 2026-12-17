@@ -199,7 +199,17 @@ def _sample_payload(
     fields the handler accesses and send plausible values. Checks that
     explicitly test missing/invalid input still send ``{}``.
     """
-    if _NEGATIVE_CHECK_RE.search(f"{name or ''} {description or ''}"):
+    negative = bool(_NEGATIVE_CHECK_RE.search(name or ""))
+    desc = description or ""
+    if not negative and _NEGATIVE_CHECK_RE.search(desc):
+        # A derived positive check ends "…and a clear error for a missing
+        # field"; only a check expecting 400/422 (and no success code) is
+        # actually a negative-input test.
+        negative = bool(
+            re.search(r"\b(400|422)\b", desc)
+            and not re.search(r"\b(2\d\d|Created|OK|success)\b", desc, re.I)
+        )
+    if negative:
         return {}
     fields = _route_fields(files, method, path)
     return {field: _sample_value(field) for field in fields[:10]}

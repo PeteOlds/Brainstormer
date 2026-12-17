@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.26 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.154 — Positive POST checks get their sample payload even when the boilerplate mentions a missing field.**
+  - **What changed:** sample-payload negative detection now checks the check's name first; a description only marks it negative when it expects 400/422 and contains no success status. The derived POST check's trailing "…and a clear error for a missing field" no longer suppresses the sample body.
+  - **Why:** IDEA-11437's `POST /skeletons returns a valid response` still sent `{}` and got 400, while the explicit "Valid Description" check sent the sample payload.
+  - **What you now see:** positive create checks send valid data; only explicit negative checks (by name, or expecting 400/422) send `{}`.
+  - **Migration/configuration:** none.
+  - **Verification:** unit test for the derived positive description; full suite and IDEA-11437 test re-run.
+
+---
+
 ## v0.133.25 — 2026-12-17
 
 ### Bug fixes

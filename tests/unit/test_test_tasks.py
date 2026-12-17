@@ -537,3 +537,30 @@ def test_execute_api_check_get_appends_query_parameters():
         )
     assert ok is True
     assert "start_time=2026-01-01T00" in seen["url"]
+
+
+def test_sample_payload_ignores_missing_field_clause_in_positive_check():
+    """BUG.154: derived positive POST check mentions a missing-field error
+    but still expects success and needs a valid sample body."""
+    files = [
+        {
+            "path": "src/app.py",
+            "content": (
+                "@app.route('/skeletons', methods=['POST'])\n"
+                "def create_new_skeleton():\n"
+                "    data = request.get_json()\n"
+                "    description = data.get('description')\n"
+                "    return jsonify({}), 201\n"
+            ),
+        }
+    ]
+    payload = test_tasks._sample_payload(
+        files,
+        "POST",
+        "/skeletons",
+        "POST /skeletons returns a valid response",
+        "Send a valid request to POST /skeletons (use the same fields the UI "
+        "submits). Expect a 2xx success response and the documented JSON/HTML "
+        "— and a clear error for a missing field.",
+    )
+    assert payload == {"description": "sample"}
