@@ -292,3 +292,129 @@ def test_start_validates_and_rewrites_conflicting_port(celery_app, tmp_path):
         assert "port=8001" in source.read_text()
         assert "8001" in (app_row.health_url or "")
         assert "in use" in (app_row.spec or {}).get("port_note", "").lower()
+
+
+def test_start_with_stored_busy_port_moves_instead_of_failing(celery_app, tmp_path):
+    """BUG.143: a stopped app whose recorded port is busy must be moved
+    to a free port, not failed by a stale early conflict check."""
+    from app.tasks.supervision_tasks import start_managed_app
+
+    source = tmp_path / "app.py"
+    source.write_text("app.run(host='0.0.0.0', port=5000)\n")
+    spec = {
+        "workdir": str(tmp_path),
+        "run_argv": ["python3", str(source)],
+        "health_url": "http://127.0.0.1:5000/",
+        "open_url": "http://127.0.0.1:5000/",
+        "log_path": str(tmp_path / "app.log"),
+    }
+    idea_id, _target_id = _written_build(celery_app)
+    with celery_app.app_context():
+        from app.extensions import db
+        from app.models import Idea, ManagedApp
+
+        app_row = ManagedApp(
+            instance_id=db.session.get(Idea, idea_id).instance_id,
+            idea_id=idea_id,
+            state="stopped",
+            port=5000,
+            spec=spec,
+            health_url=spec["health_url"],
+            open_url=spec["open_url"],
+        )
+        db.session.add(app_row)
+        db.session.commit()
+        with (
+            patch("app.services.build_service.port_in_use", return_value=True),
+            patch(
+                "app.services.build_service.allocate_port",
+                return_value=(5001, True),
+            ),
+            patch("app.services.runner.get_runner") as get_runner,
+        ):
+            get_runner.return_value.status.return_value = {
+                "state": "stopped",
+                "pid": None,
+            }
+            get_runner.return_value.start.return_value = {
+                "pid": 9191,
+                "pids": [9191],
+            }
+            start_managed_app.run(str(app_row.id), None)
+        db.session.expire_all()
+        app_row = ManagedApp.query.filter_by(idea_id=idea_id).first()
+        assert app_row.state == "running"
+        assert app_row.port == 5001
+        assert "port=5001" in source.read_text()
+        assert "5001" in (app_row.health_url or "")
+
+
+def test_verification_not_healthy_when_managed_app_failed(celery_app, tmp_path):
+    """BUG.143: another app answering the same URL must not mark this one healthy."""
+    from app.tasks.supervision_tasks import verify_build
+
+    idea_id, target_id = _written_build(celery_app)
+    with celery_app.app_context():
+        from app.extensions import db
+        from app.models import Idea, ManagedApp, SecondaryActionResult
+
+        app_row = ManagedApp(
+            instance_id=db.session.get(Idea, idea_id).instance_id,
+            idea_id=idea_id,
+            state="stopped",
+            port=5000,
+            health_url="http://127.0.0.1:5000/",
+            open_url="http://127.0.0.1:5000/",
+        )
+        db.session.add(app_row)
+        db.session.commit()
+        build = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="BUILD_CODE", is_current=True
+        ).first()
+        build.result_data = {
+            **(build.result_data or {}),
+            "port": 5000,
+            "app_url": "http://127.0.0.1:5000",
+        }
+        db.session.commit()
+        with (
+            patch("app.services.runner.poll_health", return_value=True),
+            patch(
+                "app.services.instance_helpers._spec_from_build_version",
+                return_value=(
+                    {
+                        "workdir": str(tmp_path),
+                        "run_argv": ["python3", str(tmp_path / "app.py")],
+                        "health_url": "http://127.0.0.1:5000/",
+                        "open_url": "http://127.0.0.1:5000/",
+                        "log_path": str(tmp_path / "app.log"),
+                    },
+                    "python3 app.py",
+                    None,
+                ),
+            ),
+            patch(
+                "app.tasks.supervision_tasks.start_managed_app.run",
+                side_effect=lambda app_id, run_id: _fail_row(app_id),
+            ),
+            patch("app.tasks.supervision_tasks._maybe_queue_boot_repair"),
+        ):
+            assert verify_build.run(idea_id, target_id) == "failed"
+        db.session.expire_all()
+        build = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="BUILD_CODE", is_current=True
+        ).first()
+        assert ((build.result_data or {}).get("verification") or {}).get(
+            "state"
+        ) == "failed"
+
+
+def _fail_row(app_id):
+    from app.extensions import db
+    from app.models import ManagedApp
+
+    row = db.session.get(ManagedApp, __import__("uuid").UUID(str(app_id)))
+    if row is not None:
+        row.state = "failed"
+        row.last_error = "The app exited immediately."
+        db.session.commit()

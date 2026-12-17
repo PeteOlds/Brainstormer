@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.133.15 · **Date:** 2026-12-17 · **Branch:** `main`
+**Version:** 0.133.16 · **Date:** 2026-12-17 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -68,7 +68,7 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 
 | REQ.134 | planned | _(next REQ id — reserve)_ | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused. |
-| BUG.143 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
+| BUG.144 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
 ---
 
 ## Agentic-readiness design notes
@@ -246,6 +246,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **BUG.128** — Build preview with no runnable entry point fails with a precise reason fed into the retry loop. *(v0.133.11)*
 - **BUG.132** — Port validation is now mandatory on every Start: derive the real port from source/argv/spec, allocate a free one (Brainstormer itself owns 8000), rewrite source, argv, health/open URLs. *(v0.133.13)*
 - **BUG.133** — SQLAlchemy config repair replaces an existing defaultless assignment and dedupes duplicate assignments instead of appending a second line. *(v0.133.13)*
+- **BUG.143** — Busy port on Start now relocates the app (old early conflict check failed before the preflight could run), and verification requires the managed app to be running instead of trusting any 200 on the URL. *(v0.133.16)*
 - **BUG.140** — Injected root route now includes a working `POST /upload` handler (plus in-place repair for written apps), fixing the 404 on the upload form Brainstormer itself adds. *(v0.133.15)*
 - **BUG.141** — Bare `create_engine()` without a URL is given the local SQLite default URL. *(v0.133.15)*
 - **BUG.142** — Duplicate `app = Flask(__name__)` re-assignments are removed so earlier config (SQLAlchemy URI) survives. *(v0.133.15)*
