@@ -464,9 +464,12 @@ def repair_init_db_call(files: list) -> List[str]:
             def_match = re.search(r"(?m)^def\s+" + name + r"\s*\(\s*\)\s*:", content)
             if not def_match:
                 continue
-            if len(re.findall(r"\b" + name + r"\b", content)) > 1:
-                continue
             main_start = _main_block_start(content)
+            # BUG.158: a call inside the main block never runs under
+            # `flask run`, so only calls before the main block count.
+            module_level = content[:main_start] if main_start is not None else content
+            if len(re.findall(r"\b" + name + r"\b", module_level)) > 1:
+                continue
             if main_start is not None:
                 fixed = (
                     content[:main_start].rstrip()
