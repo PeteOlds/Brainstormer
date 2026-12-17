@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.30 — 2026-12-18
+
+### Bug fixes
+
+- **BUG.158 — The `init_db()` repair now treats a main-block-only call as unused.**
+  - **What changed:** `repair_init_db_call` now counts references only before `if __name__ == '__main__':`. If the only call to `init_db()` sits inside the main block (never run under `flask run`), a module-level `init_db()` call is inserted before the block.
+  - **Why:** IDEA-11233 had `init_db()` under the main block, so the v0.133.29 repair saw it as "already called" and skipped it; `flask run` still started with `no such table: vulnerability_scans`.
+  - **What you now see:** Re-verify adds the module-level `init_db()` call; IDEA-11233's `POST/GET /api/vulnerabilities` work (200/201).
+  - **Migration/configuration:** none; repair runs on Re-verify.
+  - **Verification:** unit test for a main-block-only call; live IDEA-11233 Re-verify and test re-run.
+
+---
+
 ## v0.133.29 — 2026-12-18
 
 ### Bug fixes

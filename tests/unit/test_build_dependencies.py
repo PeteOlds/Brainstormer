@@ -533,3 +533,26 @@ def test_repair_create_all_skips_models_only_module():
     files = [{"path": "src/models.py", "content": content}]
     assert repair_create_all(files) == []
     assert "app_context" not in files[0]["content"]
+
+
+def test_repair_init_db_call_moves_past_main_only_call():
+    """BUG.158: init_db() called only inside the main block never runs
+    under flask run (IDEA-11233)."""
+    from app.services.build_dependencies import repair_init_db_call
+
+    content = (
+        "from flask import Flask\napp = Flask(__name__)\n\n"
+        "def init_db():\n"
+        "    pass\n\n"
+        "if __name__ == '__main__':\n"
+        "    init_db()\n"
+        "    app.run(debug=True)\n"
+    )
+    files = [{"path": "src/app.py", "content": content}]
+    warnings = repair_init_db_call(files)
+    fixed = files[0]["content"]
+    compile(fixed, "src/app.py", "exec")
+    before_main = fixed[: fixed.index("if __name__")]
+    assert [line.strip() for line in before_main.splitlines()].count("init_db()") == 1
+    assert warnings and "init_db()" in warnings[0]
+    assert repair_init_db_call(files) == []
