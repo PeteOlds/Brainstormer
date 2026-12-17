@@ -6,6 +6,7 @@ import socket
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime, timezone
@@ -169,6 +170,12 @@ def _upload_form_actions(files: list) -> list[str]:
         for match in re.finditer(r"<form\b[^>]*>", content, re.I | re.S):
             tag = match.group(0)
             if "multipart/form-data" not in tag.lower():
+                continue
+            # Only a real file picker is an upload form — a plain text
+            # form that happens to use multipart is not (IDEA-11437).
+            close = content.find("</form>", match.end())
+            body = content[match.end() : close if close != -1 else len(content)]
+            if not re.search(r"<input\b[^>]*type\s*=\s*['\"]file['\"]", body, re.I):
                 continue
             action = re.search(r"action\s*=\s*['\"]([^'\"]+)['\"]", tag, re.I)
             if not action:
@@ -337,6 +344,25 @@ def _http_ok(url, timeout=5):
         # URL is the supervised app on localhost, never tenant-supplied.
         with urllib.request.urlopen(req, timeout=timeout) as res:  # nosec B310
             return 200 <= res.status < 400
+    except Exception:
+        return False
+
+
+def _app_responding(url, timeout=5):
+    """True when anything HTTP answers at ``url`` (BUG.149).
+
+    The smoke app is "ready" once it answers — even a 404 on `/` proves
+    it booted. Previously only a 2xx/3xx on `/` counted, so an app with
+    no root route was marked "app not ready" for every check instead of
+    reporting each endpoint's real status.
+    """
+    try:
+        req = urllib.request.Request(url, method="GET")
+        # URL is the supervised app on localhost, never tenant-supplied.
+        with urllib.request.urlopen(req, timeout=timeout) as res:  # nosec B310
+            return 100 <= res.status < 600
+    except urllib.error.HTTPError:
+        return True
     except Exception:
         return False
 
@@ -784,7 +810,7 @@ def run_idea_tests(
             for _ in range(30):
                 if app_proc.poll() is not None:
                     break
-                if _http_ok(health_url):
+                if _app_responding(health_url):
                     ready = True
                     break
                 time.sleep(1)

@@ -565,6 +565,9 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     write_warnings += repair_create_all(manifest_files)
     write_warnings += repair_model_to_dict(manifest_files)
     write_warnings += sanitize_known_bad_packages(manifest_files)
+    from app.services.build_file_helpers import repair_late_routes
+
+    write_warnings += repair_late_routes(manifest_files)
     # BUG.127: imports of files already in the target repo are local.
     # `context` merges on-disk repo files with this incremental preview.
     existing_modules = {
@@ -1557,6 +1560,9 @@ def run_secondary_action(
                 warnings.extend(repair_create_all(draft.files))
                 warnings.extend(repair_model_to_dict(draft.files))
                 warnings.extend(sanitize_known_bad_packages(draft.files))
+                from app.services.build_file_helpers import repair_late_routes
+
+                warnings.extend(repair_late_routes(draft.files))
                 draft.files = [
                     (
                         f

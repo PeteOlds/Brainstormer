@@ -7,6 +7,7 @@ idea, no confirmed build, unusable workdir) without running subprocesses
 or binding ports.
 """
 
+import urllib.error
 from unittest.mock import patch
 
 import pytest
@@ -90,19 +91,33 @@ class TestHelpers:
         )
 
     def test_upload_form_actions_from_source(self):
-        """BUG.138: derive the upload endpoint from generated markup."""
+        """BUG.138/149: only multipart forms with a file input count."""
         files = [
             {
                 "path": "src/app.py",
                 "content": (
                     '<form action="/upload" method="POST" '
-                    'enctype="multipart/form-data"><input name="image"></form>'
-                    '<form action="/avatar" enctype="multipart/form-data"></form>'
+                    'enctype="multipart/form-data">'
+                    '<input type="file" name="image"></form>'
+                    '<form action="/avatar" enctype="multipart/form-data">'
+                    '<input type="file" name="avatar"></form>'
                     '<form action="/search" method="POST"></form>'
+                    '<form action="/skeletons" method="POST" '
+                    'enctype="multipart/form-data">'
+                    '<textarea name="description"></textarea></form>'
                 ),
             }
         ]
         assert test_tasks._upload_form_actions(files) == ["/upload", "/avatar"]
+
+    def test_app_responding_accepts_404(self):
+        """BUG.149: a 404 proves the smoke app is up."""
+
+        def _404(req, timeout=5):
+            raise urllib.error.HTTPError(req.full_url, 404, "nf", {}, None)
+
+        with patch("urllib.request.urlopen", side_effect=_404):
+            assert test_tasks._app_responding("http://127.0.0.1:5000/") is True
 
     def test_reset_rows_rearms_a_rerun(self, app):
         """BUG.139: a second Run must re-evaluate, not replay old results."""
