@@ -22,6 +22,39 @@ def test_repair_written_build_fixes_requirements_and_config(tmp_path):
     assert warnings and all(isinstance(w, str) for w in warnings)
 
 
+def test_repair_written_build_adds_missing_known_imports(tmp_path):
+    """BUG.137: IDEA-4794 imports flask_cors but has no requirements file."""
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "app.py").write_text(
+        "from flask import Flask\nfrom flask_cors import CORS\n"
+        "app = Flask(__name__)\nCORS(app)\n"
+    )
+    warnings, paths = repair_written_build(str(tmp_path))
+    requirements = (tmp_path / "requirements.txt").read_text()
+    assert "Flask-Cors" in requirements
+    assert "Flask" in requirements
+    assert "SQLAlchemy>=2.0,<2.1" in requirements
+    assert "requirements.txt" in paths
+    assert any("Flask-Cors" in w for w in warnings)
+    assert repair_written_build(str(tmp_path))[1] == []
+
+
+def test_repair_written_build_scopes_new_requirements_to_backend(tmp_path):
+    """IDEA-4794: a stale root manifest must not hide backend's needs."""
+    (tmp_path / "requirements.txt").write_text("Flask\nflask_cors\n")
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "backend" / "src").mkdir()
+    (tmp_path / "backend" / "src" / "app.py").write_text(
+        "from flask import Flask\nfrom flask_cors import CORS\n"
+        "app = Flask(__name__)\nCORS(app)\n"
+    )
+    _warnings, paths = repair_written_build(str(tmp_path))
+    backend_req = (tmp_path / "backend" / "requirements.txt").read_text()
+    assert "Flask-Cors" in backend_req
+    assert "backend/requirements.txt" in paths
+    assert repair_written_build(str(tmp_path))[1] == []
+
+
 def test_repair_written_build_is_idempotent(tmp_path):
     (tmp_path / "requirements.txt").write_text("Flask==3.0\n")
     first = repair_written_build(str(tmp_path))

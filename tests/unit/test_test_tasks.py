@@ -75,6 +75,48 @@ class TestHelpers:
         env = test_tasks._build_env(None)
         assert env["CI"] == "1"
 
+    def test_build_env_does_not_leak_worker_database_url(self, monkeypatch):
+        """BUG.136: a generated app must not inherit Brainstormer's DB."""
+        monkeypatch.setenv("DATABASE_URL", "postgresql://prod/db")
+        env = test_tasks._build_env(None, "/app/projects/IDEA-11334")
+        assert env["DATABASE_URL"] == "sqlite:////app/projects/IDEA-11334/app.db"
+        assert test_tasks._build_env(None).get("DATABASE_URL") != "postgresql://prod/db"
+
+    def test_smoke_jpeg_is_bundled(self):
+        import base64
+
+        assert base64.b64decode(test_tasks._SMOKE_JPEG_B64).startswith(
+            b"\xff\xd8\xff\xe0"
+        )
+
+    def test_upload_form_actions_from_source(self):
+        """BUG.138: derive the upload endpoint from generated markup."""
+        files = [
+            {
+                "path": "src/app.py",
+                "content": (
+                    '<form action="/upload" method="POST" '
+                    'enctype="multipart/form-data"><input name="image"></form>'
+                    '<form action="/avatar" enctype="multipart/form-data"></form>'
+                    '<form action="/search" method="POST"></form>'
+                ),
+            }
+        ]
+        assert test_tasks._upload_form_actions(files) == ["/upload", "/avatar"]
+
+    def test_reset_rows_rearms_a_rerun(self, app):
+        """BUG.139: a second Run must re-evaluate, not replay old results."""
+        with app.app_context():
+            idea = _idea()
+            row = _row(idea, "Check")
+            row.status = RunStatus.FAILED
+            row.last_run_output = "old failure"
+            db.session.commit()
+            test_tasks._reset_rows([row])
+            db.session.refresh(row)
+            assert row.status == RunStatus.NOT_RUN
+            assert row.last_run_output is None
+
     def test_find_row(self, app):
         with app.app_context():
             idea = _idea()
@@ -122,6 +164,14 @@ class TestHelpers:
                 "Verify creation",
                 "POST /api/items with a JSON body returns 201 Created",
                 ("POST", "/api/items", 201),
+            ),
+            # BUG.135: verb in the name, path and status in the description.
+            (
+                "UI: Add Policy - Successful POST",
+                "Opens the app in a browser and navigates to /policies, "
+                "performs a POST request with valid JSON data and verifies "
+                "a new policy is returned as a 201 Created response.",
+                ("POST", "/policies", 201),
             ),
             (
                 "DELETE /api/items/<int:item_id> works",

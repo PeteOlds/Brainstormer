@@ -39,6 +39,47 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.14 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.135 — Generated e2e checks are no longer skipped when the verb and path are split.**
+  - **What changed:** `_parse_api_check` now falls back to pairing the first HTTP verb with the first path mentioned in the name/description, and also accepts a status written as "201 Created response". IDEA-11334's `UI: Add Policy - Successful POST` check now executes (`POST /policies`, expected 201).
+  - **Why:** the matcher only accepted `METHOD /path` written together; models often put the verb in the title and the path in the prose, leaving the check marked "No automated command for this check".
+  - **What you now see:** those checks run on the Test tab and report a real status; IDEA-11334 reports `POST /policies -> 500 (expected 201)`.
+  - **Migration/configuration:** none; restart workers after deploy.
+  - **Verification:** parser unit test for the split verb/path shape; live IDEA-11334 test run (runner v3) executes the check.
+
+- **BUG.136 — The test runner no longer hands Brainstormer's database URL to generated apps.**
+  - **What changed:** root cause — `_build_env` copied the worker's `DATABASE_URL` (Brainstormer's Postgres) into the smoke app, which then died on a missing `psycopg2` and made every HTTP check report "app not ready". The environment now points `DATABASE_URL` at a local SQLite file in the build folder, with an explicit spec env override winning.
+  - **Why:** generated apps default to SQLite and must never need a database server provisioned for them.
+  - **What you now see:** the smoke app boots during a test run, so API/UI checks exercise a live app instead of failing with "app not ready".
+  - **Migration/configuration:** none.
+  - **Verification:** `DATABASE_URL` isolation unit test; live IDEA-11334 run reached `GET / -> 200` and ran the API checks.
+
+- **BUG.137 — In-place repair adds missing known packages where the app can install them.**
+  - **What changed:** root cause — IDEA-4794 imports `flask_cors` but had no requirements file, and the smoke runner overwrote the database setting. Re-verify now scans imports, adds packages from the known mapping (creating `requirements.txt` in the app's workdir, e.g. `backend/`, not the repo root), and `_spec_from_build_version` re-derives the runbook pip step when a requirements file appears after the build was written.
+  - **Why:** a file added by repair was never installed because the stored runbook had no pip step; adding it at the repo root missed the `backend/` workdir.
+  - **What you now see:** Re-verify on IDEA-4794 adds `Flask-Cors`, installs it and reports `verification: healthy`, app running.
+  - **Migration/configuration:** none; repairs are deterministic and need no model call.
+  - **Verification:** unit tests for backend-scoped creation and idempotency; spec test proving a repair-added requirements file creates a pip step; live IDEA-4794 re-verification healthy.
+
+- **BUG.138 — Upload forms are submitted by the automated test run.**
+  - **What changed:** the runner now derives upload paths from multipart forms in both the stored manifest and the repo on disk, creates an `Upload form endpoint POST <path>` check when needed, posts a bundled 1×1 JPEG and requires a 2xx. The actual repo is scanned because stored manifests can be incremental.
+  - **Why:** IDEA-11334's home page posted to `/upload`, which the app never defined; the checklist had no upload row, so the "File Not Found" bug (IDEA-3553) shipped untested.
+  - **What you now see:** the Test tab reports `Upload form endpoint POST /upload -> 404 (expected 2xx)` instead of skipping the flow.
+  - **Migration/configuration:** none; no Pillow needed in workers (the image is bundled).
+  - **Verification:** form-action unit test and bundled-JPEG test; live IDEA-11334 run reports the 404 failure.
+
+- **BUG.139 — Re-running tests re-evaluates the checks.**
+  - **What changed:** row statuses are reset to NOT_RUN at the start of each run, so the new automation actually takes effect on a second run.
+  - **Why:** without the reset, rows kept the previous PASS/FAIL/SKIP and re-running after a fix or a deploy showed stale results.
+  - **What you now see:** pressing Run tests updates the Test tab with current results (runner v3).
+  - **Migration/configuration:** none.
+  - **Verification:** reset unit test; repeated live IDEA-11334 runs changed from `1 passed, 3 failed, 3 skipped` to `3 passed, 4 failed, 1 skipped` with the upload failure visible.
+
+---
+
 ## v0.133.13 — 2026-12-17
 
 ### Bug fixes
