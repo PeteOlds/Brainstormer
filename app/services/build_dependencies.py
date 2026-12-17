@@ -288,7 +288,34 @@ def repair_sqlalchemy_config(files: list) -> List[str]:
         if not path.endswith(".py"):
             continue
         content = _file_field(entry, "content")
-        if "SQLALCHEMY_DATABASE_URI" in content:
+        # BUG.133: an existing SQLALCHEMY_DATABASE_URI line with no
+        # SQLite default must be replaced, not followed by a second
+        # assignment — a duplicate overwrites the good value at import.
+        assignment_re = re.compile(
+            r"^[ \t]*app\.config\[['\"]SQLALCHEMY_DATABASE_URI['\"]\]\s*=.*$",
+            re.MULTILINE,
+        )
+        assignments = assignment_re.findall(content)
+        if assignments:
+            canonical = _FLASK_CONFIG_LINE
+            good = any("sqlite:///" in line for line in assignments)
+            first_index = next(
+                i
+                for i, line in enumerate(content.splitlines())
+                if assignment_re.match(line)
+            )
+            lines = [
+                canonical if (i == first_index and not good) else line
+                for i, line in enumerate(content.splitlines())
+                if not (assignment_re.match(line) and i != first_index)
+            ]
+            fixed = "\n".join(lines) + ("\n" if content.endswith("\n") else "")
+            if fixed != content:
+                _set_content(entry, fixed)
+                warnings.append(
+                    f"{path}: replaced duplicate/defaultless "
+                    "SQLALCHEMY_DATABASE_URI assignment."
+                )
             continue
         fixed, count = _DATABASE_URL_CONFIG_RE.subn(
             r"\g<1>SQLALCHEMY_DATABASE_URI\g<2>", content

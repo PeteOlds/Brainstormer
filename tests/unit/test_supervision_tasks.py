@@ -194,7 +194,7 @@ def test_start_rewrites_a_conflicting_hard_coded_port(app, monkeypatch, tmp_path
 
     assert row.port == 8124
     assert ":8124/" in row.health_url
-    assert "moved your app to port 8124" in row.spec["port_note"]
+    assert "moved the app to 8124" in row.spec["port_note"]
     assert "port=8124" in entry.read_text()
     assert row.state == "running"
     assert row.spec["pids"] == [5150]

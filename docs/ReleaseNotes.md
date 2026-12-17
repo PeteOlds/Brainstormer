@@ -39,6 +39,24 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.13 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.132 — Port validation on every Start.**
+  - **What changed:** root cause — IDEA-5864's stored health URL said `:8001` while its app started on `:8000`, which Brainstormer itself owns; the old conflict rewrite ran only from a narrow path and was swallowed by a bare `except`. Start now always derives the real port from source (`app.run(port=…)` / `uvicorn.run` / `listen`), argv (`--port`) and spec, allocates a free port, rewrites source/argv/`health_url`/`open_url`, and records a `port_note`. No silent conflicts.
+  - **Why:** the machine's listeners change independently of a stored build; port checks must happen at launch, not only at write.
+  - **What you now see:** Start moves an app off a busy port and the Verification card reports the new port.
+  - **Migration/configuration:** none; restart workers after deploy.
+  - **Verification:** source/argv port detection tests; task test proving a busy 8000 rewrites source, argv and health URL to 8001.
+
+- **BUG.133 — Config repair replaces the existing assignment.**
+  - **What changed:** IDEA-11334 had two `SQLALCHEMY_DATABASE_URI` lines — a correct one with a SQLite default and a later defaultless one that overwrote it with `None`. Repair now replaces a defaultless assignment in place and dedupes duplicates; an already-correct file is left untouched (idempotent).
+  - **Why:** appending a second config line made the boot failure worse, not better.
+  - **Verification:** dedupe/defaultless replacement tests; full suites before merge.
+
+---
+
 ## v0.133.12 — 2026-12-17
 
 ### Bug fixes

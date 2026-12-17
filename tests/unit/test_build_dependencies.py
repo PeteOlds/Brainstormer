@@ -218,3 +218,43 @@ def test_build_code_output_coerces_bad_file_entries():
     )
     assert len(out.files) == 2
     assert out.files[1].path == "src/file_2.txt"
+
+
+def test_repair_dedupes_sqlalchemy_config_assignments():
+    """BUG.133: two assignments (one with no SQLite default) collapse
+    to a single correct line; an already-correct file is unchanged."""
+    from app.services.build_dependencies import repair_sqlalchemy_config
+
+    files = [
+        {
+            "path": "src/app.py",
+            "content": (
+                "app = Flask(__name__)\n"
+                "app.config['SQLALCHEMY_DATABASE_URI'] = "
+                "os.getenv('DATABASE_URL', 'sqlite:///app.db')\n"
+                "app.config['SQLALCHEMY_DATABASE_URI'] = "
+                "os.getenv('DATABASE_URL')\n"
+            ),
+        }
+    ]
+    warnings = repair_sqlalchemy_config(files)
+    content = files[0]["content"]
+    assert content.count("SQLALCHEMY_DATABASE_URI") == 1
+    assert "sqlite:///app.db" in content
+    assert warnings
+    assert repair_sqlalchemy_config(files) == []
+
+
+def test_repair_replaces_defaultless_config_assignment():
+    from app.services.build_dependencies import repair_sqlalchemy_config
+
+    files = [
+        {
+            "path": "app.py",
+            "content": "app = Flask(__name__)\n"
+            "app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL')\n",
+        }
+    ]
+    repair_sqlalchemy_config(files)
+    assert files[0]["content"].count("SQLALCHEMY_DATABASE_URI") == 1
+    assert "sqlite:///app.db" in files[0]["content"]

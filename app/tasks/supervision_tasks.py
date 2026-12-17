@@ -118,66 +118,80 @@ def start_managed_app(self, app_id: str, run_id: str | None = None):
             run.mark_success()
         db.session.commit()
         return
-    # Proactively rewrite a hard-coded port if it conflicts with an
-    # already-running program (e.g. Brainstormer itself on 8000).
-    try:
-        from app.services.build_service import allocate_port, port_in_use
+    # BUG.132: validate the app's real port on EVERY start — the machine
+    # may have new listeners since the build was written (Brainstormer
+    # itself owns 8000). Derive the port from source/argv/spec, prefer a
+    # free one, rewrite source + argv + health/open URLs, and never
+    # launch into a known conflict.
+    from app.services.build_service import (
+        allocate_port,
+        app_source_port,
+        argv_port,
+        port_in_use,
+    )
 
-        workdir = spec.get("workdir") or app_row.workdir or ""
-        app_port = app_row.port
-        entry = None
-        for a in spec.get("run_argv") or []:
-            if isinstance(a, str) and a.endswith(".py"):
-                entry = a
-                break
-        if not app_port and entry:
-            full = entry if os.path.isabs(entry) else os.path.join(workdir, entry)
-            try:
-                with open(full) as fh:
-                    text = fh.read()
-                m = re.search(r"\.run\([^)]*?\bport\s*=\s*(\d+)", text, re.S)
-                if m:
-                    app_port = int(m.group(1))
-                else:
-                    m = re.search(r"\.listen\(\s*(\d+)", text)
-                    if m:
-                        app_port = int(m.group(1))
-            except OSError:
-                pass
-        if app_port and port_in_use(int(app_port)):
-            new_port, _ = allocate_port(int(app_port))
-            if new_port and new_port != int(app_port):
-                if entry:
-                    full = (
-                        entry if os.path.isabs(entry) else os.path.join(workdir, entry)
+    workdir = spec.get("workdir") or app_row.workdir or ""
+    for url_key in ("health_url", "open_url"):
+        if not spec.get(url_key) and getattr(app_row, url_key, None):
+            spec[url_key] = getattr(app_row, url_key)
+    entry = next(
+        (
+            a
+            for a in (spec.get("run_argv") or [])
+            if isinstance(a, str) and a.endswith(".py")
+        ),
+        None,
+    )
+    source_path = None
+    source_text = ""
+    if entry:
+        source_path = entry if os.path.isabs(entry) else os.path.join(workdir, entry)
+        try:
+            with open(source_path, encoding="utf-8", errors="replace") as fh:
+                source_text = fh.read()
+        except OSError:
+            source_path = None
+    declared = (
+        argv_port(spec.get("run_argv") or [])
+        or app_source_port(source_text)
+        or app_row.port
+    )
+    preferred = int(declared) if declared else int(app_row.port or 8000)
+    new_port, changed = allocate_port(preferred)
+    changed = bool(changed) or int(new_port) != preferred
+    if changed:
+        if source_path and declared == preferred:
+            with open(source_path, "w", encoding="utf-8") as fh:
+                fh.write(
+                    re.sub(
+                        r"(\bport\s*=\s*)" + str(preferred) + r"\b",
+                        lambda m: m.group(1) + str(new_port),
+                        source_text,
                     )
-                    try:
-                        with open(full) as fh:
-                            text = fh.read()
-                        text = re.sub(
-                            r"(\bport\s*=\s*)" + str(app_port) + r"\b",
-                            lambda m: m.group(1) + str(new_port),
-                            text,
-                        )
-                        with open(full, "w") as fh:
-                            fh.write(text)
-                    except OSError:
-                        pass
-                app_row.port = new_port
-                if app_row.health_url:
-                    app_row.health_url = re.sub(
-                        r":\d+(/|$)", f":{new_port}\\1", app_row.health_url, count=1
-                    )
-                spec["health_url"] = app_row.health_url
-                spec["port_note"] = (
-                    "Port %d was already in use, so Brainstormer "
-                    "moved your app to port %d. Use the new port "
-                    "to open it." % (app_port, new_port)
                 )
-                app_row.spec = spec
-                db.session.commit()
-    except Exception:  # noqa: BLE001
-        pass
+        argv = [
+            (
+                str(new_port)
+                if i > 0 and str(a) in ("--port", "-p")
+                else (f"--port={new_port}" if re.match(r"--port=\d+$", str(a)) else a)
+            )
+            for i, a in enumerate(spec.get("run_argv") or [])
+        ]
+        spec["run_argv"] = argv
+        for key in ("health_url", "open_url"):
+            if spec.get(key):
+                spec[key] = re.sub(
+                    r":\d+(/|$)", f":{new_port}\\1", str(spec[key]), count=1
+                )
+        spec["port_note"] = (
+            f"Port {preferred} was in use (Brainstormer or another "
+            f"program); moved the app to {new_port}."
+        )
+    app_row.port = new_port
+    app_row.health_url = spec.get("health_url") or app_row.health_url
+    app_row.open_url = spec.get("open_url") or app_row.open_url
+    app_row.spec = spec
+    db.session.commit()
     try:
         launched = runner.start(spec)
     except RunnerError as exc:

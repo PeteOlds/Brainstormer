@@ -237,3 +237,58 @@ def test_healthy_verification_enqueues_one_auto_test_run(celery_app):
             db.session.commit()
             assert verify_build.run(idea_id, target_id) == "healthy"
             assert enqueued.call_count == 0
+
+
+def test_start_validates_and_rewrites_conflicting_port(celery_app, tmp_path):
+    """BUG.132: every start validates the app's real port; a conflict
+    (Brainstormer owns 8000) rewrites source, argv and health URL."""
+    from app.tasks.supervision_tasks import verify_build
+
+    source = tmp_path / "app.py"
+    source.write_text("app.run(host='0.0.0.0', port=8000)\n")
+    spec = {
+        "workdir": str(tmp_path),
+        "run_argv": ["python3", str(source)],
+        "health_url": "http://127.0.0.1:8000/",
+        "open_url": "http://127.0.0.1:8000/",
+        "log_path": str(tmp_path / "app.log"),
+    }
+    idea_id, target_id = _written_build(celery_app)
+    with celery_app.app_context():
+        from app.extensions import db
+        from app.models import Idea, ManagedApp
+
+        app_row = ManagedApp.query.filter_by(idea_id=idea_id).first()
+        if app_row is None:
+            app_row = ManagedApp(
+                instance_id=db.session.get(Idea, idea_id).instance_id,
+                idea_id=idea_id,
+                state="stopped",
+            )
+            db.session.add(app_row)
+        app_row.spec = spec
+        app_row.health_url = spec["health_url"]
+        app_row.open_url = spec["open_url"]
+        db.session.commit()
+
+        with (
+            patch("app.services.build_service.port_in_use", return_value=True),
+            patch(
+                "app.services.build_service.allocate_port",
+                return_value=(8001, True),
+            ),
+            patch("app.services.runner.get_runner") as get_runner,
+        ):
+            get_runner.return_value.start.return_value = {
+                "pid": 4242,
+                "pids": [4242],
+            }
+            from app.tasks.supervision_tasks import start_managed_app
+
+            start_managed_app.run(str(app_row.id), None)
+        db.session.expire_all()
+        app_row = ManagedApp.query.filter_by(idea_id=idea_id).first()
+        assert app_row.port == 8001
+        assert "port=8001" in source.read_text()
+        assert "8001" in (app_row.health_url or "")
+        assert "in use" in (app_row.spec or {}).get("port_note", "").lower()

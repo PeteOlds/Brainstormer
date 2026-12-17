@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.133.12 · **Date:** 2026-12-17 · **Branch:** `main`
+**Version:** 0.133.13 · **Date:** 2026-12-17 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -69,7 +69,7 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 
 | REQ.134 | planned | _(next REQ id — reserve)_ | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused. |
-| BUG.131 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
+| BUG.134 | planned | _(next BUG id — reserve)_ | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused. |
 ---
 
 ## Agentic-readiness design notes
@@ -245,6 +245,8 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **BUG.126** — Re-verify now repairs written files in place (known-bad pins, config keys) before booting — no model call or user edits. *(v0.133.11)*
 - **BUG.127** — Confirm-write lint exempts imports of files already present in the build repo (e.g. `from app import db`), so incremental previews aren't rejected. *(v0.133.11)*
 - **BUG.128** — Build preview with no runnable entry point fails with a precise reason fed into the retry loop. *(v0.133.11)*
+- **BUG.132** — Port validation is now mandatory on every Start: derive the real port from source/argv/spec, allocate a free one (Brainstormer itself owns 8000), rewrite source, argv, health/open URLs. *(v0.133.13)*
+- **BUG.133** — SQLAlchemy config repair replaces an existing defaultless assignment and dedupes duplicate assignments instead of appending a second line. *(v0.133.13)*
 - **BUG.130** — SQLAlchemy 2.1 removed `__all__` and broke Flask-SQLAlchemy at boot; pin sanitizer narrowed to `SQLAlchemy>=2.0,<2.1` (applies to generated manifests and in-place repair). *(v0.133.12)*
 - **BUG.129** — Test-run status marks runs started before the current build verification as stale. *(v0.133.11)*
 - **BUG.125** — Orphaned auto-repair runs release their one-shot flag so Re-verify can queue a new repair after a worker restart. *(v0.133.10)*
