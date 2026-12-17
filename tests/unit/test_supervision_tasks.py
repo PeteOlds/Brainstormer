@@ -120,7 +120,9 @@ def test_start_refuses_a_spec_without_a_log_path(app, monkeypatch):
     assert "No log file" in row.last_error
 
 
-def test_start_refuses_a_port_held_by_another_program(app, monkeypatch):
+def test_start_moves_off_a_port_held_by_another_program(app, monkeypatch):
+    """BUG.143: the mandatory port preflight relocates a stopped app
+    instead of failing with "already in use"."""
     row = _row(
         port=9000,
         spec={"run_argv": ["python", "app.py"], "log_path": "/tmp/app.log"},
@@ -129,13 +131,14 @@ def test_start_refuses_a_port_held_by_another_program(app, monkeypatch):
     runner.status.return_value = {"state": "stopped", "pid": None}
     _patch_db(monkeypatch, row)
     _patch_runner(monkeypatch, runner)
-    _patch_ports(monkeypatch, busy=True)
+    _patch_ports(monkeypatch, busy=True, new_port=9001)
 
     with app.app_context():
         supervision_tasks.start_managed_app.run("123e4567-e89b-12d3-a456-426614174000")
 
-    assert row.state == "failed"
-    assert "already in use" in row.last_error
+    assert row.state == "running"
+    assert row.port == 9001
+    assert "in use" in row.spec["port_note"]
 
 
 def test_start_reuses_the_live_process_on_a_busy_port(app, monkeypatch):

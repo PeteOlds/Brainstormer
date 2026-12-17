@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.16 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.143 — Busy port on Start relocates the app; verification requires the app to actually be running.**
+  - **What changed:** root cause — an old early check in `start_managed_app` failed with "Port … already in use by another program — stop it and press Start again" before the mandatory BUG.132 preflight ran, so any stopped app whose stored port (e.g. 5000) was held by another app could never start. The early failure is removed: the preflight allocates a free port and rewrites source/argv/URLs. Verification now only reports healthy when the managed app itself is in the `running` state, not merely because something answers the health URL.
+  - **Why:** two apps both recorded port 5000; one failed to launch while the other answered the probe — BUG.132's preflight was unreachable for rows with a stored port, and verification gave a false "healthy".
+  - **What you now see:** pressing Start/Re-verify on an app whose port is busy moves it to a free port and starts it; a failed launch is reported as failed with its real error.
+  - **Migration/configuration:** none; workers restarted.
+  - **Verification:** unit test for relocating a stopped app with a busy stored port; task test proving a failed managed app is not marked healthy by another app's 200; live re-verify of IDEA-11334 and IDEA-11437.
+
+---
+
 ## v0.133.15 — 2026-12-17
 
 ### Bug fixes

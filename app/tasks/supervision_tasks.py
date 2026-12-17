@@ -39,7 +39,6 @@ def start_managed_app(self, app_id: str, run_id: str | None = None):
     """Bring one managed app up. Slow path (venv+pip+boot): generous
     limits, generous logging. All failures land on the row in plain
     language — the UI never has to interpret tracebacks."""
-    from app.services.build_service import port_in_use
     from app.services.runner import RunnerError, get_runner
 
     try:
@@ -90,26 +89,11 @@ def start_managed_app(self, app_id: str, run_id: str | None = None):
     if not spec.get("log_path"):
         _fail("No log file recorded for this app — press Start again after reloading.")
         return
-    port = app_row.port
-    if port:
-        try:
-            busy = port_in_use(int(port))
-        except (TypeError, ValueError):
-            busy = False
-        if busy:
-            live = runner.status(app_row.pid, None)
-            if live["state"] != "running" or live["pid"] != app_row.pid:
-                _fail(
-                    f"Port {port} is already in use by another program — "
-                    "stop it and press Start again."
-                )
-                return
-            app_row.state = "running"
-            app_row.last_error = None
-            if run is not None:
-                run.mark_success()
-            db.session.commit()
-            return
+    # BUG.143: an already-live process is a no-op. A busy port for a
+    # stopped app is NOT a failure — the mandatory preflight below
+    # allocates a free port and rewrites source/argv/URLs instead. The
+    # old early "port in use — press Start again" check made that
+    # preflight unreachable and falsely failed every app on port 5000.
     live = runner.status(app_row.pid, None)
     if live["state"] == "running" and live["pid"] == app_row.pid:
         app_row.state = "running"
@@ -127,7 +111,6 @@ def start_managed_app(self, app_id: str, run_id: str | None = None):
         allocate_port,
         app_source_port,
         argv_port,
-        port_in_use,
     )
 
     workdir = spec.get("workdir") or app_row.workdir or ""
@@ -475,11 +458,21 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         healthy = poll_health(app_row.health_url)
     except Exception:
         healthy = None
+    # BUG.143: any 200 on the stored URL is not proof THIS app started —
+    # two apps both recorded port 5000, so one failed to launch while the
+    # other answered the health probe and verification falsely said
+    # healthy. Require the managed app itself to be running.
+    if app_row.state == "failed":
+        healthy = False
     state = "healthy" if healthy is True else "failed"
     message = (
         "App started and answered its health check."
         if healthy is True
-        else (app_row.last_error or "The app did not answer its health check.")
+        else (
+            app_row.last_error
+            if app_row.state == "failed" and app_row.last_error
+            else "The app did not answer its health check."
+        )
     )
     log_tail = ""
     try:
