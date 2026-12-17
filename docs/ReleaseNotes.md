@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.24 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.152 — API checks without a named status now require a real success response.**
+  - **What changed:** when a generated check does not name an expected status code, the executor now requires a 2xx/3xx response instead of accepting anything under 500. Checks that name a code (e.g. 400 validation, 201 created) stay exact.
+  - **Why:** IDEA-5864's `API: Ollama Integration` (`GET /tokens`) and `API: OpenCode Integration` (`POST /sessions`) passed with `-> 404` because the default treated any non-5xx as OK, hiding two missing endpoints.
+  - **What you now see:** those checks now fail with `GET /tokens -> 404`, so missing routes show as test failures.
+  - **Migration/configuration:** none.
+  - **Verification:** unit test that 404 fails and 200 passes for the default expectation; re-run of IDEA-5864 and IDEA-11334 tests.
+
+---
+
 ## v0.133.23 — 2026-12-17
 
 ### Bug fixes
