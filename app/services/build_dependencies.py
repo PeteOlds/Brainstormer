@@ -344,6 +344,38 @@ def repair_duplicate_app_assignments(files: list) -> List[str]:
     return warnings
 
 
+def repair_missing_os_import(files: list) -> List[str]:
+    """BUG.150: add ``import os`` when code uses ``os.`` without it.
+
+    Older injected home pages ran ``os.makedirs('uploads', ...)`` for
+    apps that never imported os (IDEA-4794), crashing at import time with
+    ``NameError: name 'os' is not defined``.
+    """
+    warnings: List[str] = []
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.endswith(".py"):
+            continue
+        content = _file_field(entry, "content")
+        if not re.search(r"\bos\.\w", content):
+            continue
+        if re.search(r"(?m)^\s*(?:import os\b|from os\b)", content):
+            continue
+        future = list(re.finditer(r"(?m)^from __future__ import [^\n]*\n?", content))
+        if future:
+            at = future[-1].end()
+            fixed = content[:at] + "import os\n" + content[at:]
+        else:
+            fixed = "import os\n" + content
+        try:
+            compile(fixed, path, "exec")
+        except SyntaxError:
+            continue
+        _set_content(entry, fixed)
+        warnings.append(f"{path}: added the missing 'import os'.")
+    return warnings
+
+
 def repair_create_all(files: list) -> List[str]:
     """BUG.146: Flask-SQLAlchemy 3 no longer creates tables implicitly.
 

@@ -380,3 +380,27 @@ def test_repair_model_to_dict_ignores_unreferenced_models():
 
     files = [{"path": "app.py", "content": "class M(db.Model):\n    id = 1\n"}]
     assert repair_model_to_dict(files) == []
+
+
+def test_repair_missing_os_import():
+    """BUG.150: os.makedirs without import os crashes at import time."""
+    from app.services.build_dependencies import repair_missing_os_import
+
+    files = [
+        {
+            "path": "app.py",
+            "content": (
+                "from flask import Flask\n"
+                "os.makedirs('uploads', exist_ok=True)\n"
+                "app = Flask(__name__)\n"
+            ),
+        }
+    ]
+    warnings = repair_missing_os_import(files)
+    fixed = files[0]["content"]
+    compile(fixed, "app.py", "exec")
+    assert fixed.startswith("import os\n")
+    assert warnings and "import os" in warnings[0]
+    assert repair_missing_os_import(files) == []
+    already = [{"path": "a.py", "content": "import os\nos.getcwd()\n"}]
+    assert repair_missing_os_import(already) == []
