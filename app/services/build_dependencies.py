@@ -274,6 +274,76 @@ _KNOWN_BAD_PACKAGES = {
 }
 
 
+_CREATE_ENGINE_BARE_RE = re.compile(r"\bcreate_engine\(\s*\)")
+_APP_ASSIGNMENT_RE = re.compile(
+    r"^([A-Za-z_]\w*)\s*=\s*(?:Flask|FastAPI)\([^\n]*\)\s*$"
+)
+
+
+def repair_create_engine_calls(files: list) -> List[str]:
+    """BUG.141: bare ``create_engine()`` is missing its required URL.
+
+    Models write ``from sqlalchemy import create_engine`` then call
+    ``create_engine()`` with no argument (IDEA-11437), crashing at import
+    with ``TypeError: missing 1 required positional argument``. Give it
+    the same SQLite default Flask apps use.
+    """
+    warnings: List[str] = []
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.endswith(".py"):
+            continue
+        content = _file_field(entry, "content")
+        if "create_engine" not in content or not _CREATE_ENGINE_BARE_RE.search(content):
+            continue
+        has_os = bool(re.search(r"^\s*(?:import os\b|from os\b)", content, re.M))
+        url = (
+            "os.getenv('DATABASE_URL', 'sqlite:///app.db')"
+            if has_os
+            else "'sqlite:///app.db'"
+        )
+        fixed = _CREATE_ENGINE_BARE_RE.sub(f"create_engine({url})", content)
+        _set_content(entry, fixed)
+        warnings.append(f"{path}: gave bare create_engine() the local SQLite URL.")
+    return warnings
+
+
+def repair_duplicate_app_assignments(files: list) -> List[str]:
+    """BUG.142: a repeated ``app = Flask(__name__)`` wipes earlier config.
+
+    IDEA-5864's model emitted the Flask app twice; the second assignment
+    dropped SQLALCHEMY_DATABASE_URI (and the first app's settings). Keep
+    the first assignment and drop exact restatements.
+    """
+    warnings: List[str] = []
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.endswith(".py"):
+            continue
+        content = _file_field(entry, "content")
+        if "Flask(" not in content and "FastAPI(" not in content:
+            continue
+        seen: set[str] = set()
+        kept: list[str] = []
+        removed = 0
+        for line in content.splitlines():
+            match = _APP_ASSIGNMENT_RE.match(line)
+            if match:
+                if match.group(1) in seen:
+                    removed += 1
+                    continue
+                seen.add(match.group(1))
+            kept.append(line)
+        if removed:
+            fixed = "\n".join(kept) + ("\n" if content.endswith("\n") else "")
+            _set_content(entry, fixed)
+            warnings.append(
+                f"{path}: removed {removed} duplicate Flask app "
+                "assignment(s) that dropped earlier config."
+            )
+    return warnings
+
+
 def repair_sqlalchemy_config(files: list) -> List[str]:
     """BUG.120: rewrite the classic config-key mistake deterministically.
 

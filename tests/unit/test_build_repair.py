@@ -60,3 +60,64 @@ def test_repair_written_build_is_idempotent(tmp_path):
     first = repair_written_build(str(tmp_path))
     assert first[1] == ["requirements.txt"]  # SQLAlchemy compat pin added
     assert repair_written_build(str(tmp_path)) == ([], [])
+
+
+def test_repair_written_build_adds_missing_upload_handler(tmp_path):
+    """BUG.140: injected home page posted to /upload with no handler."""
+    (tmp_path / "app.py").write_text(
+        "from flask import Flask, jsonify\n"
+        "app = Flask(__name__)\n"
+        "app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///app.db'\n"
+        "\n@app.route('/policies', methods=['POST'])\n"
+        "def add_policy():\n"
+        "    return jsonify({'ok': True}), 201\n"
+        "\n@app.route('/')\n"
+        "def _brainstormer_home():\n"
+        '    return (\'<form action="/upload" method="POST" '
+        'enctype="multipart/form-data">\'\n'
+        '            \'<input type="file" name="image">\'\n'
+        "            '<button type=\"submit\">Upload</button></form>')\n"
+    )
+    warnings, paths = repair_written_build(str(tmp_path))
+    text = (tmp_path / "app.py").read_text()
+    compile(text, "app.py", "exec")
+    assert "@app.route('/upload', methods=['POST'])" in text
+    assert "def _brainstormer_upload():" in text
+    assert "app.py" in paths
+    assert any("upload" in w for w in warnings)
+    assert repair_written_build(str(tmp_path))[1] == []
+
+
+def test_inject_root_route_includes_working_upload_handler():
+    from app.services.build_file_helpers import _inject_root_route
+
+    files = [
+        {
+            "path": "src/app.py",
+            "content": "from flask import Flask\napp = Flask(__name__)\n",
+        }
+    ]
+    _inject_root_route(files)
+    content = files[0]["content"]
+    compile(content, "src/app.py", "exec")
+    assert "@app.route('/')" in content
+    assert "@app.route('/upload', methods=['POST'])" in content
+    assert "request.files" in content
+
+
+def test_inject_root_route_leaves_existing_upload_route_alone():
+    from app.services.build_file_helpers import _inject_root_route
+
+    files = [
+        {
+            "path": "app.py",
+            "content": (
+                "from flask import Flask\napp = Flask(__name__)\n"
+                "@app.route('/upload', methods=['POST'])\n"
+                "def upload():\n    return 'ok'\n"
+            ),
+        }
+    ]
+    _inject_root_route(files)
+    assert files[0]["content"].count("@app.route('/upload'") == 1
+    assert "@app.route('/')" in files[0]["content"]
