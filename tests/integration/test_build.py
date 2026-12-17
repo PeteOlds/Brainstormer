@@ -1970,6 +1970,16 @@ class TestInjectRootRoute:
             _write_confirmed_build(idea, target, str(tmp_path), None)
             content = (tmp_path / "app.py").read_text()
             assert "@app.route('/')" in content or '@app.route("/")' in content
+            assert "@app.route('/upload'" in content
+            # Verification starts the app in eager mode; clean it up so
+            # the test suite does not leak a listener on a host port.
+            from app.models import ManagedApp
+            from app.tasks.supervision_tasks import stop_managed_app
+
+            for app_row in ManagedApp.query.all():
+                spec = app_row.spec or {}
+                if str(spec.get("workdir") or "").startswith(str(tmp_path)):
+                    stop_managed_app.run(str(app_row.id))
 
 
 class TestPortRewriteOnConfirm:

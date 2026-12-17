@@ -351,3 +351,41 @@ class TestRunIdeaTestsEarlyExits:
             run = RunModel.query.filter_by(idea_id=idea.id).one()
             assert run.status.value == "failed"
             assert "Build folder is gone" in run.message
+
+
+class TestSmokeCommand:
+    def test_flask_cli_port_value_rewritten(self):
+        """BUG.145: the smoke app must bind the free port, not stale 5000."""
+        cmd = [
+            "python",
+            "-m",
+            "flask",
+            "--app",
+            "src.app",
+            "run",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "5000",
+        ]
+        out = test_tasks._smoke_command(cmd, "/tmp", 35123)
+        assert out[-2:] == ["--port", "35123"]
+        assert "5000" not in out
+
+    def test_flask_cli_without_port_gets_one(self):
+        cmd = ["python", "-m", "flask", "--app", "app", "run"]
+        out = test_tasks._smoke_command(cmd, "/tmp", 35124)
+        assert out[-2:] == ["--port", "35124"]
+
+    def test_script_app_run_gets_allocated_port(self, tmp_path):
+        source = tmp_path / "app.py"
+        source.write_text("app = Flask(__name__)\napp.run(debug=True)\n")
+        test_tasks._smoke_command(["python", "app.py"], str(tmp_path), 35125)
+        assert "app.run(port=35125, debug=True)" in source.read_text()
+
+    def test_script_app_existing_port_replaced(self, tmp_path):
+        source = tmp_path / "app.py"
+        source.write_text("app.run(host='0.0.0.0', port=5000)\n")
+        test_tasks._smoke_command(["python", "app.py"], str(tmp_path), 35126)
+        assert "port=35126" in source.read_text()
+        assert "5000" not in source.read_text()
