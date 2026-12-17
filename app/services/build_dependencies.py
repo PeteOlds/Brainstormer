@@ -378,13 +378,20 @@ def repair_missing_os_import(files: list) -> List[str]:
     return warnings
 
 
-def repair_create_all(files: list) -> List[str]:
-    """BUG.146: Flask-SQLAlchemy 3 no longer creates tables implicitly.
+def _main_block_start(content: str) -> int | None:
+    match = re.search(r"(?m)^if\s+__name__\s*==\s*['\"]__main__['\"]\s*:", content)
+    return match.start() if match else None
 
-    Generated apps define ``db.Model`` classes and query them without
-    calling ``db.create_all()``, so the first request dies with
+
+def repair_create_all(files: list) -> List[str]:
+    """BUG.146/155: Flask-SQLAlchemy 3 no longer creates tables implicitly.
+
+    Generated apps define ``db.Model`` classes and query them without a
+    module-level ``db.create_all()``, so the first request dies with
     ``no such table``. Insert the call after the models are defined (and
-    before an ``if __name__ == '__main__'`` block that would block).
+    before an ``if __name__ == '__main__'`` block that would block). A call
+    placed *inside* the main block does not run under ``flask run`` either
+    (BUG.155: IDEA-11358).
     """
     warnings: List[str] = []
     for entry in files or []:
@@ -392,28 +399,38 @@ def repair_create_all(files: list) -> List[str]:
         if not path.endswith(".py"):
             continue
         content = _file_field(entry, "content")
-        if "create_all(" in content:
+        if ".Model" not in content:
             continue
-        if ".Model" not in content or "SQLAlchemy(" not in content:
+        main_start = _main_block_start(content)
+        module_level = content[:main_start] if main_start is not None else content
+        if "create_all(" in module_level:
             continue
-        app_match = re.search(r"^(\w+)\s*=\s*Flask\(", content, re.M)
+        # The app variable: `app = Flask(...)` or `app = create_app(...)`.
+        app_match = re.search(r"^(\w+)\s*=\s*(?:Flask|create_app)\(", content, re.M)
+        app_var = app_match.group(1) if app_match else None
+        # The SQLAlchemy instance: explicit `db = SQLAlchemy(...)`.
         db_match = re.search(r"^(\w+)\s*=\s*SQLAlchemy\(", content, re.M)
-        if not app_match or not db_match:
+        db_var = db_match.group(1) if db_match else None
+        if db_var is None:
+            # Split-module pattern (IDEA-11358): the app imports db and
+            # defines `class X(db.Model)` then calls db.init_app(app).
+            model_match = re.search(r"class\s+\w+\s*\(\s*(\w+)\.Model\s*\)", content)
+            if model_match and re.search(
+                r"\b" + re.escape(model_match.group(1)) + r"\.init_app\(", content
+            ):
+                db_var = model_match.group(1)
+        if db_var is None:
             continue
-        snippet = (
-            f"with {app_match.group(1)}.app_context():\n"
-            f"    {db_match.group(1)}.create_all()\n"
-        )
-        main_match = re.search(
-            r"(?m)^if\s+__name__\s*==\s*['\"]__main__['\"]\s*:", content
-        )
-        if main_match:
+        if app_var is None:
+            app_var = "app"
+        snippet = f"with {app_var}.app_context():\n" f"    {db_var}.create_all()\n"
+        if main_start is not None:
             fixed = (
-                content[: main_match.start()].rstrip()
+                content[:main_start].rstrip()
                 + "\n\n"
                 + snippet
                 + "\n"
-                + content[main_match.start() :]
+                + content[main_start:]
             )
         else:
             fixed = content.rstrip() + "\n\n" + snippet
@@ -423,8 +440,118 @@ def repair_create_all(files: list) -> List[str]:
             continue
         _set_content(entry, fixed)
         warnings.append(
-            f"{path}: added {db_match.group(1)}.create_all() so the "
+            f"{path}: added {db_var}.create_all() so the "
             "SQLAlchemy tables exist at boot."
+        )
+    return warnings
+
+
+def repair_init_db_call(files: list) -> List[str]:
+    """BUG.155: call a zero-arg ``init_db()`` that is defined but unused.
+
+    IDEA-11233 defined ``init_db()`` (creating its sqlite table) and never
+    called it, so the first request hit ``no such table``.
+    """
+    warnings: List[str] = []
+    names = ("init_db", "init_database", "create_tables", "init_tables")
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.endswith(".py"):
+            continue
+        content = _file_field(entry, "content")
+        for name in names:
+            def_match = re.search(r"(?m)^def\s+" + name + r"\s*\(\s*\)\s*:", content)
+            if not def_match:
+                continue
+            if len(re.findall(r"\b" + name + r"\b", content)) > 1:
+                continue
+            main_start = _main_block_start(content)
+            if main_start is not None:
+                fixed = (
+                    content[:main_start].rstrip()
+                    + "\n\n"
+                    + f"{name}()\n"
+                    + content[main_start:]
+                )
+            else:
+                fixed = content.rstrip() + "\n\n" + f"{name}()\n"
+            try:
+                compile(fixed, path, "exec")
+            except SyntaxError:
+                continue
+            _set_content(entry, fixed)
+            warnings.append(
+                f"{path}: called {name}() so its database setup runs at boot."
+            )
+            break
+    return warnings
+
+
+_ROW_METHODS = {"keys", "count", "index"}
+
+
+def repair_sqlite_row_usage(files: list) -> List[str]:
+    """BUG.156: make sqlite3.Row results JSON-safe and attribute-safe.
+
+    With ``row_factory = sqlite3.Row`` a ``fetchall()`` list cannot be
+    passed straight to ``jsonify`` and a ``fetchone()`` row has no
+    attribute access (IDEA-11233: ``jsonify(vulnerabilities)`` and
+    ``vulnerability_id.id`` both raised 500).
+    """
+    warnings: List[str] = []
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.endswith(".py"):
+            continue
+        content = _file_field(entry, "content")
+        if "sqlite3.Row" not in content:
+            continue
+        fetchall_vars = set(
+            re.findall(r"(?m)^\s*(\w+)\s*=\s*[^\n]*\.fetchall\(\)", content)
+        )
+        fetchone_vars = set(
+            re.findall(r"(?m)^\s*(\w+)\s*=\s*[^\n]*\.fetchone\(\)", content)
+        )
+        if not fetchall_vars and not fetchone_vars:
+            continue
+        new_lines: list[str] = []
+        for line in content.splitlines():
+            updated = line
+            for var in fetchall_vars:
+                updated = re.sub(
+                    r"\bjsonify\(\s*" + re.escape(var) + r"\s*\)",
+                    f"jsonify([dict(_row) for _row in {var}])",
+                    updated,
+                )
+            for var in fetchone_vars:
+                updated = re.sub(
+                    r"\bjsonify\(\s*" + re.escape(var) + r"\s*\)",
+                    f"jsonify(dict({var}) if {var} is not None else None)",
+                    updated,
+                )
+
+                def _attr(match, var=var):
+                    attr = match.group(1)
+                    if attr in _ROW_METHODS:
+                        return match.group(0)
+                    return f"{var}['{attr}']"
+
+                updated = re.sub(
+                    r"\b" + re.escape(var) + r"\.([A-Za-z_]\w*)\b(?!\s*\()",
+                    _attr,
+                    updated,
+                )
+            new_lines.append(updated)
+        fixed = "\n".join(new_lines) + ("\n" if content.endswith("\n") else "")
+        if fixed == content:
+            continue
+        try:
+            compile(fixed, path, "exec")
+        except SyntaxError:
+            continue
+        _set_content(entry, fixed)
+        warnings.append(
+            f"{path}: converted sqlite3.Row results for jsonify/field access."
         )
     return warnings
 
