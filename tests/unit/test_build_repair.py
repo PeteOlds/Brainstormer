@@ -25,4 +25,5 @@ def test_repair_written_build_fixes_requirements_and_config(tmp_path):
 def test_repair_written_build_is_idempotent(tmp_path):
     (tmp_path / "requirements.txt").write_text("Flask==3.0\n")
     first = repair_written_build(str(tmp_path))
-    assert first == ([], [])
+    assert first[1] == ["requirements.txt"]  # SQLAlchemy compat pin added
+    assert repair_written_build(str(tmp_path)) == ([], [])
