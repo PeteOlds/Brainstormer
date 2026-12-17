@@ -80,17 +80,17 @@ _HOME_FORM_SNIPPET = (
 _UPLOAD_ROUTE_TEMPLATE = (
     "\n\n@__APP__.route('/upload', methods=['POST'])\n"
     "def _brainstormer_upload():\n"
-    "    import os\n"
     "    from flask import jsonify, request\n"
+    "    from os import makedirs, path as _brainstormer_path\n"
     "    from werkzeug.utils import secure_filename\n"
     "    file = request.files.get('image')\n"
     "    if file is None:\n"
     "        file = next(iter(request.files.values()), None)\n"
     "    if file is None or not getattr(file, 'filename', ''):\n"
     "        return jsonify({'error': 'No file selected.'}), 400\n"
-    "    os.makedirs('uploads', exist_ok=True)\n"
+    "    makedirs('uploads', exist_ok=True)\n"
     "    name = secure_filename(file.filename) or 'upload'\n"
-    "    file.save(os.path.join('uploads', name))\n"
+    "    file.save(_brainstormer_path.join('uploads', name))\n"
     "    return jsonify({'ok': True, 'filename': name}), 201\n"
 )
 

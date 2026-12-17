@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.23 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.151 — Missing `import os` repair only counts a module-level import.**
+  - **What changed:** the check now only treats a column-0 `import os` / `from os` as satisfying `os.` usage; an `import os` inside another function (our upload handler) no longer masks a missing module-level import.
+  - **Why:** IDEA-4794 still crashed at `os.makedirs('uploads', ...)` after BUG.150 because the upload handler's local `import os` made the repair think `os` was imported.
+  - **What you now see:** IDEA-4794 gets `import os` at the top and boots; its API/UI checks run against the app.
+  - **Migration/configuration:** none; repair runs on Re-verify.
+  - **Verification:** unit test with a function-local import; live IDEA-4794 re-verify and test run.
+
+---
+
 ## v0.133.22 — 2026-12-17
 
 ### Bug fixes

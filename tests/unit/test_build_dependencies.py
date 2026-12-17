@@ -404,3 +404,27 @@ def test_repair_missing_os_import():
     assert repair_missing_os_import(files) == []
     already = [{"path": "a.py", "content": "import os\nos.getcwd()\n"}]
     assert repair_missing_os_import(already) == []
+
+
+def test_repair_missing_os_import_ignores_function_local_import():
+    """BUG.150: a local `import os` inside a handler does not cover
+    module-level os.makedirs (IDEA-4794)."""
+    from app.services.build_dependencies import repair_missing_os_import
+
+    files = [
+        {
+            "path": "app.py",
+            "content": (
+                "from flask import Flask\n"
+                "os.makedirs('uploads', exist_ok=True)\n"
+                "app = Flask(__name__)\n"
+                "def handler():\n"
+                "    import os\n"
+                "    return os.getcwd()\n"
+            ),
+        }
+    ]
+    warnings = repair_missing_os_import(files)
+    assert files[0]["content"].startswith("import os\n")
+    assert warnings
+    compile(files[0]["content"], "app.py", "exec")
