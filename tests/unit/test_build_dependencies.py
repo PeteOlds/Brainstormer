@@ -428,3 +428,92 @@ def test_repair_missing_os_import_ignores_function_local_import():
     assert files[0]["content"].startswith("import os\n")
     assert warnings
     compile(files[0]["content"], "app.py", "exec")
+
+
+def test_repair_create_all_handles_split_module_and_main_block():
+    """BUG.155: create_all inside the main block never runs under flask run;
+    db.init_app(app) with imported db must still get a module-level call."""
+    from app.services.build_dependencies import repair_create_all
+
+    content = (
+        "from flask import Flask\n"
+        "from src.db import db\n\n"
+        "def create_app():\n"
+        "    app = Flask(__name__)\n"
+        "    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///a.db'\n"
+        "    db.init_app(app)\n"
+        "    return app\n\n"
+        "app = create_app()\n\n"
+        "class Document(db.Model):\n"
+        "    id = db.Column(db.Integer, primary_key=True)\n\n"
+        "if __name__ == '__main__':\n"
+        "    with app.app_context():\n"
+        "        db.create_all()\n"
+        "    app.run(debug=True)\n"
+    )
+    files = [{"path": "src/app.py", "content": content}]
+    warnings = repair_create_all(files)
+    fixed = files[0]["content"]
+    compile(fixed, "src/app.py", "exec")
+    assert fixed.count("db.create_all()") == 2
+    assert fixed.index("with app.app_context():") < fixed.index("if __name__")
+    assert warnings and "create_all" in warnings[0]
+    assert repair_create_all(files) == []
+
+
+def test_repair_init_db_call_added_when_defined_but_unused():
+    """BUG.155: an uncalled init_db() left IDEA-11233 without its table."""
+    from app.services.build_dependencies import repair_init_db_call
+
+    content = (
+        "from flask import Flask\napp = Flask(__name__)\n\n"
+        "def init_db():\n"
+        "    with app.app_context():\n"
+        "        pass\n\n"
+        "@app.route('/')\ndef home():\n    return 'ok'\n\n"
+        "if __name__ == '__main__':\n    app.run(debug=True)\n"
+    )
+    files = [{"path": "app.py", "content": content}]
+    warnings = repair_init_db_call(files)
+    fixed = files[0]["content"]
+    compile(fixed, "app.py", "exec")
+    assert "\ninit_db()\n" in fixed
+    assert fixed.index("\ninit_db()\n") < fixed.index("if __name__")
+    assert warnings and "init_db()" in warnings[0]
+    assert repair_init_db_call(files) == []
+    called = [{"path": "app.py", "content": "def init_db():\n    pass\ninit_db()\n"}]
+    assert repair_init_db_call(called) == []
+
+
+def test_repair_sqlite_row_usage_makes_json_and_attrs_safe():
+    """BUG.156: sqlite3.Row fetchall/fetchone cannot go through jsonify or
+    attribute access directly."""
+    from app.services.build_dependencies import repair_sqlite_row_usage
+
+    content = (
+        "import sqlite3\nfrom flask import Flask, jsonify, request\n\n"
+        "def get_db():\n"
+        "    conn = sqlite3.connect('app.db')\n"
+        "    conn.row_factory = sqlite3.Row\n"
+        "    return conn\n\n"
+        "@app.route('/api/vulnerabilities', methods=['POST'])\n"
+        "def add_vulnerability():\n"
+        "    data = request.get_json()\n"
+        "    conn = get_db()\n"
+        "    conn.execute('INSERT INTO vulnerability_scans (project_name) VALUES (?)', (data.get('project_name'),))\n"
+        "    vulnerability_id = conn.execute('SELECT id FROM vulnerability_scans').fetchone()\n"
+        "    return jsonify({'id': vulnerability_id.id}), 201\n\n"
+        "@app.route('/api/vulnerabilities', methods=['GET'])\n"
+        "def get_vulnerabilities():\n"
+        "    conn = get_db()\n"
+        "    vulnerabilities = conn.execute('SELECT * FROM vulnerability_scans').fetchall()\n"
+        "    return jsonify(vulnerabilities)\n"
+    )
+    files = [{"path": "src/app.py", "content": content}]
+    warnings = repair_sqlite_row_usage(files)
+    fixed = files[0]["content"]
+    compile(fixed, "src/app.py", "exec")
+    assert "jsonify([dict(_row) for _row in vulnerabilities])" in fixed
+    assert "vulnerability_id['id']" in fixed
+    assert warnings and "sqlite3.Row" in warnings[0]
+    assert repair_sqlite_row_usage(files) == []

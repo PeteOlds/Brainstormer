@@ -25,6 +25,26 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.28 — 2026-12-18
+
+### Bug fixes
+
+- **BUG.155 — Table setup now runs at import for split-module apps and uncalled `init_db()`.**
+  - **What changed:** `db.create_all()` is now inserted at module level (before the main block) when a generated app imports its `db`, calls `db.init_app(app)`, and defines `db.Model` classes — including when `create_all()` only existed inside `if __name__ == '__main__':` (which never runs under `flask run`). A zero-argument `init_db()` / `init_database()` / `create_tables()` / `init_tables()` that is defined but never called is now called before the main block. Wired into preview, confirm-write and in-place Re-verify repair.
+  - **Why:** IDEA-11358's `flask run` started with `no such table: documentation_task`, and IDEA-11233 defined `init_db()` without ever calling it, so `/api/vulnerabilities` returned 500 `no such table: vulnerability_scans`.
+  - **What you now see:** tables exist on first request; IDEA-11358's `/documents` endpoints return 200/201 and IDEA-11233's vulnerabilities table is created.
+  - **Migration/configuration:** none; in-place repair runs on Re-verify.
+  - **Verification:** unit tests for split-module create_all hoisting, unused `init_db()` call, idempotency; live Re-verify and test runs of IDEA-11358 and IDEA-11233.
+
+- **BUG.156 — `sqlite3.Row` results are made JSON-safe and attribute-safe.**
+  - **What changed:** when a file uses `row_factory = sqlite3.Row`, a `fetchall()` variable passed to `jsonify(...)` is wrapped as `[dict(_row) for _row in <var>]`, a `fetchone()` variable passed to `jsonify` becomes `dict(<var>)` when not None, and attribute access on a `fetchone()` variable (`row.id`) is rewritten to item access (`row['id']`), leaving Row methods (`keys`, etc.) untouched.
+  - **Why:** IDEA-11233's POST handler used `vulnerability_id.id` and GET passed a list of `sqlite3.Row` straight to `jsonify`; both raise 500 even when the table exists.
+  - **What you now see:** IDEA-11233's `POST /api/vulnerabilities` returns 201 and `GET /api/vulnerabilities` returns 200 JSON.
+  - **Migration/configuration:** none; in-place repair runs on Re-verify.
+  - **Verification:** unit tests for fetchall JSON wrap, fetchone attribute rewrite, idempotency; live IDEA-11233 Re-verify and test re-run.
+
+---
+
 ## v0.133.27 — 2026-12-18
 
 ### Documentation
