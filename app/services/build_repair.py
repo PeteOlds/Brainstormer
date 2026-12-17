@@ -16,10 +16,13 @@ from app.services.build_dependencies import (
     add_missing_import_packages,
     ensure_sqlalchemy_compat,
     missing_imports,
+    repair_create_engine_calls,
+    repair_duplicate_app_assignments,
     repair_requirements,
     repair_sqlalchemy_config,
     sanitize_known_bad_packages,
 )
+from app.services.build_file_helpers import repair_upload_route
 
 
 def repair_written_build(build_root: str) -> Tuple[List[str], List[str]]:
@@ -109,6 +112,15 @@ def repair_written_build(build_root: str) -> Tuple[List[str], List[str]]:
             config_warnings = repair_sqlalchemy_config([entry])
             content = entry["content"]
             warnings.extend(config_warnings)
+            warnings.extend(repair_create_engine_calls([entry]))
+            warnings.extend(repair_duplicate_app_assignments([entry]))
+            # BUG.140: an injected home page posts to /upload; older
+            # written apps got the form without the handler.
+            content, upload_warning = repair_upload_route(entry["content"])
+            if upload_warning:
+                entry["content"] = content
+                warnings.append(f"{entry['path']}: {upload_warning}")
+            content = entry["content"]
         if content != before.get(entry["path"]):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")

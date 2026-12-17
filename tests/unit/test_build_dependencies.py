@@ -277,3 +277,52 @@ def test_ensure_compat_upgrades_old_flask_sqlalchemy():
     assert "Flask-SQLAlchemy>=3.1,<4" in text
     assert "==2.5.1" not in text
     assert warnings and "Flask-SQLAlchemy" in warnings[0]
+
+
+def test_repair_create_engine_gives_bare_call_a_url():
+    """BUG.141: bare create_engine() crashes at import (IDEA-11437)."""
+    from app.services.build_dependencies import repair_create_engine_calls
+
+    files = [
+        {
+            "path": "src/app.py",
+            "content": (
+                "import os\n"
+                "from sqlalchemy import create_engine\n"
+                "engine = create_engine()\n"
+                "other = create_engine('sqlite:///x.db')\n"
+            ),
+        }
+    ]
+    warnings = repair_create_engine_calls(files)
+    text = files[0]["content"]
+    assert (
+        "engine = create_engine(os.getenv('DATABASE_URL', 'sqlite:///app.db'))" in text
+    )
+    assert "other = create_engine('sqlite:///x.db')" in text
+    assert warnings and "create_engine" in warnings[0]
+    assert repair_create_engine_calls(files) == []
+
+
+def test_repair_duplicate_flask_assignment_keeps_first():
+    """BUG.142: a second app = Flask(__name__) drops earlier config."""
+    from app.services.build_dependencies import repair_duplicate_app_assignments
+
+    files = [
+        {
+            "path": "backend/src/app.py",
+            "content": (
+                "app = Flask(__name__)\n"
+                "app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///app.db'\n"
+                "app = Flask(__name__)\n"
+                "app.config['SECRET_KEY'] = 'x'\n"
+            ),
+        }
+    ]
+    warnings = repair_duplicate_app_assignments(files)
+    text = files[0]["content"]
+    assert text.count("app = Flask(__name__)") == 1
+    assert "SQLALCHEMY_DATABASE_URI" in text
+    assert "SECRET_KEY" in text
+    assert warnings and "duplicate Flask app" in warnings[0]
+    assert repair_duplicate_app_assignments(files) == []

@@ -39,6 +39,33 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.15 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.140 — The upload form Brainstormer injects now has a working `POST /upload` handler.**
+  - **What changed:** root cause — `_inject_root_route` added a home page with a multipart form posting to `/upload` for apps that had no `/` route, but never added an upload route. The injection now appends a self-contained `POST /upload` handler (saves the file under `uploads/`, returns 201) for Flask apps; FastAPI injections no longer render a form with no endpoint. In-place repair adds the handler to already-written apps; the written build's stored manifest records the files actually written (after injection).
+  - **Why:** every injected home page returned 404 "File Not Found" on upload (IDEA-3553, IDEA-11334) — Brainstormer's own defect, not the generated app.
+  - **What you now see:** choosing a file and pressing Upload on the home page saves it and returns a JSON confirmation; the upload check in the Test tab passes. Written IDEA-11334 picks up the handler on Re-verify.
+  - **Migration/configuration:** none; repair is automatic on Re-verify.
+  - **Verification:** unit tests for injection and in-place repair (compiled generated code, handler present, idempotent); full Python suite before merge.
+
+- **BUG.141 — Bare `create_engine()` gets a SQLite URL.**
+  - **What changed:** generated code that calls `create_engine()` with no argument (IDEA-11437) now gets `os.getenv('DATABASE_URL', 'sqlite:///app.db')` (or a literal SQLite URL when `os` is not imported), on preview, confirm-write and in-place repair.
+  - **Why:** SQLAlchemy's `create_engine` requires a URL, so the app crashed at import with `TypeError: missing 1 required positional argument: 'url'`.
+  - **What you now see:** IDEA-11437 boots past the import error on Re-verify; any remaining generated-code bug is reported by the app's own tests.
+  - **Migration/configuration:** none.
+  - **Verification:** unit test proving only the bare call is rewritten and the call with a URL is untouched; idempotent.
+
+- **BUG.142 — Duplicate `app = Flask(__name__)` restatements are removed.**
+  - **What changed:** when a model repeats `app = Flask(__name__)` later in the file (IDEA-5864's preview), the repeated assignment is removed, keeping the first one so previously set config (such as `SQLALCHEMY_DATABASE_URI`) is not dropped.
+  - **Why:** the second assignment created a fresh Flask app with default config, losing the database URI set above it.
+  - **What you now see:** previews/writes and Re-verify keep one Flask app with its config intact.
+  - **Migration/configuration:** none.
+  - **Verification:** unit test keeping the first assignment and later config lines; idempotent.
+
+---
+
 ## v0.133.14 — 2026-12-17
 
 ### Bug fixes

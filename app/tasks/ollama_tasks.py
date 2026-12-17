@@ -551,11 +551,15 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     write_warnings = _ensure_requirements(manifest_files) or []
     # BUG.120: deterministic SQLAlchemy config-key repair before lint.
     from app.services.build_dependencies import (
+        repair_create_engine_calls,
+        repair_duplicate_app_assignments,
         repair_sqlalchemy_config,
         sanitize_known_bad_packages,
     )
 
     write_warnings += repair_sqlalchemy_config(manifest_files)
+    write_warnings += repair_create_engine_calls(manifest_files)
+    write_warnings += repair_duplicate_app_assignments(manifest_files)
     write_warnings += sanitize_known_bad_packages(manifest_files)
     # BUG.127: imports of files already in the target repo are local.
     # `context` merges on-disk repo files with this incremental preview.
@@ -652,6 +656,9 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
             provider_used=preview.provider_used,
             result_data={
                 **preview.result_data,
+                # BUG.140: record the files actually written (after
+                # deterministic repairs and root-route injection).
+                "files": manifest_files,
                 "written": True,
                 # BUG.115 slice 2: every written build starts life with a
                 # verification record (pending) so the outcome is always
@@ -1532,14 +1539,15 @@ def run_secondary_action(
                     )
                 # BUG.120: deterministic SQLAlchemy config-key repair.
                 from app.services.build_dependencies import (
+                    repair_create_engine_calls,
+                    repair_duplicate_app_assignments,
                     repair_sqlalchemy_config,
-                )
-
-                warnings.extend(repair_sqlalchemy_config(draft.files))
-                from app.services.build_dependencies import (
                     sanitize_known_bad_packages,
                 )
 
+                warnings.extend(repair_sqlalchemy_config(draft.files))
+                warnings.extend(repair_create_engine_calls(draft.files))
+                warnings.extend(repair_duplicate_app_assignments(draft.files))
                 warnings.extend(sanitize_known_bad_packages(draft.files))
                 draft.files = [
                     (

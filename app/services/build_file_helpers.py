@@ -5,6 +5,7 @@ so existing callers keep working.
 """
 
 import ast
+import re
 import sys
 
 _IMPORT_TO_PACKAGE = {
@@ -58,14 +59,75 @@ def _merge_files(base: list, overlay: list) -> list:
     return list(by_path.values())
 
 
+# BUG.140: the injected home page posts to /upload. Without a matching
+# handler every app whose home page Brainstormer supplied returned 404
+# "File Not Found" on upload (IDEA-3553, IDEA-11334). The handler is
+# self-contained (local imports) so it never depends on what the model
+# happened to import at the top of the file.
+_UPLOAD_ROUTE_RE = re.compile(
+    r"@[\w.]+\.(?:route|post)\(\s*['\"]/upload['\"]", re.IGNORECASE
+)
+
+_HOME_FORM_SNIPPET = (
+    "    return ('<h1>App is running</h1>'\n"
+    "            '<p>Your app is live. Upload an image below:</p>'\n"
+    '            \'<form action="/upload" method="POST" enctype="multipart/form-data">\'\n'
+    '            \'<input type="file" name="image" accept="image/*">\'\n'
+    "            '<button type=\"submit\">Upload</button>'\n"
+    "            '</form>')\n"
+)
+
+_UPLOAD_ROUTE_TEMPLATE = (
+    "\n\n@__APP__.route('/upload', methods=['POST'])\n"
+    "def _brainstormer_upload():\n"
+    "    import os\n"
+    "    from flask import jsonify, request\n"
+    "    from werkzeug.utils import secure_filename\n"
+    "    file = request.files.get('image')\n"
+    "    if file is None:\n"
+    "        file = next(iter(request.files.values()), None)\n"
+    "    if file is None or not getattr(file, 'filename', ''):\n"
+    "        return jsonify({'error': 'No file selected.'}), 400\n"
+    "    os.makedirs('uploads', exist_ok=True)\n"
+    "    name = secure_filename(file.filename) or 'upload'\n"
+    "    file.save(os.path.join('uploads', name))\n"
+    "    return jsonify({'ok': True, 'filename': name}), 201\n"
+)
+
+
+def _upload_route_snippet(app_var: str) -> str:
+    return _UPLOAD_ROUTE_TEMPLATE.replace("__APP__", app_var)
+
+
+def _flask_app_var(content: str) -> str:
+    match = re.search(r"^(\w+)\s*=\s*Flask\(", content, re.M)
+    return match.group(1) if match else "app"
+
+
+def repair_upload_route(content: str) -> tuple[str, str | None]:
+    """Return (content, warning) adding a POST /upload handler when the
+    page renders an upload form but the app defines no upload route."""
+    if not isinstance(content, str):
+        return content, None
+    if "/upload" not in content or "multipart/form-data" not in content:
+        return content, None
+    if _UPLOAD_ROUTE_RE.search(content):
+        return content, None
+    if "Flask(" not in content:
+        return content, None
+    app_var = _flask_app_var(content)
+    fixed = content.rstrip() + "\n" + _upload_route_snippet(app_var)
+    return fixed, "added the missing POST /upload handler for the upload form."
+
+
 def _inject_root_route(files: list) -> None:
     """Add a simple root route to Flask/FastAPI apps that lack one.
 
     Non-technical users expect "Open app" to show something. If the app
     has no '/' route, append a minimal one so they don't see a 404.
+    Flask apps also get the matching POST /upload handler (BUG.140), so
+    the form on the injected page actually works.
     """
-    import re
-
     for entry in files or []:
         if not isinstance(entry, dict):
             continue
@@ -86,28 +148,19 @@ def _inject_root_route(files: list) -> None:
             app_var = m.group(1)
         if "Flask(" in content:
             snippet = (
-                "\n\nos.makedirs('uploads', exist_ok=True)\n"
-                "\n@app.route('/')\n"
-                "def _brainstormer_home():\n"
-                "    return ('<h1>App is running</h1>'\n"
-                "            '<p>Your app is live. Upload an image below:</p>'\n"
-                '            \'<form action="/upload" method="POST" enctype="multipart/form-data">\'\n'
-                '            \'<input type="file" name="image" accept="image/*">\'\n'
-                "            '<button type=\"submit\">Upload</button>'\n"
-                "            '</form>')\n"
+                f"\n\n@{app_var}.route('/')\n"
+                "def _brainstormer_home():\n" + _HOME_FORM_SNIPPET
             )
-            snippet = snippet.replace("@app.route", f"@{app_var}.route")
+            if not _UPLOAD_ROUTE_RE.search(content):
+                snippet += _upload_route_snippet(app_var)
         else:
+            # FastAPI file uploads need python-multipart; keep the home
+            # page simple so the injected route cannot break boot.
             snippet = (
-                "\n\n@{av}.get('/')\n"
+                f"\n\n@{app_var}.get('/')\n"
                 "def _brainstormer_home():\n"
-                "    return ('<h1>App is running</h1>'\n"
-                "            '<p>Your app is live. Upload an image below:</p>'\n"
-                '            \'<form action="/upload" method="POST" enctype="multipart/form-data">\'\n'
-                '            \'<input type="file" name="image" accept="image/*">\'\n'
-                "            '<button type=\"submit\">Upload</button>'\n"
-                "            '</form>')\n"
-            ).format(av=app_var)
+                "    return '<h1>App is running</h1>'\n"
+            )
         entry["content"] = content.rstrip() + "\n" + snippet
 
 
