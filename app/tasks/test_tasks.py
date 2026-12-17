@@ -22,7 +22,7 @@ logger = structlog.get_logger()
 # Bumped when matching/execution behaviour changes, stamped into every
 # run message (BUG.113): a run executed by a stale worker is obvious in
 # the UI instead of looking like the new code failed.
-RUNNER_VERSION = "4"
+RUNNER_VERSION = "5"
 
 
 def _now():
@@ -123,10 +123,99 @@ def _parse_api_check(name, description=""):
     return method, path, expected
 
 
-def _execute_api_check(app_url, method, path, expected=None):
+_NEGATIVE_CHECK_RE = re.compile(
+    r"\b(missing|without|empty|blank|invalid|reject|rejected|required)\b", re.I
+)
+
+
+def _route_fields(files: list, method: str, path: str) -> list:
+    """Field names read by the generated handler for ``method path``."""
+    fields: list = []
+    route_re = re.compile(
+        r"@[\w.]+\.(?:route|post|put|patch|get|delete)\(\s*['\"]"
+        + re.escape(path)
+        + r"['\"][^)]*\)\s*\n\s*def\s+\w+\s*\([^)]*\)\s*:",
+        re.I,
+    )
+    for entry in files or []:
+        if not isinstance(entry, dict):
+            continue
+        content = str(entry.get("content") or "")
+        if path not in content:
+            continue
+        for match in route_re.finditer(content):
+            decorator = match.group(0)
+            upper = decorator.upper()
+            if method not in upper and "METHODS" not in upper:
+                if method != "GET":
+                    continue
+            start = match.end()
+            nxt = re.search(r"\n(?:@|def |class |if __name__)", content[start:])
+            body = content[start : start + nxt.start()] if nxt else content[start:]
+            for pattern in (
+                r"\bdata(?:\.get\s*\(|\[)\s*['\"]([A-Za-z_]\w*)['\"]",
+                r"\brequest\.json(?:\.get\s*\(|\[)\s*['\"]([A-Za-z_]\w*)['\"]",
+                r"\brequest\.args(?:\.get\s*\(|\[)\s*['\"]([A-Za-z_]\w*)['\"]",
+                r"\brequest\.form(?:\.get\s*\(|\[)\s*['\"]([A-Za-z_]\w*)['\"]",
+            ):
+                for name in re.findall(pattern, body):
+                    if name not in fields:
+                        fields.append(name)
+    return fields
+
+
+def _sample_value(name: str) -> object:
+    low = (name or "").lower()
+    if "time" in low or "date" in low or low.endswith("_at"):
+        return "2026-01-01T00:00:00"
+    if low.startswith(("is_", "has_")) or low in ("active", "enabled"):
+        return True
+    if any(
+        key in low
+        for key in (
+            "count",
+            "usage",
+            "severity",
+            "value",
+            "number",
+            "num",
+            "tokens",
+            "quantity",
+            "amount",
+            "id",
+        )
+    ):
+        return 1
+    return "sample"
+
+
+def _sample_payload(
+    files: list, method: str, path: str, name: str = "", description: str = ""
+) -> dict:
+    """Sample request payload derived from the generated route (BUG.153).
+
+    A positive POST/GET check was always sent ``{}``, so endpoints that
+    validate required fields returned 400 even when healthy. Read the
+    fields the handler accesses and send plausible values. Checks that
+    explicitly test missing/invalid input still send ``{}``.
+    """
+    if _NEGATIVE_CHECK_RE.search(f"{name or ''} {description or ''}"):
+        return {}
+    fields = _route_fields(files, method, path)
+    return {field: _sample_value(field) for field in fields[:10]}
+
+
+def _execute_api_check(app_url, method, path, expected=None, payload=None):
     """Fire one real HTTP request at the smoke app. Returns (ok, evidence)."""
+    import json as _json
+    import urllib.parse as _parse
+
     url = app_url.rstrip("/") + (path or "/")
-    data = b"{}" if method in ("POST", "PUT", "PATCH") else None
+    data = None
+    if method in ("POST", "PUT", "PATCH"):
+        data = _json.dumps(payload if payload is not None else {}).encode()
+    elif method == "GET" and payload:
+        url += "?" + _parse.urlencode(payload)
     req = urllib.request.Request(url, method=method, data=data)
     if data is not None:
         req.add_header("Content-Type", "application/json")
@@ -849,7 +938,24 @@ def run_idea_tests(
             covered_routes.add((method, path))
             executed += 1
             if ready:
-                ok, evidence = _execute_api_check(app_url, method, path, expected)
+                try:
+                    from app.services.build_service import existing_repo_files
+
+                    route_files = list(
+                        (build.result_data or {}).get("files") or []
+                    ) + list(existing_repo_files(workdir))
+                except Exception:  # noqa: BLE001
+                    route_files = list((build.result_data or {}).get("files") or [])
+                payload = _sample_payload(
+                    route_files,
+                    method,
+                    path,
+                    r.name or "",
+                    r.description or "",
+                )
+                ok, evidence = _execute_api_check(
+                    app_url, method, path, expected, payload
+                )
             else:
                 ok, evidence = False, f"{method} {path} -> app not ready"
             _update_row(r, TestStatus.PASSED if ok else TestStatus.FAILED, evidence)

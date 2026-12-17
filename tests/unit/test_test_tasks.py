@@ -451,3 +451,89 @@ def test_execute_api_check_without_expected_status_requires_success():
             "http://127.0.0.1:8001", "GET", "/tokens"
         )
     assert ok is True
+
+
+def test_sample_payload_reads_route_fields():
+    """BUG.153: POST checks send fields the handler validates."""
+    files = [
+        {
+            "path": "src/app.py",
+            "content": (
+                "@app.route('/skeletons', methods=['POST'])\n"
+                "def create_new_skeleton():\n"
+                "    data = request.get_json()\n"
+                "    description = data.get('description')\n"
+                "    if not description:\n"
+                "        return jsonify({'error': 'required'}), 400\n"
+                "    return jsonify({}), 201\n"
+            ),
+        }
+    ]
+    payload = test_tasks._sample_payload(
+        files, "POST", "/skeletons", "POST /skeletons returns a valid response"
+    )
+    assert payload == {"description": "sample"}
+    negative = test_tasks._sample_payload(
+        files,
+        "POST",
+        "/skeletons",
+        "API: POST /skeletons - Missing Description",
+        "Send a JSON payload missing the description field; expect 400.",
+    )
+    assert negative == {}
+
+
+def test_execute_api_check_posts_sample_payload():
+    seen = {}
+
+    class _Resp:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=5):
+        seen["body"] = req.data
+        return _Resp()
+
+    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        ok, _evidence = test_tasks._execute_api_check(
+            "http://127.0.0.1:8001",
+            "POST",
+            "/skeletons",
+            201,
+            {"description": "sample"},
+        )
+    assert ok is True
+    assert seen["body"] == b'{"description": "sample"}'
+
+
+def test_execute_api_check_get_appends_query_parameters():
+    seen = {}
+
+    class _Resp:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=5):
+        seen["url"] = req.full_url
+        return _Resp()
+
+    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        ok, _evidence = test_tasks._execute_api_check(
+            "http://127.0.0.1:8001",
+            "GET",
+            "/tokens",
+            None,
+            {"start_time": "2026-01-01T00:00:00"},
+        )
+    assert ok is True
+    assert "start_time=2026-01-01T00" in seen["url"]

@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.25 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.153 — Positive API checks send a sample payload derived from the generated route.**
+  - **What changed:** the test runner reads the field names a route handler accesses (`data.get('description')`, `request.args.get(...)`, etc.) from the app source and sends plausible sample values (ISO timestamp for time fields, numbers for counts/ids, text otherwise). GET checks put them in the query string; POST/PUT/PATCH checks send them as JSON. Checks whose name/description tests missing/invalid/empty input still send `{}`. Runner version is now v5.
+  - **Why:** the runner always sent `{}` for POST bodies, so endpoints with required fields returned 400 even when healthy — IDEA-11437's `POST /skeletons` checks failed with 400 despite the handler expecting a `description` field.
+  - **What you now see:** a working create endpoint receives valid data and its generated check passes; negative validation checks still get `{}` and expect their 400.
+  - **Migration/configuration:** none.
+  - **Verification:** unit tests for field extraction, sample values, negative checks, JSON body and query-string sending; re-run of IDEA-11437/IDEA-5864 suites.
+
+---
+
 ## v0.133.24 — 2026-12-17
 
 ### Bug fixes
