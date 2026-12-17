@@ -39,6 +39,30 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.19 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.146 — Generated SQLAlchemy apps get `db.create_all()` so their tables exist.**
+  - **What changed:** Flask-SQLAlchemy 3 no longer creates tables implicitly. When a generated app defines `db.Model` classes and calls `SQLAlchemy(app)` but never calls `create_all()`, preview/confirm-write/in-place repair now insert `with app.app_context(): db.create_all()` before the `if __name__ == '__main__':` block (or at the end when there is none).
+  - **Why:** IDEA-11334's `/policies` endpoints returned 500 `no such table: policy_violation` on the first request even after the app booted healthy.
+  - **What you now see:** a freshly booted app has its tables; `GET /policies` returns 200.
+  - **Migration/configuration:** none; repair runs on Re-verify.
+  - **Verification:** unit tests that the call is inserted before `app.run()` and compiles; idempotent; live IDEA-11334 test run.
+
+- **BUG.147 — Model classes get a default `to_dict()` when generated routes call it.**
+  - **What changed:** when a Python file calls `.to_dict()` but no model class defines it, each direct `db.Model`/`Model` subclass without `to_dict` gets a column-based method (`{column.name: getattr(self, column.name) for column in self.__table__.columns}`).
+  - **Why:** generated routes return `jsonify(obj.to_dict())` while the model declares only columns, raising `AttributeError` at request time.
+  - **What you now see:** IDEA-11334's `/policies` JSON responses work and its generated checks pass.
+  - **Migration/configuration:** none.
+  - **Verification:** unit tests for injection, compilation, no-op when unused, and in-place repair; idempotent; live IDEA-11334 run.
+
+### Also in this release
+
+- **BUG.140 follow-up:** injected root/upload routes are now inserted before `if __name__ == '__main__':`, so script-run apps (`python app.py`) register them before `app.run()` blocks.
+
+---
+
 ## v0.133.18 — 2026-12-17
 
 ### Bug fixes

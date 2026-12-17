@@ -344,6 +344,118 @@ def repair_duplicate_app_assignments(files: list) -> List[str]:
     return warnings
 
 
+def repair_create_all(files: list) -> List[str]:
+    """BUG.146: Flask-SQLAlchemy 3 no longer creates tables implicitly.
+
+    Generated apps define ``db.Model`` classes and query them without
+    calling ``db.create_all()``, so the first request dies with
+    ``no such table``. Insert the call after the models are defined (and
+    before an ``if __name__ == '__main__'`` block that would block).
+    """
+    warnings: List[str] = []
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.endswith(".py"):
+            continue
+        content = _file_field(entry, "content")
+        if "create_all(" in content:
+            continue
+        if ".Model" not in content or "SQLAlchemy(" not in content:
+            continue
+        app_match = re.search(r"^(\w+)\s*=\s*Flask\(", content, re.M)
+        db_match = re.search(r"^(\w+)\s*=\s*SQLAlchemy\(", content, re.M)
+        if not app_match or not db_match:
+            continue
+        snippet = (
+            f"with {app_match.group(1)}.app_context():\n"
+            f"    {db_match.group(1)}.create_all()\n"
+        )
+        main_match = re.search(
+            r"(?m)^if\s+__name__\s*==\s*['\"]__main__['\"]\s*:", content
+        )
+        if main_match:
+            fixed = (
+                content[: main_match.start()].rstrip()
+                + "\n\n"
+                + snippet
+                + "\n"
+                + content[main_match.start() :]
+            )
+        else:
+            fixed = content.rstrip() + "\n\n" + snippet
+        try:
+            compile(fixed, path, "exec")
+        except SyntaxError:
+            continue
+        _set_content(entry, fixed)
+        warnings.append(
+            f"{path}: added {db_match.group(1)}.create_all() so the "
+            "SQLAlchemy tables exist at boot."
+        )
+    return warnings
+
+
+def repair_model_to_dict(files: list) -> List[str]:
+    """BUG.147: add a default ``to_dict()`` to model classes missing one.
+
+    Generated routes return ``obj.to_dict()`` while the model class only
+    declares columns, so the endpoint raises AttributeError at runtime.
+    """
+    warnings: List[str] = []
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.endswith(".py"):
+            continue
+        content = _file_field(entry, "content")
+        if ".to_dict(" not in content or "def to_dict(" in content:
+            continue
+        try:
+            tree = ast.parse(content)
+        except SyntaxError:
+            continue
+        inserts: List[Tuple[int, int]] = []
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            bases = [ast.unparse(base) for base in node.bases]
+            if not any(base.endswith("Model") for base in bases):
+                continue
+            if any(
+                isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and child.name == "to_dict"
+                for child in node.body
+            ):
+                continue
+            if not node.body:
+                continue
+            indent = " " * node.body[0].col_offset
+            end_line = max(
+                getattr(child, "end_lineno", child.lineno) for child in node.body
+            )
+            inserts.append((end_line, len(indent)))
+        if not inserts:
+            continue
+        lines = content.splitlines()
+        for end_line, indent_size in sorted(inserts, reverse=True):
+            pad = " " * indent_size
+            method = [
+                f"{pad}def to_dict(self):",
+                f"{pad}    return {{",
+                f"{pad}        column.name: getattr(self, column.name)",
+                f"{pad}        for column in self.__table__.columns",
+                f"{pad}    }}",
+            ]
+            lines[end_line:end_line] = method
+        fixed = "\n".join(lines) + ("\n" if content.endswith("\n") else "")
+        try:
+            compile(fixed, path, "exec")
+        except SyntaxError:
+            continue
+        _set_content(entry, fixed)
+        warnings.append(f"{path}: added a default to_dict() to model class(es).")
+    return warnings
+
+
 def repair_sqlalchemy_config(files: list) -> List[str]:
     """BUG.120: rewrite the classic config-key mistake deterministically.
 

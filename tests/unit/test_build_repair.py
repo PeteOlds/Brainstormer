@@ -121,3 +121,47 @@ def test_inject_root_route_leaves_existing_upload_route_alone():
     _inject_root_route(files)
     assert files[0]["content"].count("@app.route('/upload'") == 1
     assert "@app.route('/')" in files[0]["content"]
+
+
+def test_inject_root_route_inserted_before_main_block():
+    """BUG.140 follow-up: routes must register before app.run() blocks."""
+    from app.services.build_file_helpers import _inject_root_route
+
+    files = [
+        {
+            "path": "app.py",
+            "content": (
+                "from flask import Flask\napp = Flask(__name__)\n"
+                "if __name__ == '__main__':\n    app.run(debug=True)\n"
+            ),
+        }
+    ]
+    _inject_root_route(files)
+    content = files[0]["content"]
+    compile(content, "app.py", "exec")
+    assert "@app.route('/upload'" in content
+    assert content.index("@app.route('/upload'") < content.index("if __name__")
+
+
+def test_repair_written_build_adds_create_all_and_to_dict(tmp_path):
+    (tmp_path / "app.py").write_text(
+        "from flask import Flask, jsonify\n"
+        "from flask_sqlalchemy import SQLAlchemy\n"
+        "app = Flask(__name__)\n"
+        "app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///app.db'\n"
+        "db = SQLAlchemy(app)\n\n"
+        "class Policy(db.Model):\n"
+        "    id = db.Column(db.Integer, primary_key=True)\n\n"
+        "@app.route('/policies')\n"
+        "def list_policies():\n"
+        "    return jsonify([p.to_dict() for p in Policy.query.all()])\n\n"
+        "if __name__ == '__main__':\n    app.run(debug=True)\n"
+    )
+    warnings, _paths = repair_written_build(str(tmp_path))
+    text = (tmp_path / "app.py").read_text()
+    compile(text, "app.py", "exec")
+    assert "db.create_all()" in text
+    assert "def to_dict(self):" in text
+    assert text.index("db.create_all()") < text.index("if __name__")
+    assert any("to_dict" in w for w in warnings)
+    assert repair_written_build(str(tmp_path))[1] == []
