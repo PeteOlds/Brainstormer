@@ -359,7 +359,9 @@ def repair_missing_os_import(files: list) -> List[str]:
         content = _file_field(entry, "content")
         if not re.search(r"\bos\.\w", content):
             continue
-        if re.search(r"(?m)^\s*(?:import os\b|from os\b)", content):
+        # Only a module-level import makes os available elsewhere — an
+        # `import os` inside another function does not (BUG.150).
+        if re.search(r"(?m)^(?:import os\b|from os\b)", content):
             continue
         future = list(re.finditer(r"(?m)^from __future__ import [^\n]*\n?", content))
         if future:
