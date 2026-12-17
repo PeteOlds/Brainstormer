@@ -25,17 +25,16 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
-## v0.131.0 — 2026-12-08
+## v0.133.27 — 2026-12-18
 
-### Features
+### Documentation
 
-- **REQ.022 — Vote on comments (UI).** **What changed:** comments now support up/down voting. The idea detail comment thread renders a per-comment vote control (upvote/downvote buttons + live score); tapping fires the new `POST /api/v1/ideas/<idea_id>/comments/<comment_id>/vote` endpoint, which toggles the viewer's vote server-side (add / flip / remove) and returns the authoritative per-comment tally. **Why:** the backend vote surface had landed but there was no way to vote on comments from the app. **What the user now sees:** up/down arrows on each comment with the score, updating via the server. **Migration/configuration:** run `flask db upgrade` (migration `mm4c5d6e7f8a9_comment_votes.py`, adds `votes.comment_id` and the `uq_user_comment_vote` unique constraint). **Verification:** backend comment-vote integration tests green; Flutter `CommentVoteControl` widget tests and `IdeaComment` comment-vote parsing tests green; `flutter analyze` clean.
-
-- **REQ.023 — Comment votes on Dashboard.** **What changed:** the Dashboard **Most commented** list now shows the latest comment's vote control (score + up/down) for all user roles, voting through the same toggle endpoint; the dashboard payload now carries the latest comment's `id`, `user_vote`, `upvotes_count`, `downvotes_count` and `net_votes`. **Why:** comment voting was requested to be available on the Dashboard for all roles. **Migration/configuration:** run `flask db upgrade` (same migration as REQ.022). **Verification:** backend dashboard vote-fields integration test green; full Python suite before merge (coverage gate 75%).
-
-### Testing
-
-- Comment-vote slice: targeted backend comment/dashboard tests green (16 passed), full Python suite run before merge (only the pre-existing `test_full_pipeline_commits_build_target_before_the_child` failure), Flutter `flutter test` for comment models + vote control green, `flutter analyze` clean.
+- **Release-record correction — BUG.134 added, notes order fixed, roadmap reserves repaired.**
+  - **What changed:** recorded **BUG.134** (PR #215, v0.133.13) in `docs/ReleaseNotes.md` and the `docs/ROADMAP.md` ID index; moved the misplaced `v0.131.0` section from the top of `ReleaseNotes.md` down beside `v0.131.1`; moved the next-free-ID reserve rows (`REQ.134` and `BUG.155`) inside the Release Unassigned table (they had drifted outside it) so the reserve is visible and usable.
+  - **Why:** BUG.134 shipped but was missing from the release record and roadmap index, and the reserve rows/out-of-order section made the documentation hard to trust when choosing the next REQ/BUG number.
+  - **What you now see:** `docs/ReleaseNotes.md` lists every shipped BUG through BUG.154 in version order; `docs/ROADMAP.md` shows `REQ.134` and `BUG.155` as the next free IDs.
+  - **Migration/configuration:** none.
+  - **Verification:** version sync (`VERSION`, Flutter `kAppVersion` and roadmap header at 0.133.27); guardrail scripts and full Python/Flutter suites green.
 
 ---
 
@@ -276,6 +275,13 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
   - **What changed:** IDEA-11334 had two `SQLALCHEMY_DATABASE_URI` lines — a correct one with a SQLite default and a later defaultless one that overwrote it with `None`. Repair now replaces a defaultless assignment in place and dedupes duplicates; an already-correct file is left untouched (idempotent).
   - **Why:** appending a second config line made the boot failure worse, not better.
   - **Verification:** dedupe/defaultless replacement tests; full suites before merge.
+
+- **BUG.134 — Written builds upgrade old Flask-SQLAlchemy / Flask pins.**
+  - **What changed:** root cause — Flask-SQLAlchemy 2.5.1 and 3.0.1 read `sqlalchemy.__all__`, which SQLAlchemy 2.x removed, and Flask-SQLAlchemy 3.1 requires Flask >=2.2.5; the first in-place pin repair left those old pins in place, so IDEA-5864/11334 still failed. In-place repair (and the shared compatibility helper used on generated manifests) now upgrades old `Flask-SQLAlchemy==2.x`/`==3.0.x` pins to `Flask-SQLAlchemy>=3.1,<4` and raises old `Flask==2.0.x`/`==2.1.x` pins to `Flask>=2.2.5,<3`.
+  - **Why:** the apps kept crashing at boot with `AttributeError: module 'sqlalchemy' has no attribute '__all__'` (or a pip resolution conflict) even after SQLAlchemy was capped below 2.1 — the compatibility pair was still wrong.
+  - **What you now see:** Re-verify on IDEA-11334 reports `verification: healthy`, app running; IDEA-5864 installs a compatible stack (its remaining failure was generated code using `db.engine` at import time).
+  - **Migration/configuration:** none; restart workers after deploy.
+  - **Verification:** unit test (`test_ensure_compat_upgrades_old_flask_sqlalchemy`); full suites before merge; live re-verify of IDEA-11334 healthy.
 
 ---
 
@@ -745,6 +751,20 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 ### Bug fixes
 
 - **REQ.108 — Idea Status dropdown now shows the current status by default.** **What changed:** the Status dropdown on the Idea screen now always includes the idea's current status as the selected entry, followed by the admin-legal transition targets; selecting the same status is ignored. **Why:** the dropdown only offered allowed *transitions*, so the current status was never part of the item list and rendered blank by default. **What the user now sees:** the Status dropdown opens on the idea's current status; admins can move to legal next statuses. **Migration/configuration:** none. **Verification:** `flutter analyze` clean; full `flutter test` suite green (83 passed).
+
+---
+
+## v0.131.0 — 2026-12-08
+
+### Features
+
+- **REQ.022 — Vote on comments (UI).** **What changed:** comments now support up/down voting. The idea detail comment thread renders a per-comment vote control (upvote/downvote buttons + live score); tapping fires the new `POST /api/v1/ideas/<idea_id>/comments/<comment_id>/vote` endpoint, which toggles the viewer's vote server-side (add / flip / remove) and returns the authoritative per-comment tally. **Why:** the backend vote surface had landed but there was no way to vote on comments from the app. **What the user now sees:** up/down arrows on each comment with the score, updating via the server. **Migration/configuration:** run `flask db upgrade` (migration `mm4c5d6e7f8a9_comment_votes.py`, adds `votes.comment_id` and the `uq_user_comment_vote` unique constraint). **Verification:** backend comment-vote integration tests green; Flutter `CommentVoteControl` widget tests and `IdeaComment` comment-vote parsing tests green; `flutter analyze` clean.
+
+- **REQ.023 — Comment votes on Dashboard.** **What changed:** the Dashboard **Most commented** list now shows the latest comment's vote control (score + up/down) for all user roles, voting through the same toggle endpoint; the dashboard payload now carries the latest comment's `id`, `user_vote`, `upvotes_count`, `downvotes_count` and `net_votes`. **Why:** comment voting was requested to be available on the Dashboard for all roles. **Migration/configuration:** run `flask db upgrade` (same migration as REQ.022). **Verification:** backend dashboard vote-fields integration test green; full Python suite before merge (coverage gate 75%).
+
+### Testing
+
+- Comment-vote slice: targeted backend comment/dashboard tests green (16 passed), full Python suite run before merge (only the pre-existing `test_full_pipeline_commits_build_target_before_the_child` failure), Flutter `flutter test` for comment models + vote control green, `flutter analyze` clean.
 
 ---
 
