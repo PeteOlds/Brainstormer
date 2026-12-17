@@ -226,9 +226,9 @@ def derive_build_tests(
                     "name": f"POST {path} returns a valid response",
                     "description": (
                         f"Send a valid request to POST {path} (use the same "
-                        "fields the UI submits). Expect HTTP 200 and the "
-                        "documented JSON/HTML — and a clear error for a "
-                        "missing field."
+                        "fields the UI submits). Expect a 2xx success "
+                        "response and the documented JSON/HTML — and a "
+                        "clear error for a missing field."
                     ),
                     "test_type": "integration",
                 }
