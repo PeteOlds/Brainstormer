@@ -21,7 +21,7 @@ logger = structlog.get_logger()
 # Bumped when matching/execution behaviour changes, stamped into every
 # run message (BUG.113): a run executed by a stale worker is obvious in
 # the UI instead of looking like the new code failed.
-RUNNER_VERSION = "3"
+RUNNER_VERSION = "4"
 
 
 def _now():
@@ -170,6 +170,61 @@ def _upload_form_actions(files: list) -> list[str]:
             if path.startswith("/") and path not in actions:
                 actions.append(path)
     return actions
+
+
+def _smoke_command(cmd: list, workdir: str, port: int) -> list:
+    """Apply the smoke run's allocated port to the launch command (BUG.145).
+
+    Flask CLI: rewrite ``--port N`` / append ``--port N`` when absent.
+    Script apps: rewrite ``port=N`` in source, or add ``port=N`` to the
+    ``.run(`` call (Flask's default 5000 could be occupied by another app).
+    """
+    from app.services.build_service import argv_port
+
+    argv = [str(a) for a in cmd]
+
+    def rewrite(argv_in: list) -> list:
+        out: list = []
+        index = 0
+        while index < len(argv_in):
+            item = argv_in[index]
+            if item in ("--port", "-p") and index + 1 < len(argv_in):
+                out.extend([item, str(port)])
+                index += 2
+                continue
+            if re.match(r"--port=\d+$", item):
+                out.append(f"--port={port}")
+            else:
+                out.append(item)
+            index += 1
+        return out
+
+    if argv_port(argv) is not None:
+        return rewrite(argv)
+    if "-m" in argv and "flask" in argv and "run" in argv:
+        return argv + ["--port", str(port)]
+    entry = next((a for a in argv if a.endswith(".py")), None)
+    if entry:
+        full = entry if os.path.isabs(entry) else os.path.join(workdir, entry)
+        try:
+            with open(full, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+            fixed, count = re.subn(
+                r"(\.run\([^)]*?\bport\s*=\s*)\d+",
+                lambda m: m.group(1) + str(port),
+                text,
+                count=1,
+            )
+            if not count:
+                fixed, count = re.subn(
+                    r"\.run\(\s*", f".run(port={port}, ", text, count=1
+                )
+            if count and fixed != text:
+                with open(full, "w", encoding="utf-8") as fh:
+                    fh.write(fixed)
+        except OSError:
+            pass
+    return argv
 
 
 def _find_row(idea, predicate):
@@ -683,8 +738,13 @@ def run_idea_tests(
         run.progress = 70
         run.message = "Starting app for smoke checks…"
         db.session.commit()
+        # BUG.145: launch the smoke copy on a freshly allocated free port.
+        # `_free_port()` used to be computed and ignored: the stored argv
+        # still named port 5000, so the launched app died ("address
+        # already in use") and the probe silently talked to whatever
+        # other app was listening on 5000.
         port = _free_port()
-        cmd = spec.get("run_argv") or []
+        cmd = list(spec.get("run_argv") or [])
         # Resolve interpreter if needed.
         if cmd and isinstance(cmd[0], str) and "/" not in cmd[0]:
             found = None
@@ -694,6 +754,7 @@ def run_idea_tests(
             if found:
                 cmd = [found] + cmd[1:]
         if cmd:
+            cmd = _smoke_command(cmd, workdir, port)
             log_path = os.path.join(workdir, ".brainstormer-smoke.log")
             try:
                 with open(log_path, "w") as fh:
@@ -709,47 +770,17 @@ def run_idea_tests(
                 app_proc = None
                 logger.warning("smoke_start_failed", error=str(exc))
 
-        # Wait for health (up to 30s). Detect the actual port from the
-        # source file since the stored health_url may be stale.
-        app_port = None
-        entry = None
-        for a in spec.get("run_argv") or []:
-            if isinstance(a, str) and a.endswith(".py"):
-                entry = a
-                break
-        if entry:
-            full = entry if os.path.isabs(entry) else os.path.join(workdir, entry)
-            try:
-                with open(full) as fh:
-                    text = fh.read()
-                import re as _re
-
-                m = _re.search(r"\.run\([^)]*?\bport\s*=\s*(\d+)", text, _re.S)
-                if m:
-                    app_port = int(m.group(1))
-                else:
-                    m = _re.search(r"\.listen\(\s*(\d+)", text)
-                    if m:
-                        app_port = int(m.group(1))
-            except OSError:
-                pass
-        if app_port is None:
-            try:
-                app_port = int(
-                    str(spec.get("health_url", "")).rsplit(":", 1)[-1].rstrip("/")
-                )
-            except (ValueError, TypeError):
-                app_port = 8000
-        health_url = f"http://127.0.0.1:{app_port}"
+        health_url = f"http://127.0.0.1:{port}"
         app_url = health_url
         ready = False
-        for _ in range(30):
-            if app_proc is not None and app_proc.poll() is not None:
-                break
-            if _http_ok(health_url):
-                ready = True
-                break
-            time.sleep(1)
+        if app_proc is not None:
+            for _ in range(30):
+                if app_proc.poll() is not None:
+                    break
+                if _http_ok(health_url):
+                    ready = True
+                    break
+                time.sleep(1)
 
         run.progress = 80
         run.message = "Running HTTP smoke checks…"

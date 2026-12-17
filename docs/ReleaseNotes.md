@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.18 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.145 — The test runner starts its smoke app on a real free port and checks its own process.**
+  - **What changed:** root cause — `run_idea_tests` computed a free port (`_free_port()`) and then ignored it, launching the app with the stored `--port 5000`/source port. If another app (or an old process) held that port, the launched app died and the health probe silently talked to the other app. The runner now rewrites the Flask CLI `--port N` argument (or appends one), or rewrites/inserts `port=N` in the Python entry file, launches on the allocated port, and only reports ready while its own process is still alive. Runner version is now v4.
+  - **Why:** IDEA-11334's test run was hitting a stray app on port 5000 (404 on `/policies`, 500 on `/upload`) instead of its own app, so results did not describe the build under test.
+  - **What you now see:** the Test tab exercises the actual written app; a dead smoke app reports checks as not ready instead of probing someone else's server.
+  - **Migration/configuration:** none; workers restarted.
+  - **Verification:** unit tests for Flask CLI argv rewrite, append-port, and source `app.run(port=…)` rewrite; integration test cleanup so the suite no longer leaks a host listener; live IDEA-11334 run.
+
+---
+
 ## v0.133.17 — 2026-12-17
 
 ### Bug fixes
