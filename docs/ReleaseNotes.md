@@ -39,6 +39,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.22 — 2026-12-17
+
+### Bug fixes
+
+- **BUG.150 — Missing `import os` is added when generated code uses `os.`.**
+  - **What changed:** preview, confirm-write and in-place repair now insert `import os` (after any `from __future__` import) when a Python file uses `os.` but never imports `os`.
+  - **Why:** older injected upload steps ran `os.makedirs('uploads', ...)` for apps that never imported `os`; IDEA-4794 crashed at import with `NameError: name 'os' is not defined` after its late routes were moved before the main block.
+  - **What you now see:** IDEA-4794 boots and all of its API/UI checks run; the injected pages no longer need the model to have imported `os`.
+  - **Migration/configuration:** none; repair runs on Re-verify.
+  - **Verification:** unit test for insertion + idempotency (and no-op when already imported); live IDEA-4794 re-verify and test run.
+
+---
+
 ## v0.133.21 — 2026-12-17
 
 ### Bug fixes

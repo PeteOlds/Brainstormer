@@ -554,6 +554,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
         repair_create_all,
         repair_create_engine_calls,
         repair_duplicate_app_assignments,
+        repair_missing_os_import,
         repair_model_to_dict,
         repair_sqlalchemy_config,
         sanitize_known_bad_packages,
@@ -564,6 +565,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     write_warnings += repair_duplicate_app_assignments(manifest_files)
     write_warnings += repair_create_all(manifest_files)
     write_warnings += repair_model_to_dict(manifest_files)
+    write_warnings += repair_missing_os_import(manifest_files)
     write_warnings += sanitize_known_bad_packages(manifest_files)
     from app.services.build_file_helpers import repair_late_routes
 
@@ -1549,6 +1551,7 @@ def run_secondary_action(
                     repair_create_all,
                     repair_create_engine_calls,
                     repair_duplicate_app_assignments,
+                    repair_missing_os_import,
                     repair_model_to_dict,
                     repair_sqlalchemy_config,
                     sanitize_known_bad_packages,
@@ -1559,6 +1562,7 @@ def run_secondary_action(
                 warnings.extend(repair_duplicate_app_assignments(draft.files))
                 warnings.extend(repair_create_all(draft.files))
                 warnings.extend(repair_model_to_dict(draft.files))
+                warnings.extend(repair_missing_os_import(draft.files))
                 warnings.extend(sanitize_known_bad_packages(draft.files))
                 from app.services.build_file_helpers import repair_late_routes
 
