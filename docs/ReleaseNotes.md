@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.35 — 2026-12-18
+
+### Bug fixes
+
+- **BUG.163 — Full-pipeline child failures are recorded at once.**
+  - **What changed:** `run_secondary_action` now treats a `full_pipeline` child run as a final attempt, so validation/generation failures mark the child FAILED with the real error and no longer wait for Celery retry counters that never advance on a direct call. JSON decode failures use the same poisoned-session-safe recorder. Child runs also store the resolved provider, model and queue for later reporting.
+  - **Why:** on IDEA-5132 the PRD_DOC children failed at 07:01 UTC but stayed RUNNING until 07:46:59, when the orphan reconciler mislabelled them “no live job (worker restarted or queue purged)”. No worker had restarted.
+  - **What you now see:** Activity and the pipeline timeline show each failed phase immediately with its real validation error; orphan messages disappear.
+  - **Migration/configuration:** none; no schema change. Restart web/workers after deploy.
+  - **Verification:** new task regression test drives a direct pipeline child with empty JSON and asserts FAILED status, validation error and provider/model/queue; full pytest (only the known pre-existing full-pipeline test failure), lint/types/guardrails green.
+
+---
+
 ## v0.133.34 — 2026-12-18
 
 ### Bug fixes
