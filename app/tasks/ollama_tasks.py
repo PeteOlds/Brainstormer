@@ -870,8 +870,14 @@ def run_full_pipeline(
         run.mark_running()
         db.session.commit()
 
-    def _final_attempt():
+    def _final_attempt(exc=None):
         max_retries = self.max_retries if self.max_retries is not None else 0
+        # BUG.166: SoftTimeLimitExceeded is in dont_autoretry_for, so Celery
+        # will never retry. Waiting for retry counters to reach max_retries
+        # left the parent RUNNING until the orphan reconciler mislabelled it
+        # 45 minutes later. Treat a non-retryable failure as final.
+        if isinstance(exc, SoftTimeLimitExceeded):
+            return True
         return self.request.retries >= max_retries
 
     try:
@@ -988,8 +994,9 @@ def run_full_pipeline(
         db.session.commit()
     except Exception as exc:
         # Keep the run RUNNING while Celery still has retries left; a failed
-        # final attempt is the only failure the user needs to see.
-        if _final_attempt():
+        # final attempt (or a non-retryable exception) is the only failure
+        # the user needs to see.
+        if _final_attempt(exc):
             _record_failure(run_id, exc)
         else:
             db.session.rollback()

@@ -194,3 +194,32 @@ def test_full_run_records_the_child_failure_reason(celery_app):
         tracked = db.session.get(PromptRun, uuid.UUID(run_id))
         assert tracked.status == PromptRunStatus.FAILED
         assert "No build repo selected" in tracked.error
+
+
+def test_soft_time_limit_marks_parent_run_failed(celery_app):
+    """BUG.166: non-retryable timeouts must not leave the parent RUNNING.
+
+    SoftTimeLimitExceeded is in dont_autoretry_for, so retry counters never
+    advance. The parent must be marked FAILED with the real error instead of
+    waiting 45 minutes for the orphan reconciler.
+    """
+    from celery.exceptions import SoftTimeLimitExceeded
+
+    from app.tasks.ollama_tasks import run_full_pipeline
+
+    with celery_app.app_context():
+        inst = make_instance(95, "SoftLimit")
+        idea_id, run_id = _tracking_run(celery_app, inst, "softlimit@t.test")
+
+        with patch(
+            "app.tasks.ollama_tasks.run_secondary_action",
+            side_effect=SoftTimeLimitExceeded(),
+        ):
+            with pytest.raises(SoftTimeLimitExceeded):
+                run_full_pipeline.run(idea_id, run_id=run_id)
+
+        db.session.expire_all()
+        run = db.session.get(PromptRun, uuid.UUID(run_id))
+        assert run.status == PromptRunStatus.FAILED
+        assert "SoftTimeLimitExceeded" in (run.error or "")
+        assert run.error_category != "orphaned"
