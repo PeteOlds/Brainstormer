@@ -25,7 +25,7 @@ void main() {
     });
 
     test('BUG.162: detail payload keeps full content, list uses excerpt', () {
-      final long = 'US-01: ' + ('x' * 2000);
+      final long = 'US-01: ${'x' * 2000}';
       final detail = IdeaSummary.fromJson({
         'id': 'x',
         'reference_code': 'IDEA-5132',
