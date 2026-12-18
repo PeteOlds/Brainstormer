@@ -547,7 +547,7 @@ Outstanding **REQ.134**, design record:
 
 ## 6o. Full-pipeline phases in Activity (2026-12-18, design)
 
-Outstanding **REQ.137**, design record:
+Shipped **REQ.137**, design record:
 [`docs/design/REQ.137-full-pipeline-activity.md`](design/REQ.137-full-pipeline-activity.md).
 
 - The Activity stream can expand a FULL_PIPELINE run into its child phase

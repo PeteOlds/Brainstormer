@@ -70,7 +70,6 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | REQ.135  | HOLD        |                                                | Need indicator on a tab that a a task (such as a Build) is still running - there is a popup message, but that then disappears after a few seconds.                                                                                                                                                                                |
 | BUG.161  | HOLD        |                                                | Similar Ideas is showing "Similar ideas unavailable: ApiException(404): This idea has no embedding yet.  Try again later"<br><br>(Tested on IDEA-5132)                                                                                                                                                                            |
 | REQ.136  | HOLD        |                                                | An option to allow Instance Administrators to run an AI and assist tuning and setup of:<br>- prompts<br>- jobs (failed, optimal engine, rejection rates, too many similar results)                                                                                                                                                |
-| REQ.137  | in-progress | **Full-pipeline phases in Activity**            | Show each FULL_PIPELINE child run (PRD_DOC/DESIGN_DOC/BUILD_CODE) under Activity with status, provider/model and duration. Design: `docs/design/REQ.137-full-pipeline-activity.md`. |
 
 ---
 
@@ -80,6 +79,8 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 - **BUG.163** — Full-pipeline child runs now record their real failure immediately (and the resolved provider/model/queue) instead of staying RUNNING until the 45-minute orphan reconciler mislabelled them. *(v0.133.35)*
 
 - **BUG.164** — Empty or incomplete model JSON now triggers one strict retry that lists every required schema key and logs a raw snippet; PRD_DOC no longer fails immediately on `{}`. *(v0.133.36)*
+
+- **REQ.137** — Full-pipeline runs in Admin → Activity expand into their phase child runs (PRD_DOC/DESIGN_DOC/BUILD_CODE) with status, provider/model and duration. Design: `docs/design/REQ.137-full-pipeline-activity.md`. *(v0.133.37)*
 
 ## Agentic-readiness design notes
 

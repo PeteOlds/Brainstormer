@@ -283,7 +283,7 @@ class _AdminActivityPageState extends ConsumerState<AdminActivityPage> {
                         Column(
                           children: [
                             for (final run in runs)
-                              _RunTile(
+                              _RunWithPhases(
                                 key: Key('run_${run['id']}'),
                                 run: run,
                                 onTap: () => _openRun(run),
@@ -582,6 +582,91 @@ class _StatCard extends StatelessWidget {
   }
 }
 
+/// REQ.137: a full-pipeline Activity row can expand into its phase runs.
+/// The parent tile and its actions are unchanged; children are read from
+/// the `phases` field added by `/admin/activity/stats`.
+class _RunWithPhases extends StatefulWidget {
+  const _RunWithPhases({super.key, required this.run, required this.onTap});
+
+  final Map<String, dynamic> run;
+  final VoidCallback onTap;
+
+  @override
+  State<_RunWithPhases> createState() => _RunWithPhasesState();
+}
+
+class _RunWithPhasesState extends State<_RunWithPhases> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final phases = (widget.run['phases'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    if (phases.isEmpty) {
+      return _RunTile(run: widget.run, onTap: widget.onTap);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _RunTile(run: widget.run, onTap: widget.onTap),
+        TextButton.icon(
+          key: Key('activity_phase_toggle_${widget.run['id']}'),
+          icon: Icon(
+            _expanded ? Icons.expand_less : Icons.expand_more,
+            size: 18,
+          ),
+          label: Text('Phases (${phases.length})'),
+          onPressed: () => setState(() => _expanded = !_expanded),
+        ),
+        if (_expanded)
+          Padding(
+            padding: const EdgeInsets.only(left: 32, bottom: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final phase in phases)
+                  Padding(
+                    key: Key('activity_phase_${phase['id']}'),
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          [
+                                phase['action_type'],
+                                phase['status'],
+                                [phase['provider'], phase['model']]
+                                    .where(
+                                      (e) =>
+                                          e != null && e.toString().isNotEmpty,
+                                    )
+                                    .join('/'),
+                                _seconds(phase['duration_seconds']),
+                              ]
+                              .where(
+                                (e) => e != null && e.toString().isNotEmpty,
+                              )
+                              .join(' · '),
+                        ),
+                        if (phase['error'] != null)
+                          Text(
+                            '${phase['error_category'] ?? 'error'}: ${phase['error']}',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _RunTile extends ConsumerWidget {
   const _RunTile({super.key, required this.run, required this.onTap});
 
@@ -651,16 +736,16 @@ class _RunTile extends ConsumerWidget {
                     .read(apiClientProvider)
                     .post('/api/v1/admin/runs/${run['id']}/rerun');
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Rerun queued')),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(const SnackBar(content: Text('Rerun queued')));
                 }
                 ref.invalidate(adminActivityProvider);
               } catch (e) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Rerun failed: $e')),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text('Rerun failed: $e')));
                 }
               }
             },
@@ -675,8 +760,7 @@ class _RunTile extends ConsumerWidget {
                   if (ideaId == null) {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('No idea to diagnose')),
+                        const SnackBar(content: Text('No idea to diagnose')),
                       );
                     }
                     return;

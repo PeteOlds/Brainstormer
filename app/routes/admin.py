@@ -1,3 +1,5 @@
+import uuid
+
 import structlog
 from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy import func, or_
@@ -712,6 +714,25 @@ def activity_stats(user):
         has_prev=page > 1,
     )
     recent_runs = page_items
+
+    # REQ.137: expose the per-phase child runs of a full pipeline beside
+    # its Activity row. Children already carry status/provider/model/queue
+    # and real durations (BUG.163); no new table or endpoint is needed.
+    for item in recent_runs:
+        if item.get("action_type") != "FULL_PIPELINE" or not item.get("id"):
+            continue
+        try:
+            parent_id = uuid.UUID(str(item["id"]))
+        except (ValueError, TypeError, AttributeError):
+            continue
+        children = apply_scope(
+            PromptRun.query.filter(PromptRun.parent_run_id == parent_id).order_by(
+                PromptRun.created_at.asc()
+            ),
+            PromptRun,
+        ).all()
+        if children:
+            item["phases"] = [child.to_dict() for child in children]
 
     # Per-run timings for the model timing graph (?model= only): successful
     # runs with a measured duration, newest first.
