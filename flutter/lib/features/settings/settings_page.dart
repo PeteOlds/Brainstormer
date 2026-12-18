@@ -45,14 +45,16 @@ const _cutoffBehaviours = ['refuse', 'queue', 'degrade'];
 /// Instance settings: editable AI provider configs, per-phase AI defaults
 /// and spend. Instance admins only — enforced server-side.
 class SettingsPage extends ConsumerStatefulWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.initialTab = 0});
+
+  final int initialTab;
 
   @override
   ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  int _tab = 0;
+  late int _tab = widget.initialTab;
 
   String? get _instanceId => ref.watch(currentInstanceProvider);
 

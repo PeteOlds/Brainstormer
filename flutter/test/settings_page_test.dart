@@ -74,7 +74,7 @@ class _FakeAdminRepository extends AdminRepository {
   }
 }
 
-Widget _settingsApp({AdminRepository? adminRepository}) {
+Widget _settingsApp({AdminRepository? adminRepository, int initialTab = 0}) {
   final client = ApiClient(
     baseUrl: 'http://x',
     store: FakeAuthStore(),
@@ -92,7 +92,7 @@ Widget _settingsApp({AdminRepository? adminRepository}) {
         (ref) => adminRepository ?? _FakeAdminRepository(api: client),
       ),
     ],
-    child: const MaterialApp(home: SettingsPage()),
+    child: MaterialApp(home: SettingsPage(initialTab: initialTab)),
   );
 }
 
@@ -147,9 +147,7 @@ void main() {
         httpClient: MockClient((request) async => _ok(<String, dynamic>{})),
       ),
     );
-    await tester.pumpWidget(_settingsApp(adminRepository: repo));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Phase defaults'));
+    await tester.pumpWidget(_settingsApp(adminRepository: repo, initialTab: 1));
     await tester.pumpAndSettle();
 
     expect(find.text('Model roles'), findsOneWidget);
