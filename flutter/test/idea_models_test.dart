@@ -24,6 +24,30 @@ void main() {
       expect(idea.actionsRun, ['REFINE']);
     });
 
+    test('BUG.162: detail payload keeps full content, list uses excerpt', () {
+      final long = 'US-01: ${'x' * 2000}';
+      final detail = IdeaSummary.fromJson({
+        'id': 'x',
+        'reference_code': 'IDEA-5132',
+        'prompt_title': 'P',
+        'status': 'SCOPE',
+        'summary': 'first 6 lines...',
+        'content': long,
+      });
+      expect(detail.content, long);
+      expect(detail.summary, 'first 6 lines...');
+
+      final list = IdeaSummary.fromJson({
+        'id': 'x',
+        'reference_code': 'IDEA-5132',
+        'prompt_title': 'P',
+        'status': 'SCOPE',
+        'summary': 'first 6 lines...',
+      });
+      expect(list.content, isNull);
+      expect(list.summary, 'first 6 lines...');
+    });
+
     test('falls back gracefully on sparse payloads', () {
       final idea = IdeaSummary.fromJson({'id': 'x'});
       expect(idea.status, 'SPARK');

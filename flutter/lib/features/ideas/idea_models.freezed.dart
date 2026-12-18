@@ -24,7 +24,10 @@ mixin _$IdeaSummary {
   String get id => throw _privateConstructorUsedError;
   String get referenceCode => throw _privateConstructorUsedError;
   String get promptTitle => throw _privateConstructorUsedError;
-  String? get summary => throw _privateConstructorUsedError;
+  String? get summary =>
+      throw _privateConstructorUsedError; // BUG.162: full raw content from the detail payload (list payloads
+  // only carry the excerpt).
+  String? get content => throw _privateConstructorUsedError;
   String get status => throw _privateConstructorUsedError;
   String? get promptConfigId => throw _privateConstructorUsedError;
   String? get createdById => throw _privateConstructorUsedError;
@@ -66,6 +69,7 @@ abstract class $IdeaSummaryCopyWith<$Res> {
     String referenceCode,
     String promptTitle,
     String? summary,
+    String? content,
     String status,
     String? promptConfigId,
     String? createdById,
@@ -103,6 +107,7 @@ class _$IdeaSummaryCopyWithImpl<$Res, $Val extends IdeaSummary>
     Object? referenceCode = null,
     Object? promptTitle = null,
     Object? summary = freezed,
+    Object? content = freezed,
     Object? status = null,
     Object? promptConfigId = freezed,
     Object? createdById = freezed,
@@ -136,6 +141,10 @@ class _$IdeaSummaryCopyWithImpl<$Res, $Val extends IdeaSummary>
             summary: freezed == summary
                 ? _value.summary
                 : summary // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            content: freezed == content
+                ? _value.content
+                : content // ignore: cast_nullable_to_non_nullable
                       as String?,
             status: null == status
                 ? _value.status
@@ -217,6 +226,7 @@ abstract class _$$IdeaSummaryImplCopyWith<$Res>
     String referenceCode,
     String promptTitle,
     String? summary,
+    String? content,
     String status,
     String? promptConfigId,
     String? createdById,
@@ -253,6 +263,7 @@ class __$$IdeaSummaryImplCopyWithImpl<$Res>
     Object? referenceCode = null,
     Object? promptTitle = null,
     Object? summary = freezed,
+    Object? content = freezed,
     Object? status = null,
     Object? promptConfigId = freezed,
     Object? createdById = freezed,
@@ -286,6 +297,10 @@ class __$$IdeaSummaryImplCopyWithImpl<$Res>
         summary: freezed == summary
             ? _value.summary
             : summary // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        content: freezed == content
+            ? _value.content
+            : content // ignore: cast_nullable_to_non_nullable
                   as String?,
         status: null == status
             ? _value.status
@@ -360,6 +375,7 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
     required this.referenceCode,
     required this.promptTitle,
     this.summary,
+    this.content,
     required this.status,
     this.promptConfigId,
     this.createdById,
@@ -389,6 +405,10 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
   final String promptTitle;
   @override
   final String? summary;
+  // BUG.162: full raw content from the detail payload (list payloads
+  // only carry the excerpt).
+  @override
+  final String? content;
   @override
   final String status;
   @override
@@ -446,7 +466,7 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
 
   @override
   String toString() {
-    return 'IdeaSummary(id: $id, referenceCode: $referenceCode, promptTitle: $promptTitle, summary: $summary, status: $status, promptConfigId: $promptConfigId, createdById: $createdById, instanceId: $instanceId, parentId: $parentId, commentCount: $commentCount, upvotes: $upvotes, downvotes: $downvotes, netScore: $netScore, userVote: $userVote, createdAt: $createdAt, actionsRun: $actionsRun, analysisCount: $analysisCount, pendingRuns: $pendingRuns, structuredContent: $structuredContent)';
+    return 'IdeaSummary(id: $id, referenceCode: $referenceCode, promptTitle: $promptTitle, summary: $summary, content: $content, status: $status, promptConfigId: $promptConfigId, createdById: $createdById, instanceId: $instanceId, parentId: $parentId, commentCount: $commentCount, upvotes: $upvotes, downvotes: $downvotes, netScore: $netScore, userVote: $userVote, createdAt: $createdAt, actionsRun: $actionsRun, analysisCount: $analysisCount, pendingRuns: $pendingRuns, structuredContent: $structuredContent)';
   }
 
   @override
@@ -460,6 +480,7 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
             (identical(other.promptTitle, promptTitle) ||
                 other.promptTitle == promptTitle) &&
             (identical(other.summary, summary) || other.summary == summary) &&
+            (identical(other.content, content) || other.content == content) &&
             (identical(other.status, status) || other.status == status) &&
             (identical(other.promptConfigId, promptConfigId) ||
                 other.promptConfigId == promptConfigId) &&
@@ -502,6 +523,7 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
     referenceCode,
     promptTitle,
     summary,
+    content,
     status,
     promptConfigId,
     createdById,
@@ -539,6 +561,7 @@ abstract class _IdeaSummary implements IdeaSummary {
     required final String referenceCode,
     required final String promptTitle,
     final String? summary,
+    final String? content,
     required final String status,
     final String? promptConfigId,
     final String? createdById,
@@ -566,7 +589,10 @@ abstract class _IdeaSummary implements IdeaSummary {
   @override
   String get promptTitle;
   @override
-  String? get summary;
+  String? get summary; // BUG.162: full raw content from the detail payload (list payloads
+  // only carry the excerpt).
+  @override
+  String? get content;
   @override
   String get status;
   @override

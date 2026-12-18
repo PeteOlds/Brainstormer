@@ -72,6 +72,56 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
   }
 }
 
+/// Full idea content on the Idea tab (BUG.162). The detail API returns
+/// the raw content; list payloads only carry the 200-char excerpt. Long
+/// content is previewed with a toggle so the action buttons stay visible.
+class IdeaContentSection extends StatelessWidget {
+  const IdeaContentSection({
+    super.key,
+    required this.content,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final String content;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  static const previewChars = 400;
+
+  @override
+  Widget build(BuildContext context) {
+    final full = content.trim();
+    if (full.isEmpty) {
+      return Text('(no content)', style: Theme.of(context).textTheme.bodyLarge);
+    }
+    final needsToggle = full.length > previewChars;
+    final shown = needsToggle && !expanded
+        ? '${full.substring(0, previewChars)}…'
+        : full;
+    return Semantics(
+      container: true,
+      label: 'Idea content',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SelectableText(
+            shown,
+            key: const Key('idea_content'),
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+          if (needsToggle)
+            TextButton(
+              key: const Key('idea_content_toggle'),
+              onPressed: onToggle,
+              child: Text(expanded ? 'Show less' : 'Show full content'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Heading for a similar-idea row (BUG.101, REQ.125):
 /// `IDEA-1234: Prompt title (STATUS)`. The API (`Idea.to_dict`)
 /// supplies `prompt_title`, not `title`.
@@ -244,6 +294,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   bool _loading = true;
   String? _error;
   bool _bookmarked = false;
+  // BUG.162: expandable full idea content on the Idea tab.
+  bool _contentExpanded = false;
   bool _bookmarkBusy = false;
   String? _phaseFilter;
   final _commentDraft = TextEditingController();
@@ -702,9 +754,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
-        Text(
-          idea.summary ?? '(no summary)',
-          style: Theme.of(context).textTheme.bodyLarge,
+        IdeaContentSection(
+          content: idea.content ?? idea.summary ?? '',
+          expanded: _contentExpanded,
+          onToggle: () => setState(() => _contentExpanded = !_contentExpanded),
         ),
         if (isAdmin)
           Align(

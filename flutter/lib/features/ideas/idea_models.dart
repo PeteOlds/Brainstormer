@@ -27,6 +27,9 @@ class IdeaSummary with _$IdeaSummary {
     required String referenceCode,
     required String promptTitle,
     String? summary,
+    // BUG.162: full raw content from the detail payload (list payloads
+    // only carry the excerpt).
+    String? content,
     required String status,
     String? promptConfigId,
     String? createdById,
@@ -54,6 +57,7 @@ class IdeaSummary with _$IdeaSummary {
         json['summary']?.toString() ??
         json['excerpt']?.toString() ??
         _pickSummary(json['structured_content']),
+    content: json['content']?.toString(),
     status: (json['status'] ?? 'SPARK').toString(),
     promptConfigId: json['prompt_config_id']?.toString(),
     createdById: json['created_by_id']?.toString(),
@@ -105,7 +109,9 @@ class IdeaDetail with _$IdeaDetail {
     return IdeaDetail(
       idea: IdeaSummary.fromJson(_asMap(json['idea']) ?? json),
       actions: actions,
-      runningActions: [for (final a in _asList(json['running_actions'])) a.toString()],
+      runningActions: [
+        for (final a in _asList(json['running_actions'])) a.toString(),
+      ],
       editHistory: edits,
     );
   }
@@ -216,9 +222,9 @@ class VoteResult {
   final int downvotes;
 
   factory VoteResult.fromJson(Map<String, dynamic> json) => VoteResult(
-        netVotes: _asIntOr(json['net_votes'] ?? json['net_score'], 0),
-        userVote: _asInt(json['current_user_vote'] ?? json['user_vote']),
-        upvotes: _asIntOr(json['upvotes_count'], 0),
-        downvotes: _asIntOr(json['downvotes_count'], 0),
-      );
+    netVotes: _asIntOr(json['net_votes'] ?? json['net_score'], 0),
+    userVote: _asInt(json['current_user_vote'] ?? json['user_vote']),
+    upvotes: _asIntOr(json['upvotes_count'], 0),
+    downvotes: _asIntOr(json['downvotes_count'], 0),
+  );
 }

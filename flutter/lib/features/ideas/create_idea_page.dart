@@ -87,7 +87,9 @@ class _CreateIdeaPageState extends ConsumerState<CreateIdeaPage> {
         allowedExtensions: ['md', 'txt'],
         withData: true,
       );
-      final file = result == null || result.files.isEmpty ? null : result.files.first;
+      final file = result == null || result.files.isEmpty
+          ? null
+          : result.files.first;
       bytes = file?.bytes;
       name = file?.name;
     }
@@ -95,7 +97,9 @@ class _CreateIdeaPageState extends ConsumerState<CreateIdeaPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not read that file. Choose a plain .md or .txt file.'),
+            content: Text(
+              'Could not read that file. Choose a plain .md or .txt file.',
+            ),
           ),
         );
       }
@@ -111,7 +115,9 @@ class _CreateIdeaPageState extends ConsumerState<CreateIdeaPage> {
     }
     _contentCtrl.text = utf8.decode(bytes);
     if (_titleCtrl.text.isEmpty && name != null) {
-      final base = name.contains('.') ? name.substring(0, name.lastIndexOf('.')) : name;
+      final base = name.contains('.')
+          ? name.substring(0, name.lastIndexOf('.'))
+          : name;
       _titleCtrl.text = base;
     }
   }
@@ -142,13 +148,18 @@ class _CreateIdeaPageState extends ConsumerState<CreateIdeaPage> {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 TextField(
+                  key: const Key('create_idea_content'),
                   controller: _contentCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Content',
                     hintText: 'Describe your idea…',
+                    helperText:
+                        'Pasted content is kept in full; use upload for very large files.',
                   ),
                   maxLines: 10,
-                  maxLength: 2000,
+                  // BUG.160: no client-side cap — pasted user stories were
+                  // silently cut at 2000 chars. The database column and the
+                  // create API accept the full text.
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Row(
