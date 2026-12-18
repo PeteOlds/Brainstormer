@@ -63,14 +63,56 @@ def _status(run) -> str:
 
 def collect_report(days: int | None = None, idea_ref: str | None = None) -> dict:
     """Assemble the funnel dict (also the integration-test entry point)."""
-    q = PromptRun.query.filter_by(action_type="BUILD_CODE")
-    if days is not None:
-        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        q = q.filter(PromptRun.created_at >= cutoff)
-    runs = q.all()
+    from app.services.model_routing import role_for_action
+
+    cutoff = (
+        datetime.now(timezone.utc) - timedelta(days=days) if days is not None else None
+    )
+    idea = Idea.query.filter_by(reference_code=idea_ref).first() if idea_ref else None
+    all_q = PromptRun.query
+    if cutoff is not None:
+        all_q = all_q.filter(PromptRun.created_at >= cutoff)
+    all_runs = all_q.all()
     if idea_ref:
-        idea = Idea.query.filter_by(reference_code=idea_ref).first()
-        runs = [r for r in runs if idea and r.idea_id == idea.id]
+        all_runs = [r for r in all_runs if idea and r.idea_id == idea.id]
+    runs = [r for r in all_runs if r.action_type == "BUILD_CODE"]
+
+    # REQ.134: duration/success per model role (code/analysis/chat/utility).
+    role_stats: dict[str, dict] = {}
+    for run in all_runs:
+        role = role_for_action(run.action_type)
+        slot = role_stats.setdefault(
+            role,
+            {
+                "total": 0,
+                "success": 0,
+                "failed": 0,
+                "duration_total": 0.0,
+                "duration_count": 0,
+            },
+        )
+        slot["total"] += 1
+        status = _status(run)
+        if status == "SUCCESS":
+            slot["success"] += 1
+        elif status == "FAILED":
+            slot["failed"] += 1
+        if run.duration_seconds is not None:
+            slot["duration_total"] += float(run.duration_seconds)
+            slot["duration_count"] += 1
+    runs_by_role = {}
+    for role, slot in role_stats.items():
+        avg = (
+            round(slot["duration_total"] / slot["duration_count"], 1)
+            if slot["duration_count"]
+            else None
+        )
+        runs_by_role[role] = {
+            "total": slot["total"],
+            "success": slot["success"],
+            "failed": slot["failed"],
+            "avg_seconds": avg,
+        }
 
     failed = [r for r in runs if _status(r) == "FAILED"]
     by_provider: dict[str, dict] = {}
@@ -107,6 +149,7 @@ def collect_report(days: int | None = None, idea_ref: str | None = None) -> dict
         "runs_total": len(runs),
         "runs_by_status": dict(Counter(_status(r) for r in runs)),
         "runs_by_provider": by_provider,
+        "runs_by_role": runs_by_role,
         "failure_categories": dict(
             Counter(
                 failure_category(str(getattr(r, "error", None) or "")) for r in failed
@@ -129,6 +172,7 @@ def format_report(report: dict) -> str:
     lines = ["BUILD_CODE funnel report", "========================"]
     lines.append(f"Runs: {report['runs_total']} {report['runs_by_status']}")
     lines.append(f"Providers (success/total): {report['runs_by_provider']}")
+    lines.append(f"By role: {report.get('runs_by_role', {})}")
     lines.append(f"Failure categories: {report['failure_categories']}")
     lines.append(
         f"Results: {report['results_total']} total, {report['written_total']} written, "

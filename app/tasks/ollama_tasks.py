@@ -734,15 +734,33 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
 
         if not current_app.config.get("AUTO_BUILD_REVIEW", True):
             raise RuntimeError("auto review disabled")
-        from app.services.idea_helpers import _enqueue_action
+        from app.models import PromptRun, PromptRunStatus
 
-        _enqueue_action(
-            idea,
-            "BUILD_REVIEW",
-            {"target_id": str(build_target.id), "auto": True},
-            triggered_by="auto",
+        # REQ.134: skip the automatic review while another BUILD_CODE run
+        # is already queued/running for this idea (exclude the current
+        # confirm run writing this version).
+        active_q = PromptRun.query.filter(
+            PromptRun.idea_id == idea.id,
+            PromptRun.action_type == "BUILD_CODE",
+            PromptRun.status.in_([PromptRunStatus.PENDING, PromptRunStatus.RUNNING]),
         )
-        logger.info("build_review_queued", idea_id=str(idea.id))
+        if run_id:
+            try:
+                active_q = active_q.filter(PromptRun.id != uuid.UUID(str(run_id)))
+            except (ValueError, TypeError):
+                pass
+        if active_q.count():
+            logger.info("build_review_skipped_busy", idea_id=str(idea.id))
+        else:
+            from app.services.idea_helpers import _enqueue_action
+
+            _enqueue_action(
+                idea,
+                "BUILD_REVIEW",
+                {"target_id": str(build_target.id), "auto": True},
+                triggered_by="auto",
+            )
+            logger.info("build_review_queued", idea_id=str(idea.id))
     except Exception:
         logger.exception("build_review_enqueue_failed", idea_id=str(idea.id))
     # Verify the written app: boot it, check health and record the outcome
@@ -1332,8 +1350,11 @@ def run_secondary_action(
 
         # Build supporting material for all secondary actions (they all now use it)
         from app.services.action_context import build_idea_context
+        from app.services.model_routing import context_chars_for
 
-        supporting_material = build_idea_context(idea)
+        supporting_material = build_idea_context(
+            idea, max_chars=context_chars_for(route.role)
+        )
         if action_type == "BUILD_REVIEW":
             from app.services.build_review_context import build_review_context
 
@@ -1500,6 +1521,8 @@ def run_secondary_action(
             # Manifests dwarf other outputs: raise the floor so file
             # contents are not cut off mid-object (schema caps apply too).
             min_tokens = 16000
+        if route.role == "utility":
+            min_tokens = 800
         options["num_predict"] = max(options.get("num_predict") or 0, min_tokens)
         # REQ.134: heavy code models unload sooner after a build; other
         # roles keep the prompt/default residency (2h).

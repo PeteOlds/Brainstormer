@@ -65,7 +65,27 @@ def resolve_route(idea: Any, model_override: Any = None) -> Any:
         provider=route.provider,
         model_name=route.model,
         instance_id=idea.instance_id,
+        num_predict=route.config.get("num_predict"),
+        num_ctx=route.config.get("num_ctx"),
     )
+
+
+def _chat_options(route: Any, temperature: float, floor: int = 1500) -> dict:
+    """Per-role chat options (REQ.134): role num_predict wins, else the
+    role default floor; role num_ctx forwarded when configured."""
+    configured = getattr(route, "num_predict", None)
+    try:
+        configured = int(configured) if configured is not None else 0
+    except (TypeError, ValueError):
+        configured = 0
+    options = {
+        "temperature": temperature,
+        "num_predict": max(configured, floor),
+    }
+    num_ctx = getattr(route, "num_ctx", None)
+    if num_ctx:
+        options["num_ctx"] = int(num_ctx)
+    return options
 
 
 def get_or_create_session(idea: Any, user: Any, model: str) -> Any:
@@ -157,7 +177,7 @@ def chat_turn(idea: Any, user: Any, message: str, model_override: Any = None) ->
         require_entitlement(idea.instance_id, "hosted_ai")
     session = get_or_create_session(idea, user, route.model_name)
     system = get_base_prompt() + "\n" + get_internal_prompt("chat_system").body
-    supporting = build_idea_context(idea)
+    supporting = build_idea_context(idea, max_chars=8000)
     history = _history_text(session)
     prompt_text = (
         f"### IDEA CONTEXT\n{supporting}\n\n"
@@ -171,7 +191,7 @@ def chat_turn(idea: Any, user: Any, message: str, model_override: Any = None) ->
             route,
             prompt_text,
             system=system,
-            options={"temperature": 0.7},
+            options=_chat_options(route, 0.7),
             timeout=120.0,
             user_id=user.id,
             json_mode=False,
@@ -310,7 +330,7 @@ def guided_refine_turn(
     if route.provider != "ollama":
         require_entitlement(idea.instance_id, "hosted_ai")
     session = get_or_create_session(idea, user, route.model_name)
-    supporting = build_idea_context(idea)
+    supporting = build_idea_context(idea, max_chars=8000)
     message = (message or "").strip()
     if message:
         _record_turn(session, "user", "refine", message, route.model_name)
@@ -337,7 +357,7 @@ def guided_refine_turn(
                 route,
                 prompt_text,
                 system=get_base_prompt(),
-                options={"temperature": 0.3},
+                options=_chat_options(route, 0.3, floor=4000),
                 timeout=180.0,
                 user_id=user.id,
                 json_mode=True,
@@ -402,7 +422,7 @@ def guided_refine_turn(
             route,
             prompt_text,
             system=system,
-            options={"temperature": 0.7},
+            options=_chat_options(route, 0.7),
             timeout=120.0,
             user_id=user.id,
             json_mode=False,
@@ -441,7 +461,7 @@ def chat_turn_stream(
         require_entitlement(idea.instance_id, "hosted_ai")
     session = get_or_create_session(idea, user, route.model_name)
     system = get_base_prompt() + "\n" + get_internal_prompt("chat_system").body
-    supporting = build_idea_context(idea)
+    supporting = build_idea_context(idea, max_chars=8000)
     history = _history_text(session)
     prompt_text = (
         f"### IDEA CONTEXT\n{supporting}\n\n"
@@ -455,7 +475,7 @@ def chat_turn_stream(
             route,
             prompt_text,
             system=system,
-            options={"temperature": 0.7},
+            options=_chat_options(route, 0.7),
             timeout=120.0,
             user_id=user.id,
         )

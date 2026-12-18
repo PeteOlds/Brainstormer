@@ -99,9 +99,11 @@ def ready():
     # Get queue depths from Celery
     queue_depth_ollama = 0
     queue_depth_opencode = 0
+    queue_depth_code = 0
     queue_depth_default = 0
     workers_ollama = 0
     workers_opencode = 0
+    workers_code = 0
     workers_default = 0
 
     # Backlog = tasks still sitting in the broker, not yet taken by a worker.
@@ -114,6 +116,7 @@ def ready():
         broker = _redis.from_url(_app.config["CELERY_BROKER_URL"], socket_timeout=2)
         queue_depth_ollama += int(broker.llen("ollama") or 0)
         queue_depth_opencode += int(broker.llen("opencode") or 0)
+        queue_depth_code += int(broker.llen("code") or 0)
         queue_depth_default += int(broker.llen("default") or 0)
     except Exception:
         pass
@@ -129,6 +132,9 @@ def ready():
             if "opencode" in worker:
                 workers_opencode += 1
                 queue_depth_opencode += len(tasks)
+            elif "code" in worker:
+                workers_code += 1
+                queue_depth_code += len(tasks)
             elif "ollama" in worker:
                 workers_ollama += 1
                 queue_depth_ollama += len(tasks)
@@ -139,6 +145,8 @@ def ready():
         for worker, tasks in reserved.items():
             if "opencode" in worker:
                 queue_depth_opencode += len(tasks)
+            elif "code" in worker:
+                queue_depth_code += len(tasks)
             elif "ollama" in worker:
                 queue_depth_ollama += len(tasks)
             else:
@@ -156,14 +164,17 @@ def ready():
             "checks": checks,
             "queue_depth_ollama": queue_depth_ollama,
             "queue_depth_opencode": queue_depth_opencode,
+            "queue_depth_code": queue_depth_code,
             "queue_depth_default": queue_depth_default,
             "workers_ollama": workers_ollama,
             "workers_opencode": workers_opencode,
+            "workers_code": workers_code,
             "workers_default": workers_default,
             "warnings": _queue_warnings(
                 {
                     "ollama": (queue_depth_ollama, workers_ollama),
                     "opencode": (queue_depth_opencode, workers_opencode),
+                    "code": (queue_depth_code, workers_code),
                     "default": (queue_depth_default, workers_default),
                 }
             ),
