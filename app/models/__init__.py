@@ -35,6 +35,7 @@ from .instance_branding import InstanceBranding
 from .invite import InviteToken
 from .managed_app import ManagedApp
 from .message import Message
+from .model_role_config import MODEL_ROLES, ModelRoleConfig
 from .notification import EVENT_TYPES, Notification, NotificationSubscription
 from .oauth import OAUTH_PROVIDERS, OAuthIdentity, TenantOAuthConfig
 from .password_reset import PasswordResetToken
@@ -127,6 +128,8 @@ __all__ = [
     "StageAIConfig",
     "STAGES",
     "resolve_stage",
+    "ModelRoleConfig",
+    "MODEL_ROLES",
     "ASSIGNABLE_ROLES",
     "ROLE_PERMISSIONS",
     "USER_PERMS",

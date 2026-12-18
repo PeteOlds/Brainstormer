@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.31 — 2026-12-18
+
+### Features
+
+- **REQ.134 slice 1 — Capability model roles with any configured provider.**
+  - **What changed:** instance admins can set four model roles — `code`, `analysis`, `chat`, `utility` — each with any provider in `PROVIDERS` (Ollama, OpenCode, OpenAI, Anthropic, Gemini), model, fallback model and optional params/skills/guidelines (`model_role_configs`, API `GET/PUT /api/v1/instances/<id>/model-roles`, Settings → AI defaults → **Model roles**). A central resolver (`app/services/model_routing.py`) replaces lifecycle-stage model choice for secondary actions, chat, diagnosis and release steps with precedence per-run override → release → role → stage (legacy fallback) → prompt → default. `ACTION_REGISTRY` entries now carry `model_role`; BUILD_CODE runs on `code`, BUILD_REVIEW/Brief/Design/analyses on `analysis`, chat/iterate/guided refine on `chat`, diagnose endpoints on `utility`. The Flutter action dialog now offers an optional provider/model picker for that run only (`provider_override`/`model_override`), any provider. Template role rows copy on instance creation.
+  - **Why:** stage-based routing with SHIP/SCALE set to `qwen2.5-coder:14b` also sent chat, analyses and build reviews at those stages to the slow 14B coder; stage is a poor proxy for task type.
+  - **What you now see:** Build uses the code model while Ship-stage chat/analyses/review use the analysis/chat roles; admins can point each role at whichever configured provider they want; a per-run picker on the action dialog overrides for one run.
+  - **Migration/configuration:** `flask db upgrade` adds `model_role_configs` and seeds existing instances (`code` = ollama/qwen2.5-coder:14b with qwen2.5-coder:7b-instruct fallback; `analysis`/`chat`/`utility` = ollama/gemma3:latest). Restart web/workers after deploy. After role rows are verified live, clear SHIP/SCALE stage `provider`/`model_name` on 90/5 (kept as fallback only).
+  - **Verification:** resolver precedence/queue tests, model-roles API validation tests, copy-on-create test, enqueue routing test, Flutter settings + run-payload tests; full suites before merge. Live verification and slice 2 follow.
+
+---
+
 ## v0.133.30 — 2026-12-18
 
 ### Bug fixes

@@ -156,25 +156,24 @@ def _enqueue_action(idea, action_type, extra=None, triggered_by="manual"):
             )
         extra["target_id"] = str(target.id)
 
-    # Resolve the provider up front so the run lands on the right queue:
-    # OpenCode tasks must go to the dedicated serial `opencode` queue with
-    # its longer time limits; Ollama stays on `ollama`.
+    # REQ.134: resolve capability role/provider/model/queue up front so the
+    # run lands on the right queue and the run row records the real model.
     try:
-        from app.models import resolve_release, resolve_stage
+        from app.services.model_routing import resolve_model
 
-        stage_cfg = resolve_stage(
-            idea.instance_id, getattr(idea.status, "value", idea.status)
+        route = resolve_model(
+            idea=idea,
+            action_type=action_type,
+            model_override=extra.get("model_override"),
+            provider_override=extra.get("provider_override"),
         )
-        release_cfg = resolve_release(idea)
-        merged = {
-            **stage_cfg,
-            **{k: v for k, v in release_cfg.items() if v is not None},
-        }
-        provider = (
-            extra.get("provider_override") or merged.get("provider") or "ollama"
-        ).lower()
-    except Exception:
+        provider = route.provider
+        model_name = route.model
+        queue = route.queue
+    except Exception:  # noqa: BLE001 - fall back to legacy provider choice
         provider = (extra.get("provider_override") or "ollama").lower()
+        model_name = extra.get("model_override")
+        queue = "opencode" if provider == "opencode" else "ollama"
 
     # Create a PromptRun row so the run is trackable in the admin activity
     # page and the frontend can poll for completion. The task marks it
@@ -187,10 +186,8 @@ def _enqueue_action(idea, action_type, extra=None, triggered_by="manual"):
         status=PromptRunStatus.PENDING,
         job_type="ai",
         provider=provider,
-        model=extra.get("model_override")
-        or merged.get("model_name")
-        or merged.get("model"),
-        queue="opencode" if provider == "opencode" else "ollama",
+        model=model_name,
+        queue=queue,
     )
     db.session.add(run)
     db.session.commit()

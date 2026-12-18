@@ -24,26 +24,37 @@ Future<PickedUpload?> _pickUpload(List<String> extensions) async {
     allowedExtensions: extensions,
     withData: true,
   );
-  final file = result == null || result.files.isEmpty ? null : result.files.first;
+  final file = result == null || result.files.isEmpty
+      ? null
+      : result.files.first;
   if (file == null || file.bytes == null) return null;
   return PickedUpload(file.name, file.bytes!);
 }
 
 const _providers = ['ollama', 'openai', 'anthropic', 'gemini', 'opencode'];
 const _stages = ['SPARK', 'SCOPE', 'MAP', 'SHIP', 'SCALE'];
+const _roles = ['code', 'analysis', 'chat', 'utility'];
+const _roleLabels = {
+  'code': 'Code — builds, repairs and code fixes',
+  'analysis': 'Analysis — Brief, Design, analyses, build review',
+  'chat': 'Chat — chat, iterate and guided refine',
+  'utility': 'Quick tasks — failure diagnosis and short helpers',
+};
 const _cutoffBehaviours = ['refuse', 'queue', 'degrade'];
 
 /// Instance settings: editable AI provider configs, per-phase AI defaults
 /// and spend. Instance admins only — enforced server-side.
 class SettingsPage extends ConsumerStatefulWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.initialTab = 0});
+
+  final int initialTab;
 
   @override
   ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  int _tab = 0;
+  late int _tab = widget.initialTab;
 
   String? get _instanceId => ref.watch(currentInstanceProvider);
 
@@ -71,6 +82,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               .map((e) => (e as Map).map((k, v) => MapEntry(k.toString(), v)))
               .toList();
           final stages = (data['stages'] as List)
+              .map((e) => (e as Map).map((k, v) => MapEntry(k.toString(), v)))
+              .toList();
+          final modelRoles = ((data['model_roles'] as List?) ?? [])
               .map((e) => (e as Map).map((k, v) => MapEntry(k.toString(), v)))
               .toList();
           final spend = data['spend'] as Map<String, dynamic>;
@@ -123,6 +137,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   1 => _StagesTab(
                     instanceId: iid,
                     stages: stages,
+                    modelRoles: modelRoles,
                     discovery: discovery,
                     onSaved: () => _refresh(iid),
                   ),
@@ -611,12 +626,14 @@ class _StagesTab extends ConsumerWidget {
   const _StagesTab({
     required this.instanceId,
     required this.stages,
+    required this.modelRoles,
     required this.discovery,
     required this.onSaved,
   });
 
   final String instanceId;
   final List<Map<String, dynamic>> stages;
+  final List<Map<String, dynamic>> modelRoles;
   final Map<String, List<Map<String, dynamic>>> discovery;
   final VoidCallback onSaved;
 
@@ -630,10 +647,32 @@ class _StagesTab extends ConsumerWidget {
         AppSpacing.md,
       ),
       children: [
+        Text('Model roles', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: AppSpacing.xs),
         const Text(
-          'Default provider, model, generation params, skills and guides for '
-          'each lifecycle phase. Unset values inherit from the provider '
-          'config, then system defaults.',
+          'Default provider and model for each kind of AI task. Any configured '
+          'provider can be used (Ollama, OpenCode or hosted). Per-run choices '
+          'still override these.',
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        for (final role in _roles)
+          _RoleCard(
+            role: role,
+            config: modelRoles.where((r) => r['role'] == role).firstOrNull,
+            instanceId: instanceId,
+            onSaved: onSaved,
+          ),
+        const SizedBox(height: AppSpacing.md),
+        const Divider(),
+        const SizedBox(height: AppSpacing.sm),
+        const Text(
+          'Phase defaults (fallback)',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+        const Text(
+          'Optional per-lifecycle-phase params, skills and guides. Provider '
+          'and model here act as a fallback when a Model role is unset — '
+          'model roles win.',
         ),
         const SizedBox(height: AppSpacing.sm),
         Align(
@@ -1166,9 +1205,9 @@ class _GuidesTabState extends ConsumerState<_GuidesTab> {
       file = await _pickUpload(['md']);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not open the file picker: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open the file picker: $e')),
+        );
       }
       return;
     }
@@ -1416,9 +1455,9 @@ class _ConnectedAccountsTabState extends ConsumerState<_ConnectedAccountsTab> {
       // e.g. no client ID saved yet: the API 400s with "not configured".
       // Surface it instead of leaving the button apparently dead (BUG.104).
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not start Google sign-in: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not start Google sign-in: $e')),
+      );
       return;
     }
     if (!mounted) return;
@@ -1535,6 +1574,312 @@ class _ConnectedAccountsTabState extends ConsumerState<_ConnectedAccountsTab> {
   }
 }
 
+class _RoleCard extends StatelessWidget {
+  const _RoleCard({
+    required this.role,
+    required this.config,
+    required this.instanceId,
+    required this.onSaved,
+  });
+
+  final String role;
+  final Map<String, dynamic>? config;
+  final String instanceId;
+  final VoidCallback onSaved;
+
+  bool get _configured =>
+      config != null &&
+      (config!['provider'] != null ||
+          config!['model_name'] != null ||
+          config!['fallback_model'] != null ||
+          config!['temperature'] != null ||
+          config!['num_predict'] != null);
+
+  @override
+  Widget build(BuildContext context) {
+    final label = _roleLabels[role] ?? role;
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Semantics(
+        button: true,
+        label: '$role ${_configured ? 'configured' : 'inherits'}',
+        child: ListTile(
+          key: Key('model_role_card_$role'),
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (context) => _RoleDialog(
+              role: role,
+              config: config,
+              instanceId: instanceId,
+              onSaved: onSaved,
+            ),
+          ),
+          title: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            _configured
+                ? [
+                    if (config!['provider'] != null) config!['provider'],
+                    if (config!['model_name'] != null) config!['model_name'],
+                    if (config!['fallback_model'] != null)
+                      'fallback ${config!['fallback_model']}',
+                  ].join(' · ')
+                : 'Inherits stage / prompt / default',
+          ),
+          trailing: Text(
+            _configured ? 'Edit' : 'Set',
+            style: TextStyle(color: Theme.of(context).colorScheme.primary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoleDialog extends ConsumerStatefulWidget {
+  const _RoleDialog({
+    required this.role,
+    required this.config,
+    required this.instanceId,
+    required this.onSaved,
+  });
+
+  final String role;
+  final Map<String, dynamic>? config;
+  final String instanceId;
+  final VoidCallback onSaved;
+
+  @override
+  ConsumerState<_RoleDialog> createState() => _RoleDialogState();
+}
+
+class _RoleDialogState extends ConsumerState<_RoleDialog> {
+  late String? _provider = widget.config?['provider']?.toString();
+  late final _model = TextEditingController(
+    text: (widget.config?['model_name'] ?? '').toString(),
+  );
+  late final _fallback = TextEditingController(
+    text: (widget.config?['fallback_model'] ?? '').toString(),
+  );
+  late final _temperature = TextEditingController(
+    text: widget.config?['temperature']?.toString() ?? '',
+  );
+  late final _topP = TextEditingController(
+    text: widget.config?['top_p']?.toString() ?? '',
+  );
+  late final _numPredict = TextEditingController(
+    text: widget.config?['num_predict']?.toString() ?? '',
+  );
+  bool _advanced = false;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _model.dispose();
+    _fallback.dispose();
+    _temperature.dispose();
+    _topP.dispose();
+    _numPredict.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final model = _model.text.trim();
+    if (_provider == 'opencode' && model.isNotEmpty && !model.contains('/')) {
+      setState(
+        () => _error =
+            "OpenCode models use 'provider/model' (e.g. opencode/beam-free).",
+      );
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(adminRepositoryProvider).saveModelRole(widget.instanceId, {
+        'role': widget.role,
+        'provider': _provider,
+        'model_name': model.isEmpty ? null : model,
+        'fallback_model': _fallback.text.trim().isEmpty
+            ? null
+            : _fallback.text.trim(),
+        'temperature': _temperature.text.trim().isEmpty
+            ? null
+            : double.tryParse(_temperature.text.trim()),
+        'top_p': _topP.text.trim().isEmpty
+            ? null
+            : double.tryParse(_topP.text.trim()),
+        'num_predict': _numPredict.text.trim().isEmpty
+            ? null
+            : int.tryParse(_numPredict.text.trim()),
+      });
+      widget.onSaved();
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = e.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> _clear() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(adminRepositoryProvider).saveModelRole(widget.instanceId, {
+        'role': widget.role,
+        'provider': null,
+        'model_name': null,
+        'fallback_model': null,
+        'temperature': null,
+        'top_p': null,
+        'num_predict': null,
+        'skills': <String>[],
+        'guidelines': <String>[],
+      });
+      widget.onSaved();
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = e.toString();
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = _roleLabels[widget.role] ?? widget.role;
+    return AlertDialog(
+      title: Text('$label role'),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              DropdownButtonFormField<String?>(
+                key: const Key('role_provider_field'),
+                initialValue: _provider,
+                decoration: const InputDecoration(
+                  labelText: 'Provider (blank inherits)',
+                ),
+                items: const [
+                  DropdownMenuItem(value: null, child: Text('Inherit')),
+                  DropdownMenuItem(value: 'ollama', child: Text('ollama')),
+                  DropdownMenuItem(value: 'openai', child: Text('openai')),
+                  DropdownMenuItem(
+                    value: 'anthropic',
+                    child: Text('anthropic'),
+                  ),
+                  DropdownMenuItem(value: 'gemini', child: Text('gemini')),
+                  DropdownMenuItem(value: 'opencode', child: Text('opencode')),
+                ],
+                onChanged: (v) => setState(() => _provider = v),
+              ),
+              TextField(
+                key: const Key('role_model_field'),
+                controller: _model,
+                decoration: const InputDecoration(
+                  labelText: 'Model (blank inherits)',
+                  helperText: "OpenCode needs 'provider/model'",
+                ),
+              ),
+              TextField(
+                key: const Key('role_fallback_field'),
+                controller: _fallback,
+                decoration: const InputDecoration(
+                  labelText: 'Fallback model (optional)',
+                ),
+              ),
+              TextButton(
+                key: const Key('role_advanced_toggle'),
+                onPressed: () => setState(() => _advanced = !_advanced),
+                child: Text(
+                  _advanced ? 'Hide advanced settings' : 'Advanced settings',
+                ),
+              ),
+              if (_advanced)
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('role_temperature_field'),
+                        controller: _temperature,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Temperature (0–2)',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('role_top_p_field'),
+                        controller: _topP,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'top_p'),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('role_num_predict_field'),
+                        controller: _numPredict,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'num_predict',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('role_clear_button'),
+          onPressed: _saving ? null : _clear,
+          child: const Text('Clear'),
+        ),
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('role_save_button'),
+          onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'Saving…' : 'Save'),
+        ),
+      ],
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Data
 // ---------------------------------------------------------------------------
@@ -1547,11 +1892,13 @@ final settingsBundleProvider = FutureProvider.autoDispose
         repo.stageConfigs(instanceId),
         repo.spend(instanceId),
         repo.discovery(),
+        repo.modelRoles(instanceId),
       ]);
       return {
         'configs': results[0],
         'stages': results[1],
         'spend': results[2],
         'discovery': results[3],
+        'model_roles': results[4],
       };
     });

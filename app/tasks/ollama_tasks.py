@@ -1023,31 +1023,21 @@ def run_secondary_action(
     # Must stay below the task's soft limit so the task reports a clean
     # timeout instead of being killed mid-request.
     client = OllamaClient(timeout=1500.0)
-    # Explicit run args always win; the prompt (or the built-in default)
-    # only fills what the caller left blank.
-    model = model_override or (
-        idea.prompt_config.model_name if idea.prompt_config else "llama3:8b"
-    )
-    provider_cfg = idea.prompt_config
-    provider = (provider_cfg.provider or "ollama").lower() if provider_cfg else "ollama"
-    # Stage config wins over the prompt (explicit run args already won
-    # above via model_override); absent rows change nothing. Release
-    # config (Scale-phase releases) wins over stage config.
-    from app.models import resolve_release, resolve_stage
+    # REQ.134: capability-role routing (code/analysis/chat/utility).
+    # Explicit per-run overrides > release config > role config > stage
+    # config (legacy fallback) > prompt config > default.
+    from app.services.model_routing import resolve_model
 
-    stage_cfg = resolve_stage(idea.instance_id, idea.status.value)
-    release_cfg = resolve_release(idea)
-    merged_cfg = {
-        **stage_cfg,
-        **{k: v for k, v in release_cfg.items() if v is not None},
-    }
-    if not model_override and merged_cfg.get("model_name"):
-        model = merged_cfg["model_name"]
-    if merged_cfg.get("provider"):
-        provider = merged_cfg["provider"].lower()
-    if provider_override:
-        # Explicit run choice wins over stage and prompt config.
-        provider = provider_override.lower()
+    provider_cfg = idea.prompt_config
+    route = resolve_model(
+        idea=idea,
+        action_type=action_type,
+        model_override=model_override,
+        provider_override=provider_override,
+    )
+    model = route.model
+    provider = route.provider
+    merged_cfg = route.config
     # OpenCode model ids are "provider/model". A stored display name
     # ("Beam Free") or stale cached selection would make the CLI reject the
     # run; normalise to the id form.

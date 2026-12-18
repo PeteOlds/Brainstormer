@@ -183,6 +183,26 @@ class AdminRepository {
     );
   }
 
+  /// Per-role default models (REQ.134): code, analysis, chat, utility.
+  Future<List<Map<String, dynamic>>> modelRoles(String instanceId) async {
+    final data = await api.get('/api/v1/instances/$instanceId/model-roles');
+    final list = ((data as Map<String, dynamic>)['roles'] as List? ?? []);
+    return [
+      for (final e in list) (e as Map).map((k, v) => MapEntry(k.toString(), v)),
+    ];
+  }
+
+  Future<void> saveModelRole(
+    String instanceId,
+    Map<String, dynamic> body,
+  ) async {
+    await api.put(
+      '/api/v1/instances/$instanceId/model-roles',
+      body: body,
+      invalidatePrefix: '/api/v1/instances/$instanceId/model-roles',
+    );
+  }
+
   /// Skills and guideline files available for stage defaults.
   Future<Map<String, List<Map<String, dynamic>>>> discovery() async {
     final data = await api.get('/api/v1/discovery');
@@ -217,10 +237,7 @@ class AdminRepository {
   /// Start one social login attempt and return the provider authorisation
   /// URL. The backend answers with the PKCE-bound Google (etc.) auth URL; the
   /// caller opens it in the external browser.
-  Future<String> oauthStartUrl(
-    String provider,
-    String instanceId,
-  ) async {
+  Future<String> oauthStartUrl(String provider, String instanceId) async {
     final data = await api.get(
       '/api/v1/oauth/$provider/start',
       query: {'instance_id': instanceId},

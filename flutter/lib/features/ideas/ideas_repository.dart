@@ -16,13 +16,17 @@ class IdeasRepository {
 
   Future<Map<String, dynamic>> document(String id, String kind) async {
     final data = await api.get('/api/v1/ideas/$id/documents/$kind');
-    return Map<String, dynamic>.from((data as Map<String, dynamic>)['document'] as Map);
+    return Map<String, dynamic>.from(
+      (data as Map<String, dynamic>)['document'] as Map,
+    );
   }
 
   Future<int> saveDocument(String id, String kind, String markdown) async {
     final data = await api.put(
       '/api/v1/ideas/$id/documents/$kind',
-      body: {'content': {'markdown': markdown}},
+      body: {
+        'content': {'markdown': markdown},
+      },
     );
     return (data as Map<String, dynamic>)['version'] as int;
   }
@@ -34,7 +38,10 @@ class IdeasRepository {
 
   /// Meaning-based hits across ideas, Briefs, Designs and builds.
   Future<List<Map<String, dynamic>>> semanticSearch(String query) async {
-    final data = await api.post('/api/v1/search/semantic', body: {'query': query});
+    final data = await api.post(
+      '/api/v1/search/semantic',
+      body: {'query': query},
+    );
     final list = (data as Map<String, dynamic>)['hits'] as List? ?? [];
     return [
       for (final e in list)
@@ -128,10 +135,7 @@ class IdeasRepository {
     String id,
     Map<String, dynamic> fields,
   ) async {
-    await api.patch(
-      '/api/v1/ideas/$id',
-      body: {'structured_content': fields},
-    );
+    await api.patch('/api/v1/ideas/$id', body: {'structured_content': fields});
   }
 
   Future<Map<String, dynamic>> buildVersionDiff(
@@ -146,7 +150,10 @@ class IdeasRepository {
     return Map<String, dynamic>.from(data as Map<String, dynamic>);
   }
 
-  Future<Map<String, dynamic>> promoteBuildVersion(String id, int version) async {
+  Future<Map<String, dynamic>> promoteBuildVersion(
+    String id,
+    int version,
+  ) async {
     final data = await api.post(
       '/api/v1/ideas/$id/build-versions/$version/promote',
     );
@@ -178,7 +185,8 @@ class IdeasRepository {
 
   Future<bool> isBookmarked(String ideaId) async {
     final data = await api.get('/api/v1/bookmarks');
-    final items = (data as Map<String, dynamic>)['bookmarks'] as List? ?? const [];
+    final items =
+        (data as Map<String, dynamic>)['bookmarks'] as List? ?? const [];
     return items.any((e) => e is Map && e['idea_id']?.toString() == ideaId);
   }
 
@@ -308,10 +316,24 @@ class IdeasRepository {
     String id,
     String actionType, {
     bool confirm = false,
+    String? providerOverride,
+    String? modelOverride,
   }) async {
+    final body = <String, dynamic>{
+      'action_type': actionType,
+      'confirm': confirm,
+    };
+    // REQ.134: optional per-run provider/model choice (any configured
+    // provider); omitted means the instance's model role chain applies.
+    if (providerOverride != null && providerOverride.isNotEmpty) {
+      body['provider_override'] = providerOverride;
+    }
+    if (modelOverride != null && modelOverride.isNotEmpty) {
+      body['model_override'] = modelOverride;
+    }
     final data = await api.post(
       '/api/v1/ideas/$id/actions',
-      body: {'action_type': actionType, 'confirm': confirm},
+      body: body,
       // A queued action changes the idea's run history; drop cached lists.
       invalidatePrefix: '/api/v1/ideas',
     );

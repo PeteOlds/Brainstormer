@@ -152,12 +152,11 @@ def _actor_id(release, state):
         return None
 
 
-def _merged_config(child, status_value: str) -> dict:
-    from app.models import resolve_release, resolve_stage
+def _merged_config(child, status_value: str, action_type: str | None = None) -> dict:
+    from app.services.model_routing import resolve_model
 
-    stage_cfg = resolve_stage(child.instance_id, status_value)
-    release_cfg = resolve_release(child)
-    return {**stage_cfg, **{k: v for k, v in release_cfg.items() if v is not None}}
+    route = resolve_model(idea=child, action_type=action_type or "BUILD_CODE")
+    return route.config
 
 
 def _prepare_launch(child, action_type: str, extra: dict | None = None) -> dict:
@@ -169,11 +168,12 @@ def _prepare_launch(child, action_type: str, extra: dict | None = None) -> dict:
     stayed PENDING while its document was already saved).
     """
     from app.models import PromptRun, PromptRunStatus
+    from app.services.model_routing import resolve_model
     from app.tasks.ollama_tasks import run_secondary_action
 
-    config = _merged_config(child, _status_value(child))
-    provider = (config.get("provider") or "ollama").lower()
-    model = config.get("model_name")
+    route = resolve_model(idea=child, action_type=action_type)
+    provider = route.provider
+    model = route.model
     run = PromptRun(
         instance_id=child.instance_id,
         action_type=action_type,
@@ -183,7 +183,7 @@ def _prepare_launch(child, action_type: str, extra: dict | None = None) -> dict:
         job_type="ai",
         provider=provider,
         model=model,
-        queue="opencode" if provider == "opencode" else "ollama",
+        queue=route.queue,
     )
     db.session.add(run)
     db.session.flush()

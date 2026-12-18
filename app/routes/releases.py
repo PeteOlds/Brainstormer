@@ -737,26 +737,25 @@ def bulk_run_action(user, release_id):
             # override — copying it made the panel a no-op after the
             # first run.
             merged = {}
+            child_provider = "ollama"
+            route = None
             try:
-                from app.models import resolve_release, resolve_stage
+                from app.services.model_routing import resolve_model
 
-                stage_cfg = resolve_stage(
-                    child.instance_id,
-                    getattr(child.status, "value", child.status),
-                )
-                release_cfg = resolve_release(child)
-                merged = {
-                    **stage_cfg,
-                    **{k: v for k, v in release_cfg.items() if v is not None},
-                }
+                route = resolve_model(idea=child, action_type=action_type)
+                merged = route.config
+                child_provider = route.provider
             except Exception:
                 merged = {}
-            child_provider = (merged.get("provider") or "ollama").lower()
 
             run.job_type = "ai"
             run.provider = child_provider
-            run.model = merged.get("model_name")
-            run.queue = "opencode" if child_provider == "opencode" else "ollama"
+            run.model = route.model if route is not None else merged.get("model_name")
+            run.queue = (
+                route.queue
+                if route is not None
+                else ("opencode" if child_provider == "opencode" else "ollama")
+            )
             db.session.commit()
 
             enqueue_generation(

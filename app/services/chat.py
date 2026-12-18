@@ -56,21 +56,15 @@ def resolve_route(idea: Any, model_override: Any = None) -> Any:
     idea's own prompt, then the local default. An admin model_override
     swaps the model within the resolved provider.
     """
-    from app.models import resolve_stage
+    from app.services.model_routing import resolve_model
 
-    stage_cfg = resolve_stage(idea.instance_id, idea.status.value)
-    prompt = idea.prompt_config
-    provider = (
-        stage_cfg.get("provider") or (prompt.provider if prompt else None) or "ollama"
-    )
-    model = (
-        model_override
-        or stage_cfg.get("model_name")
-        or (prompt.model_name if prompt else None)
-        or "llama3:8b"
-    )
+    # REQ.134: chat uses the instance's chat role (not the lifecycle stage
+    # model); an explicit per-run override still wins.
+    route = resolve_model(idea=idea, role="chat", model_override=model_override)
     return SimpleNamespace(
-        provider=provider, model_name=model, instance_id=idea.instance_id
+        provider=route.provider,
+        model_name=route.model,
+        instance_id=idea.instance_id,
     )
 
 
