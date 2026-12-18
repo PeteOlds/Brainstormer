@@ -621,6 +621,47 @@ class TestSecondaryActionRobustness:
                 assert key in retry_prompt
 
     @patch("app.tasks.ollama_tasks.OllamaClient")
+    def test_empty_json_retry_drops_ollama_json_mode(
+        self, mock_client_class, celery_app
+    ):
+        """BUG.165: gemma3-style `{}` in JSON mode is retried in plain mode."""
+        import json as _json
+
+        with celery_app.app_context():
+            from app.extensions import db
+            from app.models import SecondaryActionResult
+            from app.tasks.ollama_tasks import run_secondary_action
+
+            mock_client = MagicMock()
+            mock_client_class.return_value = mock_client
+            good = _json.dumps(
+                {
+                    "elevator_pitch": "AI inventory management refined",
+                    "target_audience": "Small retail businesses",
+                    "core_value_proposition": "Automated stock optimization",
+                    "monetization_strategy": "SaaS subscription",
+                }
+            )
+            mock_client.generate_sync.side_effect = [
+                {"response": _json.dumps({}), "done": True},
+                {"response": f"```json\n{good}\n```", "done": True},
+            ]
+            idea = self._seed(db, email="admin_jsonmode@test.com")
+            run_secondary_action(str(idea.id), "REFINE")
+
+            assert mock_client.generate_sync.call_count == 2
+            first = mock_client.generate_sync.call_args_list[0].kwargs
+            second = mock_client.generate_sync.call_args_list[1].kwargs
+            assert first.get("format") == "json"
+            assert "format" not in second
+            assert (
+                SecondaryActionResult.query.filter_by(
+                    idea_id=idea.id, action_type="REFINE", is_current=True
+                ).count()
+                == 1
+            )
+
+    @patch("app.tasks.ollama_tasks.OllamaClient")
     def test_hosted_model_prefix_without_provider_hints(
         self, mock_client_class, celery_app
     ):

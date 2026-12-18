@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.38 — 2026-12-19
+
+### Bug fixes
+
+- **BUG.165 — Empty JSON in Ollama JSON mode gets a plain-mode retry.**
+  - **What changed:** the strict validation retry now calls local Ollama without `format="json"`. The prompt still requires schema JSON and existing markdown-fence stripping parses the reply, so a model that returns only `{}` in JSON mode gets one more chance in plain mode before the run fails.
+  - **Why:** IDEA-5132's PRD_DOC attempts returned `{}` (2 completion tokens) with `format="json"` when `Guide_Autonomous` was injected. BUG.164's key skeleton could not help because JSON mode stayed enabled; the same prompt in plain mode produced valid JSON.
+  - **What you now see:** full pipelines can complete on models with fragile JSON-mode behaviour; if both attempts fail, the child run still records the real validation error immediately (BUG.163) and Activity shows it per phase (REQ.137).
+  - **Migration/configuration:** none; restart workers after deploy. Separate live config change: the analysis role is being moved from `gemma3:latest` to `llama3.1:8b` on Site 90 (both models returned valid JSON with the guideline present).
+  - **Verification:** new task test returns `{}` first and a fenced JSON object second, asserting the retry omits `format` and stores one current result; full pytest (only the known pre-existing full-pipeline failure), Flutter, types/lint/guardrails and version-sync green.
+
+---
+
 ## v0.133.37 — 2026-12-18
 
 ### Features
