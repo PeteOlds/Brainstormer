@@ -2173,3 +2173,42 @@ class TestUploadCreatesIdea:
             headers={"Authorization": "Bearer " + token},
         )
         assert resp.status_code == 400
+
+
+def test_confirm_skips_auto_review_while_another_build_is_active(celery_app, tmp_path):
+    """REQ.134: auto-review waits when another BUILD_CODE run is active."""
+    celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+    celery_app.config["AUTO_BUILD_REVIEW"] = True
+    with celery_app.app_context():
+        inst = make_instance(146, "BRB")
+        idea = seed_idea(db, inst.id, email="brb@t.test")
+        seed_design(idea)
+        target = seed_target(inst.id, path=str(tmp_path))
+        tid, idea_id = target.id, idea.id
+        from app.models import PromptRunStatus
+        from app.tasks.ollama_tasks import run_secondary_action
+
+        db.session.add(
+            PromptRun(
+                prompt_config_id=None,
+                action_type="BUILD_CODE",
+                idea_id=idea.id,
+                triggered_by="manual",
+                status=PromptRunStatus.PENDING,
+            )
+        )
+        db.session.commit()
+        with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+            mock_cls.return_value.generate_sync.return_value = {
+                "response": json.dumps(MANIFEST)
+            }
+            run_secondary_action(
+                str(idea_id), "BUILD_CODE", extra_context={"target_id": str(tid)}
+            )
+            with patch("app.services.idea_helpers._enqueue_action") as enqueue:
+                run_secondary_action(
+                    str(idea_id),
+                    "BUILD_CODE",
+                    extra_context={"target_id": str(tid), "confirm_build": True},
+                )
+        enqueue.assert_not_called()

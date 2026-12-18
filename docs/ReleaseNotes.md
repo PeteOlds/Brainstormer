@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.33 — 2026-12-18
+
+### Features
+
+- **REQ.134 slice 3 — Role context/output caps, auto-review guard, role reporting and code-queue readiness (completes REQ.134).**
+  - **What changed:** per-role budgets now apply to prompts and output: secondary actions cap `build_idea_context` by role (analysis 12k chars, code 8k, utility 4k) and utility outputs floor at 800 tokens; chat/iterate/guided-refine use an 8k context and default `num_predict` 1500 (4000 for the guided-refine snapshot), honouring role `num_predict`/`num_ctx` overrides; BUILD_CODE keeps its 16k output floor. The automatic BUILD_REVIEW is skipped while another BUILD_CODE run is pending/running for the idea (the current confirm run is excluded). `GET /api/ready` now reports `queue_depth_code` and `workers_code` (and warns when the code queue has a backlog); `scripts/build_funnel_report.py` adds a `runs_by_role` breakdown with total/success/failed/avg_seconds and prints it.
+  - **Why:** large contexts and uncapped chat replies waste CPU time on local models; auto-review competed with queued builds; the code lane had no readiness visibility and the funnel had no per-role timings.
+  - **What you now see:** snappier chat (capped replies, 8k context), no duplicate review while a build is queued, `/api/ready` shows the code worker/queue, and the funnel report shows per-role duration/success.
+  - **Migration/configuration:** none; restart web/workers after deploy. Optional `num_predict`/`num_ctx` per role in Settings → AI defaults override the defaults.
+  - **Verification:** role cap/chat options tests, auto-review busy test, funnel role breakdown test; full Python/Flutter suites before merge.
+
+---
+
 ## v0.133.32 — 2026-12-18
 
 ### Features

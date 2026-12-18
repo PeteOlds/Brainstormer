@@ -178,3 +178,27 @@ def test_opencode_model_normalised_and_queue_selection(app):
 
 def test_model_roles_tuple_is_complete():
     assert MODEL_ROLES == ("code", "analysis", "chat", "utility")
+
+
+def test_role_context_and_chat_output_caps():
+    """REQ.134 slice 3: per-role context and output budgets."""
+    from types import SimpleNamespace
+
+    from app.services.chat import _chat_options
+    from app.services.model_routing import context_chars_for, num_predict_for
+
+    assert context_chars_for("analysis") == 12000
+    assert context_chars_for("code") == 8000
+    assert context_chars_for("utility") == 4000
+    assert num_predict_for("chat") == 1500
+    assert _chat_options(SimpleNamespace(num_predict=None), 0.7)["num_predict"] == 1500
+    assert (
+        _chat_options(SimpleNamespace(num_predict=2500, num_ctx=8192), 0.7)[
+            "num_predict"
+        ]
+        == 2500
+    )
+    assert (
+        _chat_options(SimpleNamespace(num_predict=None), 0.3, floor=4000)["num_predict"]
+        == 4000
+    )

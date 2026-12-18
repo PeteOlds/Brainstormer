@@ -31,6 +31,19 @@ DEFAULT_PROVIDER = "ollama"
 DEFAULT_MODEL = "llama3:8b"
 _PARAM_KEYS = ("temperature", "top_p", "num_predict", "num_ctx")
 
+# REQ.134 slice 3: default context/output budgets per role (role config
+# num_predict/num_ctx overrides these when set).
+ROLE_CONTEXT_CHARS = {"code": 8000, "analysis": 12000, "chat": 8000, "utility": 4000}
+ROLE_NUM_PREDICT = {"code": 16000, "analysis": 4000, "chat": 1500, "utility": 800}
+
+
+def context_chars_for(role: Any) -> int:
+    return int(ROLE_CONTEXT_CHARS.get(str(role or "analysis"), 8000))
+
+
+def num_predict_for(role: Any) -> int:
+    return int(ROLE_NUM_PREDICT.get(str(role or "analysis"), 4000))
+
 
 @dataclass
 class ModelRoute:
