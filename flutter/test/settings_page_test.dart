@@ -114,29 +114,6 @@ void main() {
     },
   );
 
-  testWidgets('connect google starts the backend oauth flow', (tester) async {
-    final repo = _FakeAdminRepository(
-      api: ApiClient(
-        baseUrl: 'http://x',
-        store: FakeAuthStore(),
-        httpClient: MockClient((request) async => _ok(<String, dynamic>{})),
-      ),
-    );
-    await tester.pumpWidget(_settingsApp(adminRepository: repo));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Connected accounts'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Connect Google'));
-    // Explicit pumps: let the async start + open settle.
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
-
-    expect(repo.startCalls, <String>['google:inst-1']);
-    expect(repo.startUrls.single, contains('accounts.google.com'));
-  });
-
   testWidgets('model roles section lists roles and saves provider/model', (
     tester,
   ) async {
@@ -169,5 +146,27 @@ void main() {
     expect(saved['role'], 'code');
     expect(saved['provider'], 'openai');
     expect(saved['model_name'], 'gpt-4o');
+  });
+  testWidgets('connect google starts the backend oauth flow', (tester) async {
+    final repo = _FakeAdminRepository(
+      api: ApiClient(
+        baseUrl: 'http://x',
+        store: FakeAuthStore(),
+        httpClient: MockClient((request) async => _ok(<String, dynamic>{})),
+      ),
+    );
+    await tester.pumpWidget(_settingsApp(adminRepository: repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Connected accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Connect Google'));
+    // Explicit pumps: let the async start + open settle.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(repo.startCalls, <String>['google:inst-1']);
+    expect(repo.startUrls.single, contains('accounts.google.com'));
   });
 }
