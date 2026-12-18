@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.37 — 2026-12-18
+
+### Features
+
+- **REQ.137 — Full-pipeline phases visible in Activity.**
+  - **What changed:** `/api/v1/admin/activity/stats` now attaches each FULL_PIPELINE run's child `PromptRun` rows as `phases` (scoped to the request instance, ordered by start time). Admin → Activity renders a **Phases (N)** toggle under full-pipeline runs; expanding lists each phase with status, provider/model and duration, plus its error on failure. BUG.163 now records provider/model/queue and real failures on those child rows, so the detail is accurate. Design: `docs/design/REQ.137-full-pipeline-activity.md`.
+  - **Why:** a `Run full pipeline` previously appeared in Activity as one row; administrators could not see how long each phase took or which provider/model it used, and failures were indistinguishable from the parent summary.
+  - **What you now see:** an expandable phase list on each full-pipeline Activity row; non-pipeline runs and server-side pagination are unchanged.
+  - **Migration/configuration:** none; no schema or new endpoint. Rebuild the Flutter web bundle on deploy.
+  - **Verification:** new integration test asserts scoped `phases` payload and no phases on other run types; Flutter widget test toggles the phase list and checks labels/errors; full Python/Flutter suites and guardrails before merge.
+
+---
+
 ## v0.133.36 — 2026-12-18
 
 ### Bug fixes
