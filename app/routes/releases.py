@@ -768,6 +768,7 @@ def bulk_run_action(user, release_id):
                     "provider_override": merged.get("provider"),
                 },
                 provider=child_provider,
+                queue=run.queue,
             )
             launched += 1
             started.append(child.reference_code)

@@ -172,9 +172,6 @@ def test_opencode_model_normalised_and_queue_selection(app):
         assert queue_for("openai", "analysis") == "ollama"
         assert queue_for("ollama", "utility") == "ollama"
         assert queue_for("opencode", "code") == "opencode"
-        # Code queue is opt-in until the worker/queue slice is deployed.
-        assert queue_for("ollama", "code") == "ollama"
-        app.config["CODE_ROLE_QUEUE_ENABLED"] = True
         assert queue_for("ollama", "code") == "code"
         assert queue_for("openai", "code") == "code"
 

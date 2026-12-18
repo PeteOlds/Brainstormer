@@ -46,25 +46,32 @@ class BaseTask(Task):
         )
 
 
-def enqueue_generation(task, args, kwargs, provider):
+def enqueue_generation(task, args, kwargs, provider, queue=None):
     """Enqueue a generation task on the right queue.
 
-    Ollama prompts keep the legacy ``.delay()`` path (static task route
-    -> ``ollama`` queue), so existing mocks stay valid. OpenCode runs go
-    to a dedicated serial ``opencode`` queue with longer time limits.
+    Ollama/fast traffic keeps the legacy ``.delay()`` path (static task
+    routes -> ``ollama``/``github``), so existing mocks stay valid.
+    OpenCode runs go to the dedicated serial ``opencode`` queue with its
+    longer time limits. REQ.134: the code role routes to the serial
+    ``code`` queue (provider-agnostic) so builds do not block the fast
+    lane.
     """
-    if (provider or "").lower() != "opencode":
+    target = str(queue or "").strip().lower()
+    if (provider or "").lower() == "opencode":
+        target = "opencode"
+    if target in ("", "ollama", "default"):
         return task.delay(*args, **kwargs)
-    from flask import current_app
+    options = {"queue": target, "args": args, "kwargs": kwargs}
+    if target == "opencode":
+        from flask import current_app
 
-    options = {"queue": "opencode", "args": args, "kwargs": kwargs}
-    try:
-        options["soft_time_limit"] = current_app.config.get(
-            "OPENCODE_SOFT_TIME_LIMIT", 1560
-        )
-        options["time_limit"] = current_app.config.get("OPENCODE_TIME_LIMIT", 1620)
-    except RuntimeError:
-        pass
+        try:
+            options["soft_time_limit"] = current_app.config.get(
+                "OPENCODE_SOFT_TIME_LIMIT", 1560
+            )
+            options["time_limit"] = current_app.config.get("OPENCODE_TIME_LIMIT", 1620)
+        except RuntimeError:
+            pass
     return task.apply_async(**options)
 
 
@@ -97,6 +104,10 @@ def init_celery(app):
             # down, stuck runs would never be failed (seen 2026-10-26: a run
             # RUNNING for 13 h, 791 check_due_prompts queued).
             "app.tasks.ollama_tasks.check_due_prompts": {"queue": "default"},
+            # REQ.134: backfills must not sit behind a code build on the
+            # ollama queue; embed HTTP calls keep their own retries.
+            "app.tasks.ollama_tasks.backfill_embeddings": {"queue": "default"},
+            "app.tasks.ollama_tasks.backfill_artefact_embeddings": {"queue": "default"},
             "app.tasks.ollama_tasks.*": {"queue": "ollama"},
             "app.tasks.maintenance_tasks.*": {"queue": "default"},
             "app.tasks.supervision_tasks.*": {"queue": "supervision"},
@@ -123,6 +134,7 @@ def init_celery(app):
         task_queues={
             "celery": {"exchange": "celery", "routing_key": "celery"},
             "ollama": {"exchange": "ollama", "routing_key": "ollama"},
+            "code": {"exchange": "code", "routing_key": "code"},
             "default": {"exchange": "default", "routing_key": "default"},
             "opencode": {"exchange": "opencode", "routing_key": "opencode"},
             "supervision": {"exchange": "supervision", "routing_key": "supervision"},

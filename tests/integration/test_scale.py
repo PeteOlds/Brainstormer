@@ -641,7 +641,9 @@ class TestBulkRunAction:
         # The worker must actually receive it: a mocked task used to hide
         # the missing target_id, and the run failed at execution time with
         # "Unknown build target for this instance".
-        extra = mock_run.delay.call_args.kwargs["extra_context"]
+        call = mock_run.apply_async.call_args
+        assert call.kwargs["queue"] == "code"
+        extra = call.kwargs["kwargs"]["extra_context"]
         assert extra["target_id"] == str(tid)
         assert extra["target_name"] == "repo"
 
@@ -682,6 +684,7 @@ class TestBulkRunAction:
         assert body["started"] == []
         assert "repo" in body["skipped"][0]["reason"].lower()
         assert mock_run.delay.call_count == 0
+        assert mock_run.apply_async.call_count == 0
 
     def test_bulk_build_honours_requested_target(self, admin_client, app):
         from unittest.mock import patch as _patch
@@ -717,7 +720,10 @@ class TestBulkRunAction:
                 json={"action_type": "BUILD_CODE", "target_id": chosen_id},
             )
         assert res.status_code == 202, res.get_json()
-        extra = mock_run.delay.call_args.kwargs["extra_context"]
+        # REQ.134: the code role is enqueued on the dedicated code queue.
+        call = mock_run.apply_async.call_args
+        assert call.kwargs["queue"] == "code"
+        extra = call.kwargs["kwargs"]["extra_context"]
         assert extra["target_id"] == chosen_id
 
     def test_bulk_build_confirm_needs_preview(self, admin_client, app):

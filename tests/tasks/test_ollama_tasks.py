@@ -1728,3 +1728,100 @@ class TestSlackHook:
                 generate_idea(str(prompt_id))  # must not raise
 
             assert Idea.query.filter_by(prompt_config_id=prompt_id).count() == 1
+
+
+def test_secondary_falls_back_to_role_fallback_model(celery_app):
+    """REQ.134: role fallback_model runs when the primary model is not
+    installed, and the run records the model that actually ran."""
+    import json as _json
+    from unittest.mock import MagicMock, patch
+
+    with celery_app.app_context():
+        from app.extensions import db
+        from app.models import (
+            Idea,
+            Instance,
+            ModelRoleConfig,
+            PromptConfig,
+            PromptRun,
+            User,
+            UserRole,
+        )
+        from app.tasks.ollama_tasks import run_secondary_action
+
+        inst = Instance(number=144, name="Fallback", is_free=False)
+        db.session.add(inst)
+        db.session.flush()
+        admin = User(email="fallback@t.test", role=UserRole.ADMIN)
+        admin.set_password("password123")
+        db.session.add(admin)
+        db.session.flush()
+        prompt = PromptConfig(
+            title="P",
+            prompt_body="b",
+            interval_minutes=60,
+            model_name="prompt-model",
+            temperature=0.2,
+            created_by_id=admin.id,
+            instance_id=inst.id,
+        )
+        db.session.add(prompt)
+        db.session.flush()
+        idea = Idea(
+            reference_code="IDEA-FB1",
+            prompt_title="t",
+            raw_content="c",
+            prompt_config_id=prompt.id,
+            instance_id=inst.id,
+            status="SHIP",
+        )
+        db.session.add(idea)
+        db.session.flush()
+        db.session.add(
+            ModelRoleConfig(
+                instance_id=inst.id,
+                role="analysis",
+                provider="ollama",
+                model_name="missing-primary:14b",
+                fallback_model="fallback-model:7b",
+            )
+        )
+        run = PromptRun(
+            prompt_config_id=prompt.id,
+            action_type="REFINE",
+            idea_id=idea.id,
+            triggered_by="manual",
+            provider="ollama",
+            model="missing-primary:14b",
+            queue="ollama",
+        )
+        db.session.add(run)
+        db.session.commit()
+        idea_id, run_id = str(idea.id), str(run.id)
+
+    with patch("app.tasks.ollama_tasks.OllamaClient") as mock_client_class:
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        mock_client.is_model_available.side_effect = (
+            lambda name: name == "fallback-model:7b"
+        )
+        mock_client.generate_sync.return_value = {
+            "response": _json.dumps(
+                {
+                    "elevator_pitch": "AI inventory management refined",
+                    "target_audience": "Small retail businesses",
+                    "core_value_proposition": "Automated stock optimization",
+                    "monetization_strategy": "SaaS subscription",
+                }
+            ),
+            "done": True,
+        }
+        with celery_app.app_context():
+            run_secondary_action(idea_id, "REFINE", run_id=run_id)
+            assert mock_client.generate_sync.call_args.kwargs["model"] == (
+                "fallback-model:7b"
+            )
+            db.session.expire_all()
+            refreshed = db.session.get(PromptRun, run_id)
+            assert refreshed.model == "fallback-model:7b"
+            assert refreshed.status.value == "SUCCESS"

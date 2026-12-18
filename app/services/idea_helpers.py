@@ -204,6 +204,7 @@ def _enqueue_action(idea, action_type, extra=None, triggered_by="manual"):
             "provider_override": extra.get("provider_override"),
         },
         provider,
+        queue=queue,
     )
     return result.id, str(run.id), None
 

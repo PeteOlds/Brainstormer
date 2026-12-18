@@ -21,6 +21,43 @@ def test_other_ollama_tasks_stay_on_ollama_queue(app):
     assert _queue_for("app.tasks.ollama_tasks.run_secondary_action") == "ollama"
 
 
+def test_embedding_backfills_route_to_default_queue(app):
+    """REQ.134: backfills must not sit behind code builds on ollama."""
+    assert _queue_for("app.tasks.ollama_tasks.backfill_embeddings") == "default"
+    assert (
+        _queue_for("app.tasks.ollama_tasks.backfill_artefact_embeddings") == "default"
+    )
+
+
+def test_code_queue_is_declared(app):
+    assert "code" in celery.conf.task_queues
+    assert "ollama" in celery.conf.task_queues
+    assert "opencode" in celery.conf.task_queues
+
+
+def test_enqueue_generation_routes_by_resolved_queue(app):
+    from unittest.mock import MagicMock
+
+    from app.tasks import enqueue_generation
+
+    with app.app_context():
+        task = MagicMock()
+        enqueue_generation(task, ["a"], {"k": 1}, "ollama", queue="code")
+        task.apply_async.assert_called_once_with(
+            queue="code", args=["a"], kwargs={"k": 1}
+        )
+        task.delay.assert_not_called()
+
+        task2 = MagicMock()
+        enqueue_generation(task2, ["a"], {}, "ollama", queue="ollama")
+        task2.delay.assert_called_once_with("a")
+        task2.apply_async.assert_not_called()
+
+        task3 = MagicMock()
+        enqueue_generation(task3, ["a"], {}, "opencode", queue="code")
+        assert task3.apply_async.call_args.kwargs["queue"] == "opencode"
+
+
 def test_due_prompt_schedule_advances_on_enqueue(app):
     """A run that never completes must not leave its prompt due (re-run storm)."""
     from datetime import datetime, timedelta, timezone

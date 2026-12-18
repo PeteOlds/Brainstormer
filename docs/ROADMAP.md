@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.133.31 · **Date:** 2026-12-18 · **Branch:** `main`
+**Version:** 0.133.32 · **Date:** 2026-12-18 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -41,7 +41,7 @@ Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Deci
 | RM-051  | HOLD    | **Live Stripe billing loop**   | DEFERRED — design recorded only; no Stripe work planned now. If revived: map products/prices to entitlement keys, Checkout + Customer Portal + idempotent webhook grant → gate → revoke, metered usage, prepaid credits, dunning and NZD/GST invoices. |
 | REQ.050 | HOLD    | **Railway deployment adapter** | DEFERRED — design recorded only; no Railway work planned now. If revived: health-gated promotion, automatic rollback, backup-before-upgrade, expand/contract migrations and spend limits.                                                              |
 | REQ.053 | planned | **GitHub deploy hardening**    | Optional hardening, not required for current PAT-based pushes. If enacted: replace per-instance PATs with short-lived App/OIDC credentials, add generated-repo CI workflows, gate pushes on `custom_deploy`, and record an immutable deploy audit row. |
-| REQ.134 | in-progress | **Model roles and queue isolation** | Slice 1 shipped v0.133.31 (model_role_configs + resolver + API + UI + per-run picker). Remaining: slice 2 provider-agnostic `code` queue/worker, embeddings off ollama, code fallback/keep_alive; slice 3 role context/output caps, auto-review guard, funnel-by-role. Design: `docs/design/REQ.134-model-roles-and-queue-routing.md`. |
+| REQ.134 | in-progress | **Model roles and queue isolation** | Slices 1–2 shipped (v0.133.31 roles/API/UI/per-run picker; v0.133.32 provider-agnostic `code` queue/worker, embeddings backfill to default, fallback model, code keep_alive). Remaining slice 3 role context/output caps, auto-review guard, funnel-by-role. Design: `docs/design/REQ.134-model-roles-and-queue-routing.md`. |
 | BUG     |         |                                | Format of all buttons should be consistent - eg Reverify, tail logs, enable one click run are not the same as the other buttons                                                                                                                        |
 | REQ     |         |                                | Need indicator on a tab that a a task (such as a Build) is still running - there is a popup message, but that then disappears after a few seconds.                                                                                                     |
 

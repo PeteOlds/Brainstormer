@@ -96,16 +96,17 @@ def resolve_role(instance_id: Any, role: str) -> Dict[str, Any]:
 
 
 def queue_for(provider: Any, role: str) -> str:
-    """Celery queue for a resolved provider/role pair."""
+    """Celery queue for a resolved provider/role pair (REQ.134 slice 2).
+
+    OpenCode keeps its dedicated serial queue; the code role (any other
+    provider) gets the provider-agnostic serial ``code`` queue so builds
+    do not block chat/analysis/utility on the fast ``ollama`` lane.
+    """
     provider_name = str(provider or DEFAULT_PROVIDER).lower()
     if provider_name == "opencode":
         return "opencode"
     if role == "code":
-        try:
-            if current_app.config.get("CODE_ROLE_QUEUE_ENABLED", False):
-                return "code"
-        except RuntimeError:
-            pass
+        return "code"
     return "ollama"
 
 
