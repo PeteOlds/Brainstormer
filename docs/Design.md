@@ -544,3 +544,12 @@ Outstanding **REQ.134**, design record:
 - New serial `code` queue/worker isolates code builds from the fast `ollama`
   lane; embedding backfills move to `default`; role context/output caps and a
   funnel-by-role report finish the slice.
+
+## 6o. Full-pipeline phases in Activity (2026-12-18, design)
+
+Outstanding **REQ.137**, design record:
+[`docs/design/REQ.137-full-pipeline-activity.md`](design/REQ.137-full-pipeline-activity.md).
+
+- The Activity stream can expand a FULL_PIPELINE run into its child phase
+  runs (status, provider/model, duration) using the existing
+  `PromptRun.parent_run_id`; no new table or endpoint.
