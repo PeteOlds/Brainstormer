@@ -1210,7 +1210,7 @@ def run_secondary_action(
 
     last_raw = {"text": ""}
 
-    def _call_and_validate(prompt_text):
+    def _call_and_validate(prompt_text, use_json_mode=True):
         import re
 
         if hosted:
@@ -1262,14 +1262,20 @@ def run_secondary_action(
             text = (result.text or "").strip()
         else:
             try:
-                response = client.generate_sync(
-                    model=model,
-                    prompt=prompt_text,
-                    system=base_prompt,
-                    format="json",
-                    options=options,
-                    keep_alive=keep_alive,
-                )
+                generation_kwargs = {
+                    "model": model,
+                    "prompt": prompt_text,
+                    "system": base_prompt,
+                    "options": options,
+                    "keep_alive": keep_alive,
+                }
+                # BUG.165: some local models (gemma3 with an injected
+                # guideline) emit only `{}` in Ollama JSON mode. The strict
+                # retry drops JSON mode; the template still demands JSON and
+                # markdown fences are stripped below.
+                if use_json_mode:
+                    generation_kwargs["format"] = "json"
+                response = client.generate_sync(**generation_kwargs)
             except OllamaError as e:
                 logger.error(
                     "ollama_generate_failed",
@@ -1593,7 +1599,9 @@ def run_secondary_action(
                     SKELETON=_required_json_keys_skeleton(action_type),
                 )
             )
-            validated = _call_and_validate(strict_prompt)
+            # One retry without JSON mode before giving up. Plain mode is
+            # validated exactly like JSON mode after fence stripping.
+            validated = _call_and_validate(strict_prompt, use_json_mode=False)
 
         # BUILD_CODE gets a deterministic contract before a preview is stored:
         # a server-authored AGENTS.md plus mechanical lint. A model-produced
