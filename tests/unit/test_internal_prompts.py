@@ -30,10 +30,12 @@ def test_hardcoded_prompts_are_now_files():
 
 def test_placeholder_rendering_and_discovery():
     prompt = get_internal_prompt("strict_retry")
-    assert prompt.required_placeholders == ["ERRORS"]
-    rendered = prompt.render(ERRORS="bad json")
+    assert prompt.required_placeholders == ["ERRORS", "SKELETON"]
+    rendered = prompt.render(ERRORS="bad json", SKELETON='{"a": ""}')
     assert "bad json" in rendered
+    assert '{"a": ""}' in rendered
     assert "${ERRORS}" not in rendered
+    assert "${SKELETON}" not in rendered
 
     diag = get_internal_prompt("diagnose_tests")
     assert set(diag.required_placeholders) == {"FAILED_TESTS", "LOG_TAIL"}

@@ -584,6 +584,43 @@ class TestSecondaryActionRobustness:
         return idea
 
     @patch("app.tasks.ollama_tasks.OllamaClient")
+    def test_empty_json_retry_spells_out_required_keys(
+        self, mock_client_class, celery_app
+    ):
+        """BUG.164: an empty {} output must be retried with a key skeleton."""
+        import json as _json
+
+        with celery_app.app_context():
+            from app.extensions import db
+            from app.tasks.ollama_tasks import run_secondary_action
+
+            mock_client = MagicMock()
+            mock_client_class.return_value = mock_client
+            good = _json.dumps(
+                {
+                    "elevator_pitch": "AI inventory management refined",
+                    "target_audience": "Small retail businesses",
+                    "core_value_proposition": "Automated stock optimization",
+                    "monetization_strategy": "SaaS subscription",
+                }
+            )
+            mock_client.generate_sync.side_effect = [
+                {"response": _json.dumps({}), "done": True},
+                {"response": good, "done": True},
+            ]
+            idea = self._seed(db, email="admin_empty@test.com")
+            run_secondary_action(str(idea.id), "REFINE")
+            assert mock_client.generate_sync.call_count == 2
+            retry_prompt = mock_client.generate_sync.call_args_list[1].kwargs["prompt"]
+            for key in (
+                "elevator_pitch",
+                "target_audience",
+                "core_value_proposition",
+                "monetization_strategy",
+            ):
+                assert key in retry_prompt
+
+    @patch("app.tasks.ollama_tasks.OllamaClient")
     def test_hosted_model_prefix_without_provider_hints(
         self, mock_client_class, celery_app
     ):

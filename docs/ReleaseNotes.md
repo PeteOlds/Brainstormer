@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.36 — 2026-12-18
+
+### Bug fixes
+
+- **BUG.164 — Empty model JSON gets a schema-aware retry.**
+  - **What changed:** the strict validation retry prompt now includes a compact skeleton of every required key for the action's Pydantic schema (for PRD_DOC: `executive_summary`, `user_personas`, `functional_requirements`, etc.), and logs a short raw-response snippet when validation fails.
+  - **Why:** on IDEA-5132 both the first PRD_DOC call and the existing strict retry returned `{}`, so the full pipeline failed with six missing-field errors and the user saw no useful cause.
+  - **What you now see:** one retry that explicitly spells out all required fields; if it still fails, the error names the missing fields and the log carries the model's raw snippet for diagnosis.
+  - **Migration/configuration:** none; the `strict_retry` internal prompt template gained a `${SKELETON}` placeholder (site overrides lacking it keep working via safe substitution). Restart workers after deploy.
+  - **Verification:** new task test returns `{}` first and asserts the retry prompt contains every required REFINE key; existing strict-retry test still passes; full pytest (only the known pre-existing full-pipeline failure), Flutter and guardrails green.
+
+---
+
 ## v0.133.35 — 2026-12-18
 
 ### Bug fixes

@@ -1,5 +1,7 @@
 Your previous output FAILED validation with these errors:
 ${ERRORS}
+Return a JSON object that contains EVERY one of these keys (fill each one; never omit a key):
+${SKELETON}
 Output ONLY valid JSON matching the schema. No prose, no markdown fences.
 
 ### AUTONOMOUS RUNS
