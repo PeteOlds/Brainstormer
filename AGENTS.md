@@ -16,7 +16,7 @@ python scripts/check_version_sync.py   # VERSION must match flutter/lib/core/the
 Restart containers after any `.py` change:
 
 ```bash
-docker restart brainstormer-web brainstormer-worker-default brainstormer-worker-ollama brainstormer-worker-opencode brainstormer-beat
+docker restart brainstormer-web brainstormer-worker-default brainstormer-worker-ollama brainstormer-worker-code brainstormer-worker-opencode brainstormer-beat
 ```
 
 Template changes reload live; Python changes do not.
@@ -50,11 +50,12 @@ Enum values (`ideastatus`, `actiontype`) need `ALTER TYPE ... ADD VALUE` via psq
 
 - Containers use host networking; app is on `:8000`.
 - The hand-started `brainstormer-web` container MUST run gunicorn with `--timeout 600` (as in `docker-compose.yml`). Without it the 30s default kills a worker mid-request on slow synchronous calls (chat, guided refine), surfacing as a bare HTML 500. Preserve the live command shape when recreating: `local/brainstormer-web:live`, host network, repo bind-mounted at `/app`, `--certfile /app/certs/server.crt --keyfile /app/certs/server.key --timeout 600`. Verify after recreation via `/proc/<master>/cmdline` inside the container.
-- Workers are not auto-started. If builds/releases never complete, start the worker containers manually with `-Q default`, `-Q ollama`, `-Q opencode`, and beat.
+- Workers are not auto-started. If builds/releases never complete, start the worker containers manually with `-Q default`, `-Q ollama`, `-Q code`, `-Q opencode`, and beat.
 - Use `127.0.0.1`, not `postgres`, in `DATABASE_URL` for host-network workers.
 - Check `/api/ready` before restarts; queues should be empty.
 - Ollama is at `127.0.0.1:11434`; embedding models use `/api/embeddings` only.
 - OpenCode runs on a dedicated serial `opencode` queue. Declare it in `task_queues` and start its worker with `-Q opencode`. Use `enqueue_generation()`, never `.delay()` directly for possibly-OpenCode runs.
+- REQ.134: the `code` model role (builds/repairs) runs on the provider-agnostic serial `code` queue; the `ollama` queue is the fast lane for analysis/chat/utility. Start `brainstormer-worker-code` with `-Q code`, and pass `queue=route.queue` to `enqueue_generation()` so code work never blocks chat/analysis.
 - OpenCode auth: CLI reads `OPENCODE_PASSWORD`/`OPENCODE_SERVER_PASSWORD`; password is in `~/.config/opencode/service.json` on the server host.
 - Workers run as uid 1000. Generated files must stay user-owned.
 - Build roots and `/builds` must be bind-mounted into web and workers.

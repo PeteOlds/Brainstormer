@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.32 — 2026-12-18
+
+### Features
+
+- **REQ.134 slice 2 — Queue isolation, role fallback and shorter code-model residency.**
+  - **What changed:** added the provider-agnostic serial `code` queue (`task_queues` + `worker-code` compose service); `enqueue_generation(..., queue=route.queue)` routes the code role (any provider except OpenCode, which keeps its own queue) to `code`, while analysis/chat/utility stay on the fast `ollama` queue. `_enqueue_action`, release pipeline and bulk release actions pass the resolved queue. Embedding backfills (`backfill_embeddings`, `backfill_artefact_embeddings`) now route to `default` instead of `ollama`. When a local role model is missing and its `fallback_model` is installed, it runs and records the actual model on the run; the code role uses `CODE_MODEL_KEEP_ALIVE` (default 15m) instead of 2h.
+  - **Why:** one serial `ollama` queue let a 10+ minute 14B build block chat, analyses and auto-repair; embedding backfills also queued behind builds and timed out. A missing primary code model had no automatic fallback.
+  - **What you now see:** builds/repairs run on their own serial lane while chat and analyses respond on the fast lane; a missing qwen14b falls back to qwen7b-instruct when configured; embeddings backfill on the default worker.
+  - **Migration/configuration:** start the new `brainstormer-worker-code` container with `-Q code` (compose service added; live topology updated in `AGENTS.md`). Optional `CODE_MODEL_KEEP_ALIVE` env (default `15m`). No DB migration.
+  - **Verification:** routing tests (`code` queue, backfill → default), `enqueue_generation` queue routing test, role fallback task test; full Python/Flutter suites before merge.
+
+---
+
 ## v0.133.31 — 2026-12-18
 
 ### Features

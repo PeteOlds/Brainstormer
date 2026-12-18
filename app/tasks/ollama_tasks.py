@@ -1084,6 +1084,29 @@ def run_secondary_action(
             db.session.commit()
         _raise_if_pipeline(run_id, f"Ollama unreachable at {client.base_url}: {exc}")
         return
+    # REQ.134 slice 2: role fallback model when the primary local model
+    # is not installed (e.g. qwen14b missing -> 7b-instruct fallback).
+    if not _model_available and not hosted and route.fallback_model:
+        fallback = str(route.fallback_model).strip()
+        if fallback and fallback != str(model):
+            try:
+                if client.is_model_available(fallback):
+                    logger.warning(
+                        "model_fallback_used",
+                        primary=model,
+                        fallback=fallback,
+                        role=route.role,
+                        idea_id=idea_id,
+                    )
+                    model = fallback
+                    merged_cfg["model_name"] = model
+                    _model_available = True
+                    fallback_run = _get_run()
+                    if fallback_run is not None:
+                        fallback_run.model = model
+                        db.session.commit()
+            except Exception:
+                pass
     if not _model_available:
         err_msg = f"Model '{model}' not installed at {client.base_url}"
         if "/" in (model or "") and provider == "ollama":
@@ -1478,11 +1501,16 @@ def run_secondary_action(
             # contents are not cut off mid-object (schema caps apply too).
             min_tokens = 16000
         options["num_predict"] = max(options.get("num_predict") or 0, min_tokens)
-        keep_alive = (
-            prompt_config.keep_alive
-            if prompt_config and prompt_config.keep_alive
-            else "2h"
-        )
+        # REQ.134: heavy code models unload sooner after a build; other
+        # roles keep the prompt/default residency (2h).
+        if route.role == "code":
+            keep_alive = os.getenv("CODE_MODEL_KEEP_ALIVE", "15m")
+        else:
+            keep_alive = (
+                prompt_config.keep_alive
+                if prompt_config and prompt_config.keep_alive
+                else "2h"
+            )
 
         # Call Ollama (same generation params as scheduled runs when known).
         try:

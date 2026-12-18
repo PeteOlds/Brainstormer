@@ -190,6 +190,7 @@ def _prepare_launch(child, action_type: str, extra: dict | None = None) -> dict:
     return {
         "run_id": str(run.id),
         "provider": provider,
+        "queue": route.queue,
         "task": run_secondary_action,
         "args": [str(child.id), action_type],
         "kwargs": {
@@ -209,6 +210,7 @@ def _enqueue_launch(launch: dict) -> None:
         launch["args"],
         launch["kwargs"],
         launch["provider"],
+        queue=launch.get("queue"),
     )
 
 
