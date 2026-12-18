@@ -1825,3 +1825,101 @@ def test_secondary_falls_back_to_role_fallback_model(celery_app):
             refreshed = db.session.get(PromptRun, run_id)
             assert refreshed.model == "fallback-model:7b"
             assert refreshed.status.value == "SUCCESS"
+
+
+def test_pipeline_child_failure_is_recorded_immediately(celery_app):
+    """BUG.163: direct pipeline children must not wait 45 min as orphans.
+
+    A full-pipeline child is called as a plain function, so Celery retry
+    counters stay at zero. Its failure must still be written to the child
+    PromptRun with the real validation error, not left RUNNING for the
+    orphan reconciler to mislabel as a lost worker job.
+    """
+    import json as _json
+    from unittest.mock import MagicMock, patch
+
+    from pydantic import ValidationError
+
+    with celery_app.app_context():
+        from app.extensions import db
+        from app.models import (
+            Idea,
+            Instance,
+            ModelRoleConfig,
+            PromptConfig,
+            PromptRun,
+            PromptRunStatus,
+            User,
+            UserRole,
+        )
+        from app.tasks.ollama_tasks import run_secondary_action
+
+        inst = Instance(number=147, name="PipeChild", is_free=False)
+        db.session.add(inst)
+        db.session.flush()
+        admin = User(email="pipechild@t.test", role=UserRole.ADMIN)
+        admin.set_password("password123")
+        db.session.add(admin)
+        db.session.flush()
+        prompt = PromptConfig(
+            title="P",
+            prompt_body="make ideas",
+            interval_minutes=60,
+            model_name="prompt-model",
+            provider="ollama",
+            created_by_id=admin.id,
+            instance_id=inst.id,
+        )
+        db.session.add(prompt)
+        db.session.flush()
+        idea = Idea(
+            reference_code="IDEA-PC1",
+            prompt_title="T",
+            raw_content="A short pitch.",
+            status="SPARK",
+            prompt_config_id=prompt.id,
+            instance_id=inst.id,
+        )
+        db.session.add(idea)
+        db.session.flush()
+        db.session.add(
+            ModelRoleConfig(
+                instance_id=inst.id,
+                role="analysis",
+                provider="ollama",
+                model_name="test-analysis:1",
+            )
+        )
+        child = PromptRun(
+            instance_id=inst.id,
+            idea_id=idea.id,
+            action_type="PRD_DOC",
+            triggered_by="full_pipeline",
+            status=PromptRunStatus.PENDING,
+            job_type="ai",
+        )
+        db.session.add(child)
+        db.session.commit()
+        idea_id, child_id = str(idea.id), str(child.id)
+
+    with patch("app.tasks.ollama_tasks.OllamaClient") as mock_client_class:
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        mock_client.is_model_available.return_value = True
+        # Both the first call and the strict schema retry return `{}`.
+        mock_client.generate_sync.return_value = {
+            "response": _json.dumps({}),
+            "done": True,
+        }
+        with celery_app.app_context():
+            import pytest
+
+            with pytest.raises(ValidationError):
+                run_secondary_action(idea_id, "PRD_DOC", run_id=child_id)
+            db.session.expire_all()
+            updated = db.session.get(PromptRun, child_id)
+            assert updated.status == PromptRunStatus.FAILED
+            assert "validation" in (updated.error or "").lower()
+            assert updated.provider == "ollama"
+            assert updated.model == "test-analysis:1"
+            assert updated.queue == "ollama"

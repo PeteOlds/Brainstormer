@@ -1021,6 +1021,12 @@ def run_secondary_action(
 
     def _final_attempt():
         max_retries = self.max_retries if self.max_retries is not None else 0
+        # BUG.163: a full-pipeline child is called directly (not through
+        # Celery), so self.request.retries stays 0 forever. Without this,
+        # every pipeline child failure is left RUNNING until the 45-minute
+        # orphan reconciler mislabels it as a lost worker job.
+        if run is not None and (run.triggered_by or "") == "full_pipeline":
+            return True
         return self.request.retries >= max_retries
 
     idea = Idea.query.get(idea_id)
@@ -1036,6 +1042,9 @@ def run_secondary_action(
     if run is not None:
         run.mark_running()
         db.session.commit()
+    is_pipeline_child = bool(
+        run is not None and (run.triggered_by or "") == "full_pipeline"
+    )
 
     # Per-request ceiling for write-type actions (builds/code generation).
     # Must stay below the task's soft limit so the task reports a clean
@@ -1061,6 +1070,13 @@ def run_secondary_action(
     # run; normalise to the id form.
     if provider == "opencode" and model and "/" not in str(model):
         model = "opencode/" + str(model).strip().lower().replace(" ", "-")
+    # REQ.137: child runs must carry the resolved provider/model/queue so
+    # the Activity stream can show what each full-pipeline phase used.
+    if run is not None:
+        run.provider = provider
+        run.model = model
+        run.queue = route.queue
+        db.session.commit()
     hosted = provider != "ollama"
     # A model override on a hosted idea is a litellm model id; on a
     # prompt-less idea the override alone cannot imply a provider — unless
@@ -1804,7 +1820,7 @@ def run_secondary_action(
             logger.warning("analysis_notification_failed", idea_id=str(idea.id))
 
     except json.JSONDecodeError as e:
-        if self.request.retries == 0:
+        if self.request.retries == 0 and not is_pipeline_child:
             logger.warning(
                 "json_decode_failed_retrying",
                 idea_id=idea_id,
@@ -1818,9 +1834,7 @@ def run_secondary_action(
             action_type=action_type,
             error=str(e),
         )
-        if run is not None:
-            run.mark_failed(f"Invalid model output: {e}")
-            db.session.commit()
+        _record_failure(run_id, f"Invalid model output: {e}")
         raise
     except OllamaError:
         # Re-raise OllamaError so autoretry can handle it; _record_failure will include body on final attempt
@@ -1829,8 +1843,8 @@ def run_secondary_action(
         # Budget-queue self.retry(): not a failure, hand back to Celery.
         raise
     except _AbortAction as e:
-        # Budget/config failures already recorded on the run; just stop.
-        # A full-pipeline child has no run to record against, so propagate.
+        # Budget/config failures are already recorded on the run; just
+        # propagate to the pipeline so the parent also fails.
         _raise_if_pipeline(run_id, str(e))
         return
     except _PipelineStepFailed:
