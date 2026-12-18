@@ -14,7 +14,7 @@ def test_list_prompts_defaults(app, admin_client):
     strict = next(r for r in rows if r["key"] == "strict_retry")
     assert strict["source"] == "default"
     assert "${ERRORS}" in strict["body"]
-    assert strict["required_placeholders"] == ["ERRORS"]
+    assert strict["required_placeholders"] == ["ERRORS", "SKELETON"]
 
 
 def test_override_and_reset(app, admin_client):

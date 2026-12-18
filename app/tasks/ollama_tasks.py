@@ -65,6 +65,22 @@ def _raise_if_pipeline(run_id: str | None, message: str) -> None:
         raise _PipelineStepFailed(str(message))
 
 
+def _required_json_keys_skeleton(action_type: str) -> str:
+    """BUG.164: compact required-key map for the strict validation retry.
+
+    Local models occasionally answer ``{}`` to a schema prompt. Showing
+    only the Pydantic error text is not enough — the retry prompt also
+    spells out every key that must be present.
+    """
+    from app.schemas.ollama_schemas import _ACTION_SCHEMAS
+
+    schema = _ACTION_SCHEMAS.get(action_type)
+    if schema is None:
+        return ""
+    fields = getattr(schema, "model_fields", {})
+    return json.dumps({key: "" for key in fields})
+
+
 def _record_failure(run_id: str | None, error) -> None:
     """Mark a run FAILED even if the session was poisoned by a failed flush.
 
@@ -1192,6 +1208,8 @@ def run_secondary_action(
         except AttributeError:
             return 0  # direct call outside a worker (tests)
 
+    last_raw = {"text": ""}
+
     def _call_and_validate(prompt_text):
         import re
 
@@ -1278,6 +1296,7 @@ def run_secondary_action(
                 run_id=run_id,
             )
             text = (response["response"] or "").strip()
+        last_raw["text"] = text
         # Strip markdown fences small models love to add.
         text = re.sub(r"^```(?:json)?\s*", "", text)
         text = re.sub(r"\s*```$", "", text)
@@ -1564,11 +1583,15 @@ def run_secondary_action(
                 idea_id=idea_id,
                 action_type=action_type,
                 error=str(e)[:500],
+                raw_snippet=last_raw["text"][:120],
             )
             strict_prompt = (
                 user_prompt
                 + "\n\n"
-                + get_internal_prompt("strict_retry").render(ERRORS=str(e)[:1500])
+                + get_internal_prompt("strict_retry").render(
+                    ERRORS=str(e)[:1500],
+                    SKELETON=_required_json_keys_skeleton(action_type),
+                )
             )
             validated = _call_and_validate(strict_prompt)
 
