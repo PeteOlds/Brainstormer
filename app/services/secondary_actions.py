@@ -235,6 +235,14 @@ ACTION_REGISTRY = [
     },
 ]
 
+# REQ.134: every action declares which capability role runs it. BUILD_CODE
+# is the only file-writing action; everything else is analysis prose
+# (BUILD_REVIEW included — its deterministic lint/test evidence is free).
+for _entry in ACTION_REGISTRY:
+    _entry.setdefault(
+        "model_role", "code" if _entry["key"] == "BUILD_CODE" else "analysis"
+    )
+
 # Canonical Analysis-tab/selection-button group order (BUG.102).
 ANALYSIS_GROUPS = (
     "Idea Refinement & Definition",

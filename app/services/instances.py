@@ -13,6 +13,7 @@ from app.models import (
     IdeaStatusHistory,
     Instance,
     Membership,
+    ModelRoleConfig,
     PromptConfig,
     PromptRun,
     SecondaryActionResult,
@@ -53,7 +54,7 @@ def copy_template_config(instance: Instance) -> dict:
     """
     template = Instance.query.filter_by(number=TEMPLATE_NUMBER).first()
     if template is None:
-        return {"prompts": 0, "settings": False}
+        return {"prompts": 0, "settings": False, "model_roles": 0}
     prompts = 0
     for src in PromptConfig.query.filter_by(instance_id=template.id).all():
         db.session.add(
@@ -77,6 +78,24 @@ def copy_template_config(instance: Instance) -> dict:
         )
         prompts += 1
     # Encrypted bodies copy as ciphertext; Slack channels do not carry over.
+    model_roles = 0
+    for src_role in ModelRoleConfig.query.filter_by(instance_id=template.id).all():
+        db.session.add(
+            ModelRoleConfig(
+                instance_id=instance.id,
+                role=src_role.role,
+                provider=src_role.provider,
+                model_name=src_role.model_name,
+                fallback_model=src_role.fallback_model,
+                temperature=src_role.temperature,
+                top_p=src_role.top_p,
+                num_predict=src_role.num_predict,
+                num_ctx=src_role.num_ctx,
+                skills=list(src_role.skills or []),
+                guidelines=list(src_role.guidelines or []),
+            )
+        )
+        model_roles += 1
     settings_done = False
     src_settings = SystemSettings.query.filter_by(instance_id=template.id).first()
     if (
@@ -93,7 +112,7 @@ def copy_template_config(instance: Instance) -> dict:
         )
         settings_done = True
     db.session.flush()
-    return {"prompts": prompts, "settings": settings_done}
+    return {"prompts": prompts, "settings": settings_done, "model_roles": model_roles}
 
 
 # Tables whose rows move to Site 5 on first init (ideas, votes, comments

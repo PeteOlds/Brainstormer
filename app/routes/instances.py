@@ -1102,13 +1102,14 @@ def diagnose_managed_app(user, instance_id, app_id):
         LOG_TAIL=log_text or "n/a",
     )
     try:
-        from app.models import resolve_stage
+        from app.services.model_routing import resolve_model
 
-        stage_cfg = resolve_stage(instance.id, "SPARK") or {}
+        _route = resolve_model(instance_id=instance.id, role="utility")
+        provider = _route.provider
+        model = _route.model
     except Exception:
-        stage_cfg = {}
-    provider = (stage_cfg.get("provider") or "ollama").lower()
-    model = stage_cfg.get("model_name") or stage_cfg.get("model") or "llama3:8b"
+        provider = "ollama"
+        model = "llama3:8b"
 
     class _Prompt:
         pass
@@ -1779,3 +1780,126 @@ def upsert_stage_config(user, instance_id):
         row.guidelines = list(data["guidelines"])
     db.session.commit()
     return api_ok({"stage_config": row.to_dict()})
+
+
+@bp.route("/instances/<uuid:instance_id>/model-roles", methods=["GET"])
+@token_required
+def list_model_roles(user, instance_id):
+    """Per-role AI model settings for one instance (REQ.134)."""
+    from app.models import MODEL_ROLES, ModelRoleConfig
+
+    instance, err = _require_instance_admin(user, instance_id)
+    if err:
+        return err
+    rows = ModelRoleConfig.query.filter_by(instance_id=instance.id).all()
+    by_role = {row.role: row.to_dict() for row in rows}
+    return api_ok(
+        {"roles": [by_role.get(role) or {"role": role} for role in MODEL_ROLES]}
+    )
+
+
+@bp.route("/instances/<uuid:instance_id>/model-roles", methods=["PUT"])
+@token_required
+def upsert_model_role(user, instance_id):
+    """Create or update one model role (REQ.134).
+
+    Provider may be any configured provider value (ollama, opencode,
+    openai, anthropic, gemini); unset fields inherit from the next layer.
+    """
+    from app.models import MODEL_ROLES, PROVIDERS, ModelRoleConfig
+
+    instance, err = _require_instance_admin(user, instance_id)
+    if err:
+        return err
+    data = request.get_json(silent=True) or {}
+    role = (data.get("role") or "").strip().lower()
+    if role not in MODEL_ROLES:
+        return api_error(
+            f"role is required and must be one of {', '.join(MODEL_ROLES)}.",
+            status_code=400,
+        )
+    provider = data.get("provider")
+    if provider is not None:
+        provider = str(provider).strip().lower() or None
+        if provider is not None and provider not in PROVIDERS:
+            return api_error(
+                f"provider must be one of {', '.join(PROVIDERS)}.",
+                status_code=400,
+            )
+    temperature = _optional_float(data.get("temperature"), "temperature", 0, 2)
+    if isinstance(temperature, tuple):
+        return temperature
+    top_p = _optional_float(data.get("top_p"), "top_p", 0, 1)
+    if isinstance(top_p, tuple):
+        return top_p
+    num_predict = data.get("num_predict")
+    if num_predict is not None:
+        try:
+            num_predict = int(num_predict)
+        except (TypeError, ValueError):
+            return api_error("num_predict must be an integer.", status_code=400)
+        if not 1 <= num_predict <= 4096:
+            return api_error("num_predict must be 1-4096.", status_code=400)
+    num_ctx = data.get("num_ctx")
+    if num_ctx is not None:
+        try:
+            num_ctx = int(num_ctx)
+        except (TypeError, ValueError):
+            return api_error("num_ctx must be an integer.", status_code=400)
+        if not 512 <= num_ctx <= 131072:
+            return api_error("num_ctx must be 512-131072.", status_code=400)
+    for list_key in ("skills", "guidelines"):
+        if list_key in data and (
+            not isinstance(data[list_key], list)
+            or any(not isinstance(v, str) for v in data[list_key])
+        ):
+            return api_error(f"{list_key} must be a list of strings.", status_code=400)
+    model_name = data.get("model_name")
+    if model_name is not None:
+        model_name = str(model_name).strip() or None
+        if model_name is not None and len(model_name) > 100:
+            return api_error(
+                "model_name must be 100 characters or fewer.", status_code=400
+            )
+    fallback_model = data.get("fallback_model")
+    if fallback_model is not None:
+        fallback_model = str(fallback_model).strip() or None
+        if fallback_model is not None and len(fallback_model) > 100:
+            return api_error(
+                "fallback_model must be 100 characters or fewer.", status_code=400
+            )
+    row = ModelRoleConfig.query.filter_by(instance_id=instance.id, role=role).first()
+    if row is None:
+        row = ModelRoleConfig(instance_id=instance.id, role=role)
+        db.session.add(row)
+    if "provider" in data:
+        row.provider = provider
+    effective_provider = (row.provider or "").lower()
+    if "model_name" in data:
+        if (
+            model_name is not None
+            and effective_provider == "opencode"
+            and "/" not in model_name
+        ):
+            return api_error(
+                "OpenCode model_name must be 'provider/model' "
+                "(e.g. 'opencode/beam-free').",
+                status_code=400,
+            )
+        row.model_name = model_name
+    if "fallback_model" in data:
+        row.fallback_model = fallback_model
+    if "temperature" in data:
+        row.temperature = temperature
+    if "top_p" in data:
+        row.top_p = top_p
+    if "num_predict" in data:
+        row.num_predict = num_predict
+    if "num_ctx" in data:
+        row.num_ctx = num_ctx
+    if "skills" in data:
+        row.skills = list(data["skills"])
+    if "guidelines" in data:
+        row.guidelines = list(data["guidelines"])
+    db.session.commit()
+    return api_ok({"model_role": row.to_dict()})

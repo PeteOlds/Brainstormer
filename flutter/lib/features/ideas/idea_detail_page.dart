@@ -325,8 +325,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           .detail(widget.ideaId);
       bool bookmarked = _bookmarked;
       try {
-        bookmarked =
-            await ref.read(ideasRepositoryProvider).isBookmarked(widget.ideaId);
+        bookmarked = await ref
+            .read(ideasRepositoryProvider)
+            .isBookmarked(widget.ideaId);
       } catch (_) {
         // Keep existing state if bookmark lookup fails.
       }
@@ -364,9 +365,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) setState(() => _bookmarked = !_bookmarked);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Bookmark failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Bookmark failed: $e')));
       }
     } finally {
       if (mounted) setState(() => _bookmarkBusy = false);
@@ -428,7 +429,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             finalize: finalize,
           );
       final reply = data['reply'];
-      final replyText = reply is Map ? (reply['content']?.toString() ?? '') : '';
+      final replyText = reply is Map
+          ? (reply['content']?.toString() ?? '')
+          : '';
       final snapshot = data['snapshot'];
       if (mounted) {
         setState(() {
@@ -515,14 +518,16 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       ref.invalidate(_detailProvider(widget.ideaId));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Refined snapshot applied to this idea.')),
+          const SnackBar(
+            content: Text('Refined snapshot applied to this idea.'),
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not apply snapshot: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not apply snapshot: $e')));
       }
     } finally {
       if (mounted) setState(() => _refineApplying = false);
@@ -2643,10 +2648,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                   OutlinedButton(
                     // BUG.114: fetch first if logs were never loaded —
                     // copying an empty string silently did nothing.
-                    onPressed: () => _copyAppLogs(
-                      instanceId,
-                      app['id'].toString(),
-                    ),
+                    onPressed: () =>
+                        _copyAppLogs(instanceId, app['id'].toString()),
                     child: const Text('Copy logs'),
                   ),
                   OutlinedButton(
@@ -2957,36 +2960,32 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         _ideaUsageCard(context, detail),
-        for (final group in orderedGroups)
+        for (final group in orderedGroups) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.md),
+            child: Text(group, style: Theme.of(context).textTheme.titleMedium),
+          ),
           ...[
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.md),
-              child: Text(
-                group,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            ...[
-              for (final action in groupedActions[group] ?? const <ActionResult>[])
-                Card(
-                  child: ListTile(
-                    title: Text(
-                      analysisTitle(
-                        action,
-                        _actionLabelMap[action.actionType] ??
-                            action.actionType,
-                      ),
+            for (final action
+                in groupedActions[group] ?? const <ActionResult>[])
+              Card(
+                child: ListTile(
+                  title: Text(
+                    analysisTitle(
+                      action,
+                      _actionLabelMap[action.actionType] ?? action.actionType,
                     ),
-                    subtitle: Text(
-                      _analysisSummary(action.output),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => _showAnalysis(context, action),
                   ),
+                  subtitle: Text(
+                    _analysisSummary(action.output),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => _showAnalysis(context, action),
                 ),
-            ],
+              ),
           ],
+        ],
       ],
     );
   }
@@ -3177,10 +3176,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Guided refine',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
+        Text('Guided refine', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: AppSpacing.xs),
         Text(
           'Answer one question at a time. Stop when you are ready to '
@@ -3191,7 +3187,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         if (!_guidedRefineStarted && snapshot == null)
           FilledButton.icon(
             key: const Key('guided_refine_start'),
-            onPressed: _guidedRefineBusy ? null : () => _callGuidedRefine(start: true),
+            onPressed: _guidedRefineBusy
+                ? null
+                : () => _callGuidedRefine(start: true),
             icon: const Icon(Icons.chat_bubble_outline, size: 16),
             label: const Text('Start guided refine'),
           )
@@ -3206,9 +3204,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 child: Text(
                   '${_refineMessages[i]['role'] == 'user' ? 'You' : 'Refine'}: '
                   '${_refineMessages[i]['content'] ?? ''}',
-                  key: Key(
-                    'guided_refine_${_refineMessages[i]['role']}_$i',
-                  ),
+                  key: Key('guided_refine_${_refineMessages[i]['role']}_$i'),
                 ),
               ),
             ),
@@ -3226,7 +3222,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     for (final field in refineSnapshotFields)
-                      if ((snapshot[field.$2] as String?)?.trim().isNotEmpty ?? false)
+                      if ((snapshot[field.$2] as String?)?.trim().isNotEmpty ??
+                          false)
                         Padding(
                           padding: const EdgeInsets.only(bottom: AppSpacing.xs),
                           child: Text('${field.$1}: ${snapshot[field.$2]}'),
@@ -3392,7 +3389,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
               const SizedBox(height: AppSpacing.md),
             ],
             // Grouped exactly like the Analysis results tab (BUG.102).
-            for (final group in orderedAnalysisGroups(groupedAnalysis.keys)) ...[
+            for (final group in orderedAnalysisGroups(
+              groupedAnalysis.keys,
+            )) ...[
               Text(group, style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: AppSpacing.xs),
               Wrap(
@@ -3466,29 +3465,20 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   }
 
   Future<void> _runAction(String key, String label) async {
-    final confirm = await showDialog<bool>(
+    final choice = await showDialog<_RunActionChoice>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Run $label?'),
-        content: const Text(
-          'This queues a background AI run. Results show in the Analysis tab when it finishes.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('idea_action_confirm'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Run'),
-          ),
-        ],
-      ),
+      builder: (ctx) => _RunActionDialog(label: label),
     );
-    if (confirm != true) return;
+    if (choice == null) return;
     try {
-      await ref.read(ideasRepositoryProvider).runAction(widget.ideaId, key);
+      await ref
+          .read(ideasRepositoryProvider)
+          .runAction(
+            widget.ideaId,
+            key,
+            providerOverride: choice.provider,
+            modelOverride: choice.model,
+          );
       ref.invalidate(_actionsProvider(widget.ideaId));
       await _loadDetail();
       if (!mounted) return;
@@ -3844,3 +3834,148 @@ const allowedTransitions = <String, List<String>>{
   'ARCHIVE': ['SPARK'],
   'DROP': ['SCALE', 'SHIP', 'MAP', 'SCOPE', 'SPARK'],
 };
+
+class _RunActionChoice {
+  const _RunActionChoice({this.provider, this.model});
+
+  final String? provider;
+  final String? model;
+}
+
+/// Optional per-run provider/model picker (REQ.134). Leaving both on
+/// Default uses the instance's model roles; either override applies to
+/// this run only and accepts any configured provider.
+class _RunActionDialog extends ConsumerStatefulWidget {
+  const _RunActionDialog({required this.label});
+
+  final String label;
+
+  @override
+  ConsumerState<_RunActionDialog> createState() => _RunActionDialogState();
+}
+
+class _RunActionDialogState extends ConsumerState<_RunActionDialog> {
+  String? _provider;
+  String _model = '';
+  final _modelText = TextEditingController();
+  List<String> _models = const [];
+  bool _loadingModels = false;
+
+  @override
+  void dispose() {
+    _modelText.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadModels(String? provider) async {
+    setState(() {
+      _provider = provider;
+      _model = '';
+      _models = const [];
+    });
+    if (provider == null) return;
+    setState(() => _loadingModels = true);
+    try {
+      final data = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/ollama/models', query: {'provider': provider});
+      final list = ((data as Map<String, dynamic>)['models'] as List? ?? []);
+      final models = [
+        for (final e in list)
+          (e is Map ? (e['name'] ?? e['model'] ?? e).toString() : e.toString()),
+      ];
+      if (mounted) {
+        setState(() {
+          _models = models;
+          _loadingModels = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingModels = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final explicitModel = _provider == null
+        ? null
+        : (_model.isNotEmpty ? _model : _modelText.text.trim());
+    return AlertDialog(
+      title: Text('Run ${widget.label}'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'This queues a background AI run. Optionally choose a provider '
+              'and model for this run only; leave Default to use the '
+              'instance model roles.',
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String?>(
+              key: const Key('run_action_provider'),
+              initialValue: _provider,
+              decoration: const InputDecoration(
+                labelText: 'Provider (optional)',
+              ),
+              items: const [
+                DropdownMenuItem(value: null, child: Text('Default (role)')),
+                DropdownMenuItem(value: 'ollama', child: Text('ollama')),
+                DropdownMenuItem(value: 'opencode', child: Text('opencode')),
+                DropdownMenuItem(value: 'openai', child: Text('openai')),
+                DropdownMenuItem(value: 'anthropic', child: Text('anthropic')),
+                DropdownMenuItem(value: 'gemini', child: Text('gemini')),
+              ],
+              onChanged: _loadingModels ? null : _loadModels,
+            ),
+            const SizedBox(height: 8),
+            if (_provider != null && _models.isNotEmpty)
+              DropdownButtonFormField<String>(
+                key: const Key('run_action_model'),
+                initialValue: _model,
+                decoration: const InputDecoration(
+                  labelText: 'Model (optional)',
+                ),
+                items: [
+                  const DropdownMenuItem(
+                    value: '',
+                    child: Text('Default (role model)'),
+                  ),
+                  for (final m in _models)
+                    DropdownMenuItem(value: m, child: Text(m)),
+                ],
+                onChanged: (v) => setState(() => _model = v ?? ''),
+              )
+            else if (_provider != null)
+              TextField(
+                key: const Key('run_action_model_text'),
+                controller: _modelText,
+                enabled: !_loadingModels,
+                decoration: InputDecoration(
+                  labelText: 'Model (optional)',
+                  helperText: _loadingModels
+                      ? 'Loading models…'
+                      : 'Default uses the role model; type any model id.',
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('idea_action_confirm'),
+          onPressed: () => Navigator.of(
+            context,
+          ).pop(_RunActionChoice(provider: _provider, model: explicitModel)),
+          child: const Text('Run'),
+        ),
+      ],
+    );
+  }
+}

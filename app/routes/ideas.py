@@ -3117,17 +3117,27 @@ def diagnose_idea_tests(user, idea_id):
         )
         from app.services.diagnosis import diagnose_with_ollama
 
-        # BUG.112: resolved stage model + chat-sized timeout, not the
+        # BUG.112/REQ.134: utility role model + chat-sized timeout, not the
         # hardcoded default at 60s.
-        model = "llama3:8b"
-        try:
-            from app.models import resolve_stage
+        from app.services.model_routing import resolve_model
 
-            stage_cfg = resolve_stage(idea.instance_id, "SPARK") or {}
-            model = stage_cfg.get("model_name") or stage_cfg.get("model") or model
-        except Exception:
-            pass
-        diagnosis = diagnose_with_ollama(prompt, model=model, timeout=120.0)
+        route = resolve_model(idea=idea, role="utility")
+        model = route.model
+        if route.provider == "ollama":
+            diagnosis = diagnose_with_ollama(prompt, model=model, timeout=120.0)
+        else:
+            from types import SimpleNamespace
+
+            from app.services.llm_backends import generate_for_prompt
+
+            shim = SimpleNamespace(
+                provider=route.provider,
+                model_name=model,
+                instance_id=idea.instance_id,
+            )
+            diagnosis = generate_for_prompt(
+                shim, prompt, json_mode=False, timeout=120.0
+            ).text
     except Exception as exc:
         # Diagnosis is advisory: a failure here must never become a 500.
         return api_ok({"diagnosis": f"Diagnosis failed: {exc}"})
