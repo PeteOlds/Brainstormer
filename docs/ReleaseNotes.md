@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.39 — 2026-12-19
+
+### Bug fixes
+
+- **BUG.166 — Parent full-pipeline runs fail immediately on non-retryable errors.**
+  - **What changed:** `run_full_pipeline` now treats `SoftTimeLimitExceeded` as a final attempt and records the real error on the parent `PromptRun` before re-raising. Previously the exception is excluded from Celery autoretry, so retry counters never advanced and the parent sat RUNNING until the 45-minute orphan reconciler wrote a misleading `Orphaned: no live job...` message.
+  - **Why:** the IDEA-5132 verification run hit the 1800s task soft limit during BUILD_CODE; the child was marked FAILED correctly (BUG.163), but the parent kept RUNNING for ~15 more minutes and was then mislabelled.
+  - **What you now see:** Activity shows the parent FAILED with `SoftTimeLimitExceeded` as soon as the task times out, alongside the per-phase rows from REQ.137.
+  - **Migration/configuration:** none; restart workers after deploy. Live config for Site 90: analysis role `llama3.1:8b`, code role changed to `qwen2.5-coder:7b-instruct` for the verification run.
+  - **Verification:** new `test_soft_time_limit_marks_parent_run_failed` drives a mocked non-retryable timeout and asserts FAILED status, real error and no `orphaned` category; full pytest, Flutter, types/lint/guardrails and version-sync green. Live re-run of IDEA-5132 described in the verification notes.
+
+---
+
 ## v0.133.38 — 2026-12-19
 
 ### Bug fixes
