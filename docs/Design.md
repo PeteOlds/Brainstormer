@@ -531,3 +531,16 @@ Outstanding **REQ.074**/**REQ.075**, delivered under **REQ.079** (v0.128.0).
 §3←Design §3 + Flutter/UITesting/ProjectOverview guides; §4←Design §4 +
 SocialLogin/Database guides; §5←Design §5 + SocialLogin guide;
 §6←Design §6 + Upgrades guide; §7←Design §7.*
+
+## 6n. Capability model roles and queue isolation (2026-12-18, design)
+
+Outstanding **REQ.134**, design record:
+[`docs/design/REQ.134-model-roles-and-queue-routing.md`](design/REQ.134-model-roles-and-queue-routing.md).
+
+- Four per-instance roles (`code`, `analysis`, `chat`, `utility`) replace
+  lifecycle-stage model choice for secondary actions, chat, diagnosis and
+  releases; provider can be any configured provider, with per-run overrides and
+  a new `model_role_configs` table (seeded, copied from Template).
+- New serial `code` queue/worker isolates code builds from the fast `ollama`
+  lane; embedding backfills move to `default`; role context/output caps and a
+  funnel-by-role report finish the slice.
