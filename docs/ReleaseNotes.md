@@ -25,6 +25,26 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.34 — 2026-12-18
+
+### Bug fixes
+
+- **BUG.160 — Pasted user stories are no longer truncated.**
+  - **What changed:** removed the `maxLength: 2000` cap from the New Idea Content field (`flutter/lib/features/ideas/create_idea_page.dart`). The create API and database column already accept the full text; the client now preserves everything pasted or typed. Added a stable test key and helper text.
+  - **Why:** pasting a generated USER_STORIES document (for example IDEA-1519's 4,787-character document) silently cut the content at 2,000 characters, so the saved idea was incomplete.
+  - **What you now see:** long user stories pasted into New Idea are saved in full; the field no longer shows a character counter.
+  - **Migration/configuration:** none; no schema or API change.
+  - **Verification:** new Flutter widget test enters >2,000 characters and asserts the controller still holds the full text; `flutter analyze` clean and full Flutter suite green.
+
+- **BUG.162 — Idea tab shows the full content.**
+  - **What changed:** `IdeaSummary` now carries `content` from the detail payload, and a new `IdeaContentSection` widget previews long content (400 chars) with a **Show full content / Show less** toggle. The list payloads still use the short `summary` excerpt.
+  - **Why:** the Idea tab rendered only `Idea.excerpt()` (200 chars — about six lines), while IDEA-5132 has 2,228 characters of raw content; users could not read the stored text in the app.
+  - **What you now see:** an expandable, selectable content block on the Idea tab; short ideas need no toggle.
+  - **Migration/configuration:** none; no backend change. Flutter web bundle must be rebuilt on deploy.
+  - **Verification:** new widget tests for preview/toggle/short-content cases, model test for `content` parsing; freezed artefacts regenerated; full Flutter suite green.
+
+---
+
 ## v0.133.33 — 2026-12-18
 
 ### Features
