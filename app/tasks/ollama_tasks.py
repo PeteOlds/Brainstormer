@@ -81,7 +81,9 @@ def _required_json_keys_skeleton(action_type: str) -> str:
     return json.dumps({key: "" for key in fields})
 
 
-def _record_failure(run_id: str | None, error) -> None:
+def _record_failure(
+    run_id: str | None, error, error_category: str | None = None
+) -> None:
     """Mark a run FAILED even if the session was poisoned by a failed flush.
 
     A failed flush (e.g. duplicate reference_code) puts the session into a
@@ -91,6 +93,8 @@ def _record_failure(run_id: str | None, error) -> None:
     Pass the exception object (not str): exceptions with empty messages
     (e.g. httpx ConnectTimeout) otherwise record a useless "Unknown error".
     Include Ollama response body if available for diagnosis.
+    ``error_category`` (REQ.144) lets a pipeline step copy the child's
+    category onto the parent instead of re-deriving it from the text.
     """
     from app.models import PromptRun
 
@@ -115,7 +119,7 @@ def _record_failure(run_id: str | None, error) -> None:
         except (ValueError, TypeError):
             run = None
     if run is not None:
-        run.mark_failed(text)
+        run.mark_failed(text, error_category=error_category)
         db.session.commit()
 
 
@@ -831,16 +835,74 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
         db.session.commit()
 
 
+# REQ.144: the full pipeline is a chain of per-step tasks, not one long
+# synchronous call. Order is fixed; each step skips itself when its
+# artefact already exists.
+PIPELINE_STEPS = ("PRD_DOC", "DESIGN_DOC", "BUILD_CODE")
+
+
+def _has_current_result(idea_id, action_type: str) -> bool:
+    return (
+        SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type=action_type, is_current=True
+        ).first()
+        is not None
+    )
+
+
+def _next_pipeline_step(idea_id) -> str | None:
+    """First artefact the idea still lacks, in pipeline order."""
+    for step in PIPELINE_STEPS:
+        if not _has_current_result(idea_id, step):
+            return step
+    return None
+
+
+def _enqueue_pipeline_step(idea, step, parent_run_id, model_override=None):
+    """Queue one pipeline step on its resolved role queue (REQ.144).
+
+    BUILD_CODE resolves to the code role (serial ``code`` queue, or
+    ``opencode`` when that provider is configured); Brief/Design stay on
+    the fast ``ollama`` lane. Never ``.delay()`` directly here.
+    """
+    from app.services.model_routing import resolve_model
+
+    route = resolve_model(idea=idea, action_type=step, model_override=model_override)
+    return enqueue_generation(
+        run_pipeline_step,
+        [str(idea.id), step],
+        {
+            "parent_run_id": str(parent_run_id) if parent_run_id else None,
+            "model_override": model_override,
+        },
+        route.provider,
+        queue=route.queue,
+    )
+
+
+def _advance_pipeline(idea, parent_run_id, model_override=None):
+    """Enqueue the next missing step, or mark the parent SUCCESS."""
+    from app.models import PromptRun
+
+    next_step = _next_pipeline_step(idea.id)
+    if next_step is None:
+        if parent_run_id:
+            parent = db.session.get(PromptRun, uuid.UUID(str(parent_run_id)))
+            if parent is not None:
+                parent.mark_success()
+                db.session.commit()
+        return
+    _enqueue_pipeline_step(idea, next_step, parent_run_id, model_override)
+
+
 @celery.task(
     bind=True,
     base=BaseTask,
     name="app.tasks.ollama_tasks.run_full_pipeline",
-    autoretry_for=(Exception,),
-    dont_autoretry_for=(SoftTimeLimitExceeded,),
-    retry_backoff=True,
-    max_retries=1,
-    soft_time_limit=SECONDARY_SOFT_TIME_LIMIT,
-    time_limit=SECONDARY_TIME_LIMIT,
+    # REQ.144: the coordinator only resolves and enqueues the first missing
+    # step. No aggregate timer, no autoretry — each step owns its own time
+    # limit and reports its own failure on the parent tracking run.
+    max_retries=0,
 )
 def run_full_pipeline(
     self,
@@ -852,17 +914,11 @@ def run_full_pipeline(
 
     ``run_id`` is the optional tracking row created by the API before the
     task is queued. It lets the shell show a persistent status while the
-    Celery task is still queued or running.
+    Celery task is still queued or running. The coordinator marks it
+    RUNNING and hands off to ``run_pipeline_step``; the step chain marks
+    it SUCCESS/FAILED.
     """
-    from app.models import (
-        ActionType,
-        Idea,
-        IdeaStatus,
-        PromptRun,
-        PromptRunStatus,
-        SecondaryActionResult,
-    )
-    from app.models.lifecycle import can_transition
+    from app.models import Idea, PromptRun, PromptRunStatus
 
     run = None
     if run_id:
@@ -874,16 +930,6 @@ def run_full_pipeline(
         run.mark_running()
         db.session.commit()
 
-    def _final_attempt(exc=None):
-        max_retries = self.max_retries if self.max_retries is not None else 0
-        # BUG.166: SoftTimeLimitExceeded is in dont_autoretry_for, so Celery
-        # will never retry. Waiting for retry counters to reach max_retries
-        # left the parent RUNNING until the orphan reconciler mislabelled it
-        # 45 minutes later. Treat a non-retryable failure as final.
-        if isinstance(exc, SoftTimeLimitExceeded):
-            return True
-        return self.request.retries >= max_retries
-
     try:
         idea = Idea.query.get(idea_id)
         if not idea:
@@ -891,124 +937,206 @@ def run_full_pipeline(
                 run.mark_failed("Idea not found")
                 db.session.commit()
             return
+        step = _next_pipeline_step(idea.id)
+        if step is None:
+            if run is not None:
+                run.mark_success()
+                db.session.commit()
+            return
+        _enqueue_pipeline_step(
+            idea, step, run.id if run is not None else None, model_override
+        )
+    except Exception as exc:
+        # A step failure is already recorded on the parent by the step
+        # task (eager execution inlines it here). Never overwrite that
+        # report with a generic coordinator error.
+        db.session.rollback()
+        parent = None
+        if run_id:
+            try:
+                parent = db.session.get(PromptRun, uuid.UUID(str(run_id)))
+            except (ValueError, TypeError):
+                parent = None
+        if parent is None or parent.status not in (
+            PromptRunStatus.FAILED,
+            PromptRunStatus.SUCCESS,
+        ):
+            _record_failure(run_id, exc)
+        raise
 
-        def _has_current(atype):
-            return (
-                SecondaryActionResult.query.filter_by(
-                    idea_id=idea.id, action_type=atype, is_current=True
-                ).first()
-                is not None
-            )
 
-        def _require_result(atype: str) -> None:
-            """A step that stores no result must fail the whole run."""
-            if not _has_current(atype):
-                raise _PipelineStepFailed(
-                    f"{atype} step finished without a stored result; "
-                    "the full run cannot be marked successful."
-                )
+@celery.task(
+    bind=True,
+    base=BaseTask,
+    name="app.tasks.ollama_tasks.run_pipeline_step",
+    # REQ.144: one artefact per task, on the queue its role resolved to.
+    # No autoretry: a failed step marks the parent FAILED immediately with
+    # the child's reason instead of re-running completed work.
+    max_retries=0,
+    soft_time_limit=SECONDARY_SOFT_TIME_LIMIT,
+    time_limit=SECONDARY_TIME_LIMIT,
+)
+def run_pipeline_step(
+    self,
+    idea_id: str,
+    step: str,
+    parent_run_id: str | None = None,
+    model_override: str = None,
+):
+    """Run one full-pipeline step, then chain the next (REQ.144).
 
-        def _child_run_id(atype: str) -> str | None:
-            """Track a pipeline child so its status and errors are visible."""
-            if run is None:
-                return None
-            child = PromptRun(
-                instance_id=idea.instance_id,
-                idea_id=idea.id,
-                action_type=atype,
-                parent_run_id=run.id,
-                triggered_by="full_pipeline",
-                status=PromptRunStatus.PENDING,
-                job_type="ai",
-            )
-            db.session.add(child)
+    Owns the skip-existing check, the lifecycle transition, the linked
+    child ``PromptRun`` and honest failure reporting: the parent is marked
+    FAILED with ``"<STEP>: <child reason>"`` and the child's error
+    category. Soft time limits become readable wording ("timed out after
+    N minutes"), never a raw exception name.
+    """
+    from app.models import Idea, IdeaStatus, PromptRun, PromptRunStatus
+    from app.models.lifecycle import can_transition
+
+    parent_id = str(parent_run_id) if parent_run_id else None
+
+    def _fail_parent(reason, category=None):
+        if parent_id:
+            _record_failure(parent_id, f"{step}: {reason}", error_category=category)
+
+    idea = Idea.query.get(idea_id)
+    if not idea:
+        _fail_parent("Idea not found")
+        raise _PipelineStepFailed(f"{step}: Idea not found")
+
+    # Re-check on entry: a duplicate enqueue must not regenerate an
+    # artefact that already exists.
+    if _has_current_result(idea.id, step):
+        _advance_pipeline(idea, parent_id, model_override)
+        return
+
+    child_id = None
+    if parent_id:
+        child = PromptRun(
+            instance_id=idea.instance_id,
+            idea_id=idea.id,
+            action_type=step,
+            parent_run_id=uuid.UUID(parent_id),
+            triggered_by="full_pipeline",
+            status=PromptRunStatus.PENDING,
+            job_type="ai",
+            job_id=self.request.id,
+        )
+        db.session.add(child)
+        db.session.commit()
+        child_id = str(child.id)
+
+    def _child_row():
+        if not child_id:
+            return None
+        return db.session.get(PromptRun, uuid.UUID(child_id))
+
+    def _fail_child(reason, category=None):
+        row = _child_row()
+        if row is not None and row.status != PromptRunStatus.FAILED:
+            row.mark_failed(f"{step}: {reason}", error_category=category)
             db.session.commit()
-            return str(child.id)
 
-        # Advance to SCOPE and run Brief (skip if a current Brief exists).
-        if not _has_current(ActionType.PRD_DOC):
+    extra_context: dict = {}
+    try:
+        if step == "PRD_DOC":
             if idea.status != IdeaStatus.SCOPE and can_transition(
                 idea.status, IdeaStatus.SCOPE
             ):
                 idea.status = IdeaStatus.SCOPE
                 db.session.commit()
-            run_secondary_action(
-                idea_id,
-                "PRD_DOC",
-                model_override=model_override,
-                run_id=_child_run_id("PRD_DOC"),
-                extra_context={},
-                provider_override=None,
-            )
-            _require_result(ActionType.PRD_DOC)
-        # Advance to MAP and run Design (skip if a current Design exists).
-        if not _has_current(ActionType.DESIGN_DOC):
+        elif step == "DESIGN_DOC":
             if can_transition(idea.status, IdeaStatus.MAP):
                 idea.status = IdeaStatus.MAP
                 db.session.commit()
-            if not _has_current(ActionType.PRD_DOC):
-                # Design needs a Brief; if none, skip.
-                pass
-            else:
-                run_secondary_action(
-                    idea_id,
-                    "DESIGN_DOC",
-                    model_override=model_override,
-                    run_id=_child_run_id("DESIGN_DOC"),
-                    extra_context={},
-                    provider_override=None,
-                )
-                _require_result(ActionType.DESIGN_DOC)
-        # Advance to SHIP and run Build preview (skip if a current Build exists).
-        if not _has_current(ActionType.BUILD_CODE):
-            has_design = _has_current(ActionType.DESIGN_DOC)
-            if has_design and can_transition(idea.status, IdeaStatus.SHIP):
+        elif step == "BUILD_CODE":
+            if can_transition(idea.status, IdeaStatus.SHIP):
                 idea.status = IdeaStatus.SHIP
                 db.session.commit()
-            if has_design:
-                # The Build route normally resolves (and lazily creates) a
-                # repo; a full run calls the task directly, so do it here or
-                # the Build step silently fails with "No build repo selected".
-                from app.services.build_targets import resolve_build_target
+            # The Build route normally resolves (and lazily creates) a
+            # repo; do it here so the step fails honestly when none can
+            # be resolved instead of silently skipping the build.
+            from app.services.build_targets import resolve_build_target
 
-                target, reason = resolve_build_target(idea, allow_create=True)
-                if target is None:
-                    logger.warning(
-                        "full_pipeline_no_build_target",
-                        idea_id=idea_id,
-                        reason=reason,
-                    )
-                else:
-                    # The child runs in its own app context and therefore its
-                    # own DB session. On Postgres a target flushed but not
-                    # committed here is invisible there, producing a false
-                    # "No build repo selected" with a list of other repos.
-                    db.session.commit()
-                run_secondary_action(
-                    idea_id,
-                    "BUILD_CODE",
-                    model_override=model_override,
-                    run_id=_child_run_id("BUILD_CODE"),
-                    extra_context=(
-                        {"target_id": str(target.id)} if target is not None else {}
-                    ),
-                    provider_override=None,
+            target, reason = resolve_build_target(idea, allow_create=True)
+            if target is None:
+                msg = "No build repo selected. " + (
+                    reason or "Add one in Admin → AI Settings."
                 )
-                _require_result(ActionType.BUILD_CODE)
-        db.session.commit()
-    except Exception as exc:
-        # Keep the run RUNNING while Celery still has retries left; a failed
-        # final attempt (or a non-retryable exception) is the only failure
-        # the user needs to see.
-        if _final_attempt(exc):
-            _record_failure(run_id, exc)
-        else:
-            db.session.rollback()
-        raise
-    else:
-        if run is not None:
-            run.mark_success()
+                logger.warning(
+                    "full_pipeline_no_build_target",
+                    idea_id=idea_id,
+                    reason=reason,
+                )
+                _fail_child(msg, category="configuration")
+                _fail_parent(msg, category="configuration")
+                raise _PipelineStepFailed(f"{step}: {msg}")
+            # Commit so a fresh session (the child's own app context on
+            # Postgres) can see a newly created repo.
             db.session.commit()
+            extra_context["target_id"] = str(target.id)
+
+        run_secondary_action(
+            idea_id,
+            step,
+            model_override=model_override,
+            run_id=child_id,
+            extra_context=extra_context,
+            provider_override=None,
+        )
+    except SoftTimeLimitExceeded:
+        limit = SECONDARY_SOFT_TIME_LIMIT
+        timelimit = getattr(self.request, "timelimit", None)
+        if timelimit and timelimit[1]:
+            limit = int(timelimit[1])
+        reason = f"timed out after {max(1, limit // 60)} minutes"
+        db.session.rollback()
+        _fail_child(reason, category="timeout")
+        _fail_parent(reason, category="timeout")
+        raise _PipelineStepFailed(f"{step}: {reason}")
+    except Exception as exc:
+        db.session.rollback()
+        parent_row = (
+            db.session.get(PromptRun, uuid.UUID(parent_id)) if parent_id else None
+        )
+        if parent_row is not None and parent_row.status == PromptRunStatus.FAILED:
+            # Already reported (e.g. target resolution aborted above).
+            raise
+        # The child usually recorded its own failure; prefer its reason
+        # and category so the parent reports exactly what Activity shows.
+        child_row = _child_row()
+        if (
+            child_row is not None
+            and child_row.status == PromptRunStatus.FAILED
+            and child_row.error
+        ):
+            reason, category = child_row.error, child_row.error_category
+        else:
+            reason = str(exc) or type(exc).__name__
+            category = None
+            _fail_child(reason)
+        _fail_parent(reason, category=category)
+        raise _PipelineStepFailed(f"{step}: {reason}")
+
+    # Verify the artefact actually stored before chaining onward: a child
+    # that returned without storing (or recorded its own failure) must
+    # fail the whole run, not leave a SUCCESS parent with missing work.
+    db.session.expire_all()
+    child_row = _child_row()
+    if child_row is not None and child_row.status == PromptRunStatus.FAILED:
+        reason = child_row.error or "step failed"
+        _fail_parent(reason, category=child_row.error_category)
+        raise _PipelineStepFailed(f"{step}: {reason}")
+    if not _has_current_result(idea.id, step):
+        reason = (
+            "step finished without a stored result; "
+            "the full run cannot be marked successful."
+        )
+        _fail_child(reason)
+        _fail_parent(reason)
+        raise _PipelineStepFailed(f"{step}: {reason}")
+    _advance_pipeline(idea, parent_id, model_override)
 
 
 @celery.task(

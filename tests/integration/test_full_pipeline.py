@@ -29,10 +29,10 @@ PRD = {
 
 DESIGN = {
     "architecture": "Single Flask service with SQLite and a small web client.",
-    "screens": "Home list and idea detail with clear empty states.",
+    "screens": "API only — no UI/screens; external clients consume the JSON API.",
     "data_model": "Idea with id, title and status fields.",
     "api_contracts": "GET /api/ideas returns a list of ideas.",
-    "build_notes": "Build the list first, then the detail screen.",
+    "build_notes": "Build the list endpoint first, then the detail endpoint.",
     "open_questions": [],
 }
 
@@ -97,12 +97,13 @@ def test_full_run_fails_when_a_step_stores_no_result(celery_app):
         assert "PRD_DOC" in tracked.error
 
 
-def test_full_pipeline_commits_build_target_before_the_child(celery_app):
+def test_full_pipeline_commits_build_target_before_the_child(celery_app, tmp_path):
     """The Build child runs in a fresh session and must see the new repo."""
     from unittest.mock import patch
 
     from app.tasks.ollama_tasks import run_full_pipeline
 
+    celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
     with celery_app.app_context():
         inst = make_instance(94, "FPC")
         idea = seed_idea(db, inst.id, email="fpc@t.test", status="MAP")
@@ -197,11 +198,9 @@ def test_full_run_records_the_child_failure_reason(celery_app):
 
 
 def test_soft_time_limit_marks_parent_run_failed(celery_app):
-    """BUG.166: non-retryable timeouts must not leave the parent RUNNING.
-
-    SoftTimeLimitExceeded is in dont_autoretry_for, so retry counters never
-    advance. The parent must be marked FAILED with the real error instead of
-    waiting 45 minutes for the orphan reconciler.
+    """REQ.144 (was BUG.166): timeouts must fail the parent immediately
+    with readable wording — never a raw exception name, never RUNNING
+    until the orphan reconciler mislabels it 45 minutes later.
     """
     from celery.exceptions import SoftTimeLimitExceeded
 
@@ -215,11 +214,190 @@ def test_soft_time_limit_marks_parent_run_failed(celery_app):
             "app.tasks.ollama_tasks.run_secondary_action",
             side_effect=SoftTimeLimitExceeded(),
         ):
-            with pytest.raises(SoftTimeLimitExceeded):
+            with pytest.raises(Exception, match="timed out"):
                 run_full_pipeline.run(idea_id, run_id=run_id)
 
         db.session.expire_all()
         run = db.session.get(PromptRun, uuid.UUID(run_id))
         assert run.status == PromptRunStatus.FAILED
-        assert "SoftTimeLimitExceeded" in (run.error or "")
-        assert run.error_category != "orphaned"
+        assert "PRD_DOC: timed out after" in (run.error or "")
+        assert "SoftTimeLimitExceeded" not in (run.error or "")
+        assert run.error_category == "timeout"
+        children = PromptRun.query.filter_by(parent_run_id=run.id).all()
+        assert len(children) == 1
+        assert children[0].status == PromptRunStatus.FAILED
+        assert children[0].error_category == "timeout"
+
+
+def test_step_failure_copies_child_reason_and_category(celery_app):
+    """REQ.144: the parent reports '<STEP>: <child reason>' with the
+    child's error category, and the chain stops (no later steps run)."""
+    from app.tasks.ollama_tasks import run_full_pipeline
+
+    with celery_app.app_context():
+        inst = make_instance(96, "FPReason")
+        idea = seed_idea(db, inst.id, email="fpreason@t.test", status="MAP")
+        db.session.add(
+            SecondaryActionResult(
+                idea_id=idea.id,
+                action_type="PRD_DOC",
+                model_used="test",
+                provider_used="ollama",
+                result_data={"summary": "ok"},
+                is_current=True,
+                version=1,
+            )
+        )
+        run = PromptRun(
+            idea_id=idea.id,
+            action_type="FULL_PIPELINE",
+            status=PromptRunStatus.PENDING,
+        )
+        db.session.add(run)
+        db.session.commit()
+        idea_id, run_id = str(idea.id), str(run.id)
+
+    def _fail_child(idea_id, action_type, **kwargs):
+        child = db.session.get(PromptRun, uuid.UUID(str(kwargs["run_id"])))
+        child.mark_failed("Ollama unreachable at http://x: connection refused")
+        db.session.commit()
+
+    with celery_app.app_context():
+        with (
+            patch(
+                "app.tasks.ollama_tasks.run_secondary_action", side_effect=_fail_child
+            ),
+            pytest.raises(Exception, match="DESIGN_DOC"),
+        ):
+            run_full_pipeline.run(idea_id, run_id=run_id)
+    with celery_app.app_context():
+        tracked = db.session.get(PromptRun, uuid.UUID(run_id))
+        assert tracked.status == PromptRunStatus.FAILED
+        assert tracked.error == (
+            "DESIGN_DOC: Ollama unreachable at http://x: connection refused"
+        )
+        assert tracked.error_category == "provider_unavailable"
+        children = PromptRun.query.filter_by(parent_run_id=tracked.id).all()
+        assert [c.action_type for c in children] == ["DESIGN_DOC"]
+
+
+def test_pipeline_steps_use_resolved_role_queues(celery_app, tmp_path):
+    """REQ.144: Build steps enqueue on the code role's queue; Brief and
+    Design stay on the fast ollama lane. OpenCode keeps its own queue."""
+    from app.models import ModelRoleConfig
+    from app.tasks.ollama_tasks import run_full_pipeline, run_pipeline_step
+
+    celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+    with celery_app.app_context():
+        inst = make_instance(97, "FPQueue")
+        idea = seed_idea(db, inst.id, email="fpqueue@t.test", status="MAP")
+        for atype in ("PRD_DOC", "DESIGN_DOC"):
+            db.session.add(
+                SecondaryActionResult(
+                    idea_id=idea.id,
+                    action_type=atype,
+                    model_used="test",
+                    provider_used="ollama",
+                    result_data={"summary": "ok"},
+                    is_current=True,
+                    version=1,
+                )
+            )
+        db.session.add(
+            ModelRoleConfig(
+                instance_id=inst.id,
+                role="code",
+                provider="ollama",
+                model_name="coder:3b",
+            )
+        )
+        run = PromptRun(
+            idea_id=idea.id,
+            action_type="FULL_PIPELINE",
+            status=PromptRunStatus.PENDING,
+        )
+        db.session.add(run)
+        db.session.commit()
+        idea_id, run_id = str(idea.id), str(run.id)
+        inst_id = inst.id
+
+    with celery_app.app_context():
+        with patch("app.tasks.ollama_tasks.enqueue_generation") as enqueue:
+            run_full_pipeline.run(idea_id, run_id=run_id)
+        enqueue.assert_called_once()
+        args, kwargs = enqueue.call_args
+        assert args[0] is run_pipeline_step
+        assert args[1] == [idea_id, "BUILD_CODE"]
+        assert kwargs["queue"] == "code"
+
+    with celery_app.app_context():
+        # A fresh idea with no artefacts starts at Brief on the fast lane.
+        fresh = seed_idea(db, inst_id, email="fpqueue2@t.test", status="SPARK")
+        fresh_id = str(fresh.id)
+        with patch("app.tasks.ollama_tasks.enqueue_generation") as enqueue:
+            run_full_pipeline.run(fresh_id)
+        assert enqueue.call_args.args[1] == [fresh_id, "PRD_DOC"]
+        assert enqueue.call_args.kwargs["queue"] == "ollama"
+
+        # OpenCode keeps its dedicated serial queue for the code role.
+        role = ModelRoleConfig.query.filter_by(instance_id=inst_id, role="code").one()
+        role.provider = "opencode"
+        db.session.commit()
+        with patch("app.tasks.ollama_tasks.enqueue_generation") as enqueue:
+            run_full_pipeline.run(idea_id, run_id=run_id)
+        assert enqueue.call_args.kwargs["queue"] == "opencode"
+
+
+def test_parent_keeps_original_start_time_across_steps(celery_app, tmp_path):
+    """REQ.144: re-entering RUNNING must not reset started_at; duration
+    is wall-clock across the whole chain."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.tasks.ollama_tasks import run_full_pipeline
+
+    celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+    with celery_app.app_context():
+        inst = make_instance(98, "FPStart")
+        idea = seed_idea(db, inst.id, email="fpstart@t.test", status="SPARK")
+        original_start = datetime.now(timezone.utc) - timedelta(minutes=10)
+        run = PromptRun(
+            idea_id=idea.id,
+            action_type="FULL_PIPELINE",
+            status=PromptRunStatus.PENDING,
+            started_at=original_start,
+        )
+        db.session.add(run)
+        db.session.commit()
+        idea_id, run_id = str(idea.id), str(run.id)
+
+    def _store_result(idea_id, action_type, **kwargs):
+        db.session.add(
+            SecondaryActionResult(
+                idea_id=uuid.UUID(str(idea_id)),
+                action_type=action_type,
+                model_used="test",
+                provider_used="ollama",
+                result_data={"summary": "ok"},
+                is_current=True,
+                version=1,
+            )
+        )
+        child_id = kwargs.get("run_id")
+        if child_id:
+            child = db.session.get(PromptRun, uuid.UUID(str(child_id)))
+            if child is not None:
+                child.mark_success()
+        db.session.commit()
+
+    with celery_app.app_context():
+        with patch(
+            "app.tasks.ollama_tasks.run_secondary_action", side_effect=_store_result
+        ):
+            run_full_pipeline.run(idea_id, run_id=run_id)
+    with celery_app.app_context():
+        tracked = db.session.get(PromptRun, uuid.UUID(run_id))
+        assert tracked.status == PromptRunStatus.SUCCESS
+        from app.models.types import ensure_aware
+
+        assert ensure_aware(tracked.started_at) == original_start
+        assert tracked.duration_seconds >= 600

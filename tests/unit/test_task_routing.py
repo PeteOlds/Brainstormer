@@ -35,6 +35,27 @@ def test_code_queue_is_declared(app):
     assert "opencode" in celery.conf.task_queues
 
 
+def test_pipeline_step_defaults_to_ollama_queue(app):
+    """REQ.144: step tasks default to the fast lane; code/opencode runs
+    override the queue through enqueue_generation at dispatch time."""
+    assert _queue_for("app.tasks.ollama_tasks.run_pipeline_step") == "ollama"
+
+
+def test_pipeline_tasks_do_not_autoretry(app):
+    """REQ.144: no aggregate timer, no automatic re-runs of the chain."""
+    from app.tasks.ollama_tasks import (
+        SECONDARY_SOFT_TIME_LIMIT,
+        run_full_pipeline,
+        run_pipeline_step,
+    )
+
+    assert run_full_pipeline.max_retries == 0
+    assert run_pipeline_step.max_retries == 0
+    assert not getattr(run_full_pipeline, "autoretry_for", ())
+    assert not getattr(run_pipeline_step, "autoretry_for", ())
+    assert run_pipeline_step.soft_time_limit == SECONDARY_SOFT_TIME_LIMIT
+
+
 def test_enqueue_generation_routes_by_resolved_queue(app):
     from unittest.mock import MagicMock
 
