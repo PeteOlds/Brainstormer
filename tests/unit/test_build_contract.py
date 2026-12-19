@@ -45,3 +45,19 @@ def test_contract_checks_are_marked():
     specs = contract_test_specs([{"method": "POST", "path": "/upload"}])
     assert specs[0]["contract"] is True
     assert "POST /upload" in specs[0]["name"]
+
+
+def test_contract_checks_are_capped():
+    endpoints = [{"method": "GET", "path": f"/r{i}"} for i in range(20)]
+    specs = contract_test_specs(endpoints)
+    assert len(specs) == 8
+    assert specs[0]["name"].startswith("GET /r0")
+
+
+def test_normalisation_ignores_query_and_params():
+    from app.services.build_tests import _normalise_path
+
+    assert _normalise_path("/search?q=x") == "/search"
+    assert _normalise_path("/items/{item_id}") == "/items/*"
+    assert _normalise_path("/items/<int:item_id>/") == "/items/*"
+    assert _normalise_path("health") == "/health"

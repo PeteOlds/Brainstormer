@@ -51,10 +51,15 @@ def contract_violations(files: list, endpoints: list[dict[str, str]]) -> list[st
     ]
 
 
+# The Test tab caps at 12 rows; leave room for the UI check and inferred
+# checks so a large contract cannot silently hide everything else.
+MAX_CONTRACT_CHECKS = 8
+
+
 def contract_test_specs(endpoints: list[dict[str, str]]) -> list[dict[str, Any]]:
     """Checks derived from the design contract, marked so they survive filtering."""
     specs = []
-    for e in endpoints:
+    for e in endpoints[:MAX_CONTRACT_CHECKS]:
         method, path = e["method"], e["path"]
         name = (
             f"{method} {path} returns a valid response"
