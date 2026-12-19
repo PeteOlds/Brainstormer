@@ -20,6 +20,7 @@ never touched.
 from __future__ import annotations
 
 import re
+from typing import Any
 
 BUILD_SOURCE = "build"
 MANUAL_SOURCE = "manual"
@@ -149,6 +150,32 @@ def _ui_test(runtime: dict, runbook: dict | None, has_ui: bool) -> dict:
     return {"name": name, "description": description, "test_type": "e2e"}
 
 
+_ENDPOINT_RE = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE)\s+(/\S+)", re.I)
+
+
+def _normalise_path(path: str) -> str:
+    """Collapse route parameters so /analyze/<id> matches /analyze/1."""
+    path = re.sub(r"<[^>]+>", "*", path)
+    path = re.sub(r"\{[^}]+\}", "*", path)
+    path = re.sub(r"/\d+(?=/|$)", "/*", path)
+    return path.rstrip("/") or "/"
+
+
+def _model_check_has_route(spec: Any, routes: list[tuple[str, str]]) -> bool:
+    """REQ.140: keep model checks only for endpoints the build defines."""
+    if hasattr(spec, "model_dump"):
+        spec = spec.model_dump()
+    if not isinstance(spec, dict):
+        return True
+    blob = f"{spec.get('name') or ''} {spec.get('description') or ''}"
+    match = _ENDPOINT_RE.search(blob)
+    if not match:
+        return True
+    method = match.group(1).upper()
+    wanted = _normalise_path(match.group(2))
+    return any(rm == method and _normalise_path(rp) == wanted for rm, rp in routes)
+
+
 def derive_build_tests(
     files: list,
     runtime: dict | None = None,
@@ -189,14 +216,18 @@ def derive_build_tests(
     if started:
         add(_ui_test(runtime, runbook, has_ui))
 
+    routes = _routes(files)
+
     # Model-declared checks know the design (specific screens, payloads);
-    # they go straight after the UI check.
+    # they go straight after the UI check. REQ.140: drop endpoint checks
+    # for routes the generated source never defines.
     for spec in model_tests or []:
+        if not _model_check_has_route(spec, routes):
+            continue
         if hasattr(spec, "model_dump"):
             spec = spec.model_dump()
         add(spec)
 
-    routes = _routes(files)
     for method, path in routes[:6]:
         if method == "GET" and path in ("/", ""):
             add(

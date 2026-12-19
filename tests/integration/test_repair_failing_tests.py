@@ -97,3 +97,23 @@ def test_repair_failing_tests_requires_failed_tests(app, client):
         res = client.post(f"/api/v1/ideas/{idea.id}/tests/repair", headers=headers)
         assert res.status_code == 400
         assert "No failed tests" in res.get_json()["message"]
+
+
+def test_repair_failing_tests_caps_after_three_attempts(app, client):
+    """REQ.140: stop the loop after three test-repair generations."""
+    idea_id, _, headers = _setup(app, client)
+    with app.app_context():
+        for _ in range(3):
+            db.session.add(
+                PromptRun(
+                    idea_id=uuid.UUID(idea_id),
+                    action_type="BUILD_CODE",
+                    triggered_by="test-repair",
+                    status="SUCCESS",
+                    job_type="ai",
+                )
+            )
+        db.session.commit()
+        res = client.post(f"/api/v1/ideas/{idea_id}/tests/repair", headers=headers)
+        assert res.status_code == 409, res.get_json()
+        assert "Three repair attempts" in res.get_json()["message"]

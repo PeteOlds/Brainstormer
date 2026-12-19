@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.43 — 2026-12-19
+
+### Features
+
+- **REQ.140 — Stop the loop on generated-app repairs.**
+  - **What changed:** non-ignored idea comments are appended to PRD_DOC/DESIGN_DOC/BUILD_CODE prompts as an explicit `USER REQUIREMENTS` block; `derive_build_tests()` drops model-declared checks that name an HTTP endpoint the generated files do not define; and `tests/repair` refuses a fourth `test-repair` generation with a plain hand-off message. Design: `docs/design/REQ.140-stop-the-loop.md`.
+  - **Why:** IDEA-5132's shadcn styling comment was present in context but ignored, the runner reported invented `/analyze` and `/metadata` endpoints as app failures, and repeated repairs produced hours of retries with no stopping rule.
+  - **What you now see:** requirements are stated directly to the model, the Tests tab no longer lists checks for endpoints the app does not implement, and after three repair attempts the app asks for manual review instead of looping.
+  - **Migration/configuration:** none; restart workers and rebuild the web bundle on deploy. Re-running Build/Write refreshes generated checks.
+  - **Verification:** unit tests for endpoint-aware check filtering, build-prompt comment injection and the three-attempt cap; full Python/Flutter suites and guardrails before merge.
+
+---
+
 ## v0.133.42 — 2026-12-19
 
 ### Bug fixes
