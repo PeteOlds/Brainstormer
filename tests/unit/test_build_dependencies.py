@@ -60,6 +60,41 @@ def test_missing_import_package_is_auto_added():
     assert missing_imports(files) == []
 
 
+def test_import_package_map_is_shared_between_preview_and_write():
+    from app.services.build_dependencies import MODULE_TO_PACKAGE
+    from app.services.build_file_helpers import _IMPORT_TO_PACKAGE, _ensure_requirements
+
+    assert _IMPORT_TO_PACKAGE is MODULE_TO_PACKAGE
+    expected = {
+        "werkzeug": "werkzeug",
+        "jinja2": "Jinja2",
+        "alembic": "alembic",
+        "fitz": "PyMuPDF",
+        "docx": "python-docx",
+        "pptx": "python-pptx",
+        "serial": "pyserial",
+        "usb": "pyusb",
+        "magic": "python-magic",
+        "exifread": "exifread",
+        "pytesseract": "pytesseract",
+        "matplotlib": "matplotlib",
+        "scipy": "scipy",
+    }
+    for module, package in expected.items():
+        assert MODULE_TO_PACKAGE[module] == package
+
+    files = [
+        {
+            "path": "src/app.py",
+            "content": "import fitz\nimport docx\nimport pytesseract\n",
+        }
+    ]
+    _ensure_requirements(files)
+    req = next(f for f in files if f["path"] == "requirements.txt")
+    for package in ("PyMuPDF", "python-docx", "pytesseract"):
+        assert package in req["content"]
+
+
 def test_import_check_ignores_stdlib_and_local_modules():
     files = [
         {
