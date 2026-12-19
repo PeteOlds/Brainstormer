@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.41 — 2026-12-19
+
+### Features
+
+- **REQ.139 — Fix failing tests from the Tests tab.**
+  - **What changed:** added `POST /api/v1/ideas/<id>/tests/repair`, which gathers failed check names/outputs and the written app's log tail and enqueues a BUILD_CODE repair on the provider-agnostic `code` queue with `repair_failure_kind=test_failure`. The repair prompt now distinguishes test failures from boot failures and tells the model not to rewrite the generated tests. The result is stored as a new preview version — never auto-written. The Tests tab shows **Fix failing tests** when checks have failed; after queuing it shows a snackbar and switches to the Build tab for review/confirm. Design: `docs/design/REQ.139-test-failure-repair.md`.
+  - **Why:** users could see a generated-code test failure (for example IDEA-5132's `POST /upload -> 400`) and read a diagnosis, but had no way to apply a fix without editing generated files by hand.
+  - **What you now see:** a one-click repair preview for failed tests, tracked in Activity like other code runs; confirm-write, Re-verify and Run all tests stay under user control.
+  - **Migration/configuration:** none; no schema change. Restart workers and rebuild the Flutter web bundle on deploy.
+  - **Verification:** integration test asserts the queued run's queue/provider feedback and 400 on no failures; build-task test asserts the test-failure repair prompt; Flutter repository and button tests; full Python/Flutter suites and guardrails before merge.
+
+---
+
 ## v0.133.40 — 2026-12-19
 
 ### Bug fixes

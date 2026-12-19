@@ -3073,11 +3073,34 @@ def idea_tests_summary(user, idea_id):
     )
 
 
+def _idea_app_log_tail(idea, limit=2000):
+    """Last lines of a written build's app log (REQ.139), never fatal."""
+    from app.models import ManagedApp
+
+    ma = ManagedApp.query.filter_by(idea_id=idea.id).first()
+    raw_spec = getattr(ma, "spec", None) if ma is not None else None
+    spec = raw_spec if isinstance(raw_spec, dict) else {}
+    if isinstance(raw_spec, str):
+        try:
+            parsed = json.loads(raw_spec)
+            spec = parsed if isinstance(parsed, dict) else {}
+        except (ValueError, TypeError):
+            spec = {}
+    path = spec.get("log_path")
+    if not isinstance(path, str) or not path or not os.path.exists(path):
+        return ""
+    try:
+        with open(path, "r", errors="replace") as fh:
+            return "".join(fh.readlines()[-30:])[-limit:]
+    except OSError:
+        return ""
+
+
 @bp.route("/ideas/<uuid:idea_id>/tests/diagnose", methods=["POST"])
 @token_required
 def diagnose_idea_tests(user, idea_id):
     """Ask the local LLM to diagnose failing tests for an idea."""
-    from app.models import Idea, IdeaTest, ManagedApp, TestStatus
+    from app.models import Idea, IdeaTest, TestStatus
 
     idea = Idea.query.get_or_404(idea_id)
     denied = check_access(idea)
@@ -3090,25 +3113,7 @@ def diagnose_idea_tests(user, idea_id):
         .all()
     )
     failed_names = [r.name for r in failed]
-    log_text = ""
-    ma = ManagedApp.query.filter_by(idea_id=idea.id).first()
-    # Older rows can hold a JSON string rather than a dict; never let a
-    # malformed spec turn a diagnosis into a 500.
-    raw_spec = getattr(ma, "spec", None) if ma is not None else None
-    spec = raw_spec if isinstance(raw_spec, dict) else {}
-    if isinstance(raw_spec, str):
-        try:
-            parsed = json.loads(raw_spec)
-            spec = parsed if isinstance(parsed, dict) else {}
-        except (ValueError, TypeError):
-            spec = {}
-    lp = spec.get("log_path")
-    if isinstance(lp, str) and lp and os.path.exists(lp):
-        try:
-            with open(lp, "r", errors="replace") as fh:
-                log_text = "".join(fh.readlines()[-30:])[-2000:]
-        except OSError:
-            log_text = ""
+    log_text = _idea_app_log_tail(idea)
 
     try:
         prompt = get_internal_prompt("diagnose_tests").render(
@@ -3142,3 +3147,70 @@ def diagnose_idea_tests(user, idea_id):
         # Diagnosis is advisory: a failure here must never become a 500.
         return api_ok({"diagnosis": f"Diagnosis failed: {exc}"})
     return api_ok({"diagnosis": diagnosis})
+
+
+@bp.route("/ideas/<uuid:idea_id>/tests/repair", methods=["POST"])
+@token_required
+def repair_idea_tests(user, idea_id):
+    """REQ.139: queue a BUILD_CODE repair from failed generated-app tests."""
+    from app.models import IdeaTest, SecondaryActionResult, TestStatus
+    from app.services.build_targets import resolve_build_target
+
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    if not _membership_allows_admin(user):
+        return api_error("Admin access required.", status_code=403)
+
+    failed = (
+        IdeaTest.query.filter_by(idea_id=idea.id)
+        .filter(IdeaTest.status == TestStatus.FAILED)
+        .all()
+    )
+    if not failed:
+        return api_error("No failed tests to repair.", status_code=400)
+    row = SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type="BUILD_CODE", is_current=True
+    ).first()
+    if row is None or not (row.result_data or {}).get("written"):
+        return api_error("No written build to repair.", status_code=404)
+    target, reason = resolve_build_target(
+        idea, explicit_id=row.target_id, allow_create=False
+    )
+    if target is None:
+        return api_error(reason or "Build repo not found.", status_code=404)
+
+    details = [
+        f"- {item.name}: {str(item.last_run_output or 'no output')[:300]}"
+        for item in failed
+    ]
+    feedback = (
+        "Generated-app tests are failing. Fix the generated source and "
+        "requirements so these checks pass; keep everything that already "
+        "works and do not rewrite the test definitions.\n\n"
+        + "\n".join(details)
+        + "\n\n### App log tail\n"
+        + (_idea_app_log_tail(idea) or "n/a")
+    )[:4000]
+    try:
+        stage = int((row.result_data or {}).get("build_stage") or 1)
+    except (TypeError, ValueError):
+        stage = 1
+    job_id, run_id, err = _enqueue_action(
+        idea,
+        "BUILD_CODE",
+        {
+            "target_id": str(target.id),
+            "build_stage": stage,
+            "repair_feedback": feedback,
+            "repair_failure_kind": "test_failure",
+        },
+        triggered_by="test-repair",
+    )
+    if err:
+        return api_error(err, status_code=400)
+    return api_ok(
+        {"job_id": job_id, "run_id": run_id, "message": "Repair preview queued."},
+        status_code=202,
+    )

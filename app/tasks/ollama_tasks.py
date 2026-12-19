@@ -1518,13 +1518,25 @@ def run_secondary_action(
         # manifest fixes that exact failure.
         repair_feedback = (extra_context or {}).get("repair_feedback")
         if repair_feedback:
-            user_prompt += (
-                "\n\n### PREVIOUS BUILD FAILED TO BOOT "
-                f"({(extra_context or {}).get('repair_failure_kind') or 'boot failure'}):\n"
-                f"{str(repair_feedback)[:4000]}\n"
-                "Fix the root cause of that failure in this manifest "
+            failure_kind = (extra_context or {}).get(
+                "repair_failure_kind"
+            ) or "boot failure"
+            heading = (
+                "PREVIOUS BUILD FAILED TESTS"
+                if failure_kind == "test_failure"
+                else "PREVIOUS BUILD FAILED TO BOOT"
+            )
+            fix_hint = (
+                "Fix the generated source and requirements so the failing "
+                "checks pass; do not rewrite the generated tests."
+                if failure_kind == "test_failure"
+                else "Fix the root cause of that failure in this manifest "
                 "(missing dependencies belong in requirements.txt; "
                 "keep everything that already worked)."
+            )
+            user_prompt += (
+                f"\n\n### {heading} ({failure_kind}):\n"
+                f"{str(repair_feedback)[:4000]}\n{fix_hint}"
             )
         base_prompt = get_base_prompt()
         # Model/provider/prompt_config come from the canonical resolution

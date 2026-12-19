@@ -2212,3 +2212,35 @@ def test_confirm_skips_auto_review_while_another_build_is_active(celery_app, tmp
                     extra_context={"target_id": str(tid), "confirm_build": True},
                 )
         enqueue.assert_not_called()
+
+
+def test_build_repair_prompt_uses_test_failure_context(celery_app, tmp_path):
+    """REQ.139: test failures reach the BUILD_CODE prompt as repair feedback."""
+    from app.tasks.ollama_tasks import run_secondary_action
+
+    celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+    with celery_app.app_context():
+        inst = make_instance(283, "Test feedback")
+        idea = seed_idea(db, inst.id, email="test-feedback@t.test", status="SHIP")
+        seed_design(idea)
+        target = seed_target(inst.id, path=str(tmp_path))
+        idea_id, target_id = str(idea.id), str(target.id)
+
+    with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+        client = MagicMock()
+        mock_cls.return_value = client
+        client.generate_sync.return_value = {"response": json.dumps(MANIFEST)}
+        with celery_app.app_context():
+            run_secondary_action(
+                idea_id,
+                "BUILD_CODE",
+                extra_context={
+                    "target_id": target_id,
+                    "repair_feedback": "POST /upload -> 400 (expected 2xx)",
+                    "repair_failure_kind": "test_failure",
+                },
+            )
+        prompt = client.generate_sync.call_args.kwargs["prompt"]
+        assert "PREVIOUS BUILD FAILED TESTS" in prompt
+        assert "POST /upload -> 400" in prompt
+        assert "do not rewrite the generated tests" in prompt
