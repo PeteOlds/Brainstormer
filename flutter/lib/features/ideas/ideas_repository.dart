@@ -165,6 +165,15 @@ class IdeasRepository {
     await api.post('/api/v1/ideas/$id/build-verification/verify');
   }
 
+  /// REQ.139: queue a BUILD_CODE repair from failed generated-app tests.
+  Future<Map<String, dynamic>> repairFailingTests(String id) async {
+    final data = await api.post(
+      '/api/v1/ideas/$id/tests/repair',
+      invalidatePrefix: '/api/v1/ideas',
+    );
+    return data as Map<String, dynamic>;
+  }
+
   Future<void> applyBuildFix(String id) async {
     await api.post('/api/v1/ideas/$id/build-verification/fix');
   }

@@ -72,6 +72,27 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
   }
 }
 
+/// REQ.139: repair action shown only when generated-app checks failed.
+class FixFailingTestsButton extends StatelessWidget {
+  const FixFailingTestsButton({
+    super.key,
+    required this.busy,
+    required this.repairing,
+    required this.onPressed,
+  });
+
+  final bool busy;
+  final bool repairing;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    key: const Key('fix_failing_tests'),
+    onPressed: busy ? null : onPressed,
+    child: Text(repairing ? 'Queuing repair...' : 'Fix failing tests'),
+  );
+}
+
 /// Applied build repairs (BUG.168). They are informational, not
 /// outstanding warnings, and disappear once the build has been written.
 class BuildRepairWarnings extends StatelessWidget {
@@ -341,6 +362,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   String? _selectedDesignVersion;
   String? _selectedBuildVersion;
   bool _testsRunning = false;
+  bool _testsRepairing = false;
   bool _testsDiagnosing = false;
   int _testRunProgress = 0;
   String? _testsDiagnosis;
@@ -1358,6 +1380,12 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                     _testsDiagnosing ? 'Diagnosing...' : 'Diagnose failures',
                   ),
                 ),
+                if ((counts['failed'] ?? 0) > 0)
+                  FixFailingTestsButton(
+                    busy: _testsRunning || _testsRepairing,
+                    repairing: _testsRepairing,
+                    onPressed: () => _repairFailingTests(detail.idea.id),
+                  ),
               ],
             ),
             if (_testsRunning)
@@ -1575,6 +1603,37 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         });
         _loadDetail();
       }
+    }
+  }
+
+  Future<void> _repairFailingTests(String id) async {
+    try {
+      setState(() => _testsRepairing = true);
+      await ref.read(ideasRepositoryProvider).repairFailingTests(id);
+      ref.invalidate(_detailProvider(id));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Repair preview queued. Review it on the Build tab.'),
+        ),
+      );
+      final detail = _detail;
+      if (detail != null) {
+        final buildIndex = _buildTabs(
+          detail,
+        ).indexWhere((tab) => tab.text == 'Build');
+        if (buildIndex >= 0 && buildIndex < _tabs.length) {
+          _tabs.animateTo(buildIndex);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _testsRepairing = false);
     }
   }
 
