@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.45 — 2026-12-19
+
+### Bug fixes
+
+- **REQ.142 follow-up — contract checks no longer crowd out the Test tab.**
+  - **What changed:** contract-derived checks are capped at 8 (the Test tab allows 12 rows, and the UI check plus inferred checks need room). Route normalisation now also ignores query strings/fragments and normalises bare paths.
+  - **Why:** a Design with many `endpoint_specs` could fill every slot, silently hiding the UI and inferred checks the tab relies on.
+  - **What you now see:** the first eight contracted endpoints appear as checks alongside the UI and inferred checks.
+  - **Migration/configuration:** none.
+  - **Verification:** unit tests for the cap and for normalisation of query strings, FastAPI/Flask parameters and bare paths.
+
+---
+
 ## v0.133.44 — 2026-12-19
 
 ### Features
