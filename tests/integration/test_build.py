@@ -2288,3 +2288,39 @@ def test_build_prompt_includes_user_comment_requirements(celery_app, tmp_path):
         prompt = client.generate_sync.call_args.kwargs["prompt"]
         assert "USER REQUIREMENTS (from comments" in prompt
         assert "ui.shadcn.com" in prompt
+
+
+def test_build_preview_rejected_when_contract_route_missing(celery_app, tmp_path):
+    """REQ.142: missing contracted routes block the preview."""
+    from app.tasks.ollama_tasks import run_secondary_action
+
+    celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+    with celery_app.app_context():
+        inst = make_instance(285, "Contract")
+        idea = seed_idea(db, inst.id, email="contract@t.test", status="SHIP")
+        row = seed_design(idea)
+        row.result_data = {
+            **(row.result_data or {}),
+            "endpoint_specs": [
+                {"method": "POST", "path": "/analyze"},
+            ],
+        }
+        db.session.commit()
+        target = seed_target(inst.id, path=str(tmp_path))
+        idea_id, target_id = str(idea.id), str(target.id)
+
+    with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+        client = MagicMock()
+        mock_cls.return_value = client
+        client.generate_sync.return_value = {"response": json.dumps(MANIFEST)}
+        from app.tasks.ollama_tasks import _PipelineStepFailed
+
+        with celery_app.app_context():
+            with pytest.raises(_PipelineStepFailed):
+                run_secondary_action(
+                    idea_id, "BUILD_CODE", extra_context={"target_id": target_id}
+                )
+            stored = SecondaryActionResult.query.filter_by(
+                idea_id=idea_id, action_type="BUILD_CODE", is_current=True
+            ).first()
+            assert stored is None

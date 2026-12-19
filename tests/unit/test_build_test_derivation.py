@@ -37,3 +37,28 @@ def test_model_checks_for_missing_endpoints_are_dropped():
     assert "Upload screen works" in names
     assert any("GET / returns the page" in name for name in names)
     assert any("POST /upload returns a valid response" in name for name in names)
+
+
+def test_contract_checks_survive_missing_route_filter():
+    """REQ.142: a contracted endpoint stays a visible check even if absent."""
+    files = [
+        {
+            "path": "src/app.py",
+            "content": (
+                "from flask import Flask\napp = Flask(__name__)\n"
+                "@app.route('/upload', methods=['POST'])\ndef up(): pass\n"
+            ),
+        }
+    ]
+    contract = [{"method": "GET", "path": "/analyze/<id>"}]
+    names = [
+        t["name"]
+        for t in derive_build_tests(
+            files,
+            {"start_command": "flask run", "app_url": "http://x"},
+            [],
+            {},
+            contract=contract,
+        )
+    ]
+    assert any("GET /analyze/<id>" in name for name in names)

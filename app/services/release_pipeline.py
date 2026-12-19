@@ -450,6 +450,7 @@ def _process_build(release, children, state, pending: list):
 
 def _seed_build_tests(child) -> int:
     """Safety net: the write seeds checks, but older builds may not have."""
+    from app.services.build_contract import current_contract
     from app.services.build_tests import derive_build_tests, seed_idea_tests
 
     row = _existing_current(child.id, "BUILD_CODE")
@@ -461,6 +462,7 @@ def _seed_build_tests(child) -> int:
         data,
         data.get("tests"),
         data.get("runbook"),
+        contract=current_contract(child),
     )
     stats = seed_idea_tests(child, tests)
     return stats["created"] + stats["updated"] + stats["removed"] + (0 if tests else 1)

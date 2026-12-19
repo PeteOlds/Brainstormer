@@ -654,6 +654,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     # plus deterministic UI/endpoint coverage). Nested transaction: a
     # seeding failure must never roll back a good build.
     try:
+        from app.services.build_contract import current_contract
         from app.services.build_tests import derive_build_tests, seed_idea_tests
 
         with db.session.begin_nested():
@@ -664,6 +665,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
                     runtime,
                     [t.model_dump() for t in manifest.tests],
                     runbook,
+                    contract=current_contract(idea),
                 ),
             )
         report.append(
@@ -1740,6 +1742,22 @@ def run_secondary_action(
                     [f.model_dump() for f in draft.files],
                     require_agents_md=True,
                 )
+                # REQ.142: the Design contract is enforceable, not advisory.
+                from app.services.build_contract import (
+                    contract_endpoints,
+                    contract_violations,
+                )
+
+                required = contract_endpoints(
+                    design.result_data if design is not None else {}
+                )
+                missing = contract_violations(
+                    [f.model_dump() for f in draft.files], required
+                )
+                if missing:
+                    raise BuildManifestError(
+                        "missing contracted routes: " + ", ".join(missing)
+                    )
                 return warnings
 
             # Lint-feedback regenerations (BUG.110, strengthened BUG.118):

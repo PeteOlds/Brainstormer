@@ -13,9 +13,10 @@ actually defines them.
 
 ## Proposed design
 
-- **Contract source:** the current DESIGN_DOC `endpoint_specs` (method, path,
-  request/response) is authoritative. Legacy `api_contracts` text is parsed
-  for older documents.
+- **Contract source:** the current DESIGN_DOC typed `endpoint_specs` (method,
+  path, request/response) is authoritative. Legacy `api_contracts` prose stays
+  prompt context only; parsing sentences as hard requirements caused false
+  rejections.
 - **Deterministic gate:** `app/services/build_contract.py` extracts required
   endpoints and compares them with routes found in the generated manifest.
   Missing contracted routes raise `BuildManifestError` inside the existing
@@ -34,7 +35,7 @@ actually defines them.
 - [ ] A manifest missing a contracted route is rejected with the missing route named; retries receive the violation.
 - [ ] A manifest satisfying the contract is stored as a preview as before.
 - [ ] Contract endpoint checks are seeded and survive the missing-route filter.
-- [ ] Legacy string API contracts are still parsed.
+- [ ] Legacy string API contracts remain prompt context but are not enforced.
 - [ ] Tests for extraction, violation checking, gating and test derivation; full suites before merge.
 
 ## Alternatives & risks
@@ -42,7 +43,7 @@ actually defines them.
 - *Drop missing endpoint checks (REQ.140 only)* — hides missing features; rejected as the sole rule.
 - *Let the model grade itself* — unreliable; deterministic route comparison is cheap and honest.
 - *Require a full OpenAPI schema* — too heavy for small local models; method+path is enforceable now and can grow later.
-- Risk: legacy designs with vague `api_contracts` prose yield no parsed endpoints, so the gate is a no-op for them; typed specs are the reliable path.
+- Risk: legacy prose designs are not enforced; typed specs are the reliable path. This is deliberate to avoid false rejections.
 
 ## Files expected to change
 
