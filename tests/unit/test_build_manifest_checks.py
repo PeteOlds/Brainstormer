@@ -39,6 +39,75 @@ def test_placeholder_marker_is_rejected():
     assert any("stub.py contains" in p for p in problems)
 
 
+def test_placeholder_lint_message_names_the_offending_line():
+    """BUG.172: lint messages share placeholder_offending_lines()."""
+    files = _files(extra=[{"path": "stub.py", "content": "x = 1\n# FIXME: later\n"}])
+    problems = check_manifest_files(files)
+    assert any("stub.py:2:" in p and "FIXME" in p for p in problems)
+
+
+def test_html_placeholder_attribute_and_prose_are_not_stubs():
+    """BUG.172 live tails: real forms and docs were rejected because the
+    regex matched the word anywhere, including HTML placeholder= attrs."""
+    files = _files(
+        extra=[
+            {
+                "path": "templates/form.html",
+                "content": (
+                    '<input placeholder="Enter your name">\n'
+                    '<input type="text" placeholder="TODO list title">\n'
+                ),
+            },
+            {
+                "path": "README.md",
+                "content": (
+                    "The form uses a placeholder attribute for hints.\n"
+                    "This is not a stub; every screen is implemented.\n"
+                ),
+            },
+            {
+                "path": "src/labels.py",
+                "content": 'PLACEHOLDER_TEXT = "Enter your name"\n',
+            },
+        ]
+    )
+    assert check_manifest_files(files) == []
+
+
+def test_real_stub_shapes_are_still_rejected():
+    stubs = {
+        "js_comment.js": "// TODO: wire up\nconsole.log(1)\n",
+        "block.css": "/* FIXME: finish styles */\nbody {}\n",
+        "html_comment.html": "<!-- STUB: page pending -->\n<p>hi</p>\n",
+        "marker.py": "TODO\n",
+        "raise.py": "def f():\n    raise NotImplementedError\n",
+        "ellipsis.py": "def f():\n    # ...\n    pass\n",
+    }
+    for path, content in stubs.items():
+        problems = check_manifest_files(
+            _files(extra=[{"path": path, "content": content}])
+        )
+        assert any(f"{path} contains" in p for p in problems), path
+
+
+def test_placeholder_offending_lines_supports_dicts_and_objects():
+    from types import SimpleNamespace
+
+    from app.services.build_manifest_checks import placeholder_offending_lines
+
+    files = [
+        {"path": "a.py", "content": "ok = 1\n# TODO: a\n"},
+        SimpleNamespace(path="b.js", content="// FIXME: b\n// XXX: c\n"),
+    ]
+    assert placeholder_offending_lines(files) == [
+        "a.py:2: # TODO: a",
+        "b.js:1: // FIXME: b",
+        "b.js:2: // XXX: c",
+    ]
+    assert placeholder_offending_lines(files, limit=1) == ["a.py:2: # TODO: a"]
+    assert placeholder_offending_lines([]) == []
+
+
 def test_unsafe_path_is_rejected():
     files = _files(extra=[{"path": "../escape.py", "content": "x = 1\n"}])
     assert any("unsafe file path" in p for p in check_manifest_files(files))

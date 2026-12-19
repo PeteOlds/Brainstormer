@@ -19,10 +19,39 @@ LONG_FILE_EXTENSIONS = {
     ".csv",
     ".svg",
 }
+# BUG.172: only real stubs count — comments carrying a marker, a line
+# that *is* a marker, `NotImplementedError`, or a `# ...` body. HTML
+# `placeholder=` attributes and prose mentioning a placeholder are not
+# stubs and must not reject an otherwise complete manifest.
 PLACEHOLDER_RE = re.compile(
-    r"\b(TODO|FIXME|PLACEHOLDER|STUB|XXX)\b|NotImplementedError|" r"#\s*\.\.\.\s*$",
+    r"^[ \t]*(?:TODO|FIXME|PLACEHOLDER|STUB|XXX)\b(?![ \t]*=)"
+    r"|(?:#|//|/\*|<!--)[^\n]*\b(?:TODO|FIXME|PLACEHOLDER|STUB|XXX)\b"
+    r"|NotImplementedError"
+    r"|#\s*\.\.\.\s*$",
     re.IGNORECASE | re.MULTILINE,
 )
+
+
+def placeholder_offending_lines(files: list, limit: int = 20) -> list[str]:
+    """Shared stub report for lint messages, retry prompts and retry logs.
+
+    Accepts file dicts or BuildFile-like objects. Returns
+    ``path:line: text`` entries, capped at ``limit``.
+    """
+    lines: list[str] = []
+    for entry in files or []:
+        if isinstance(entry, dict):
+            path = str(entry.get("path") or "")
+            content = str(entry.get("content") or "")
+        else:
+            path = str(getattr(entry, "path", "") or "")
+            content = str(getattr(entry, "content", "") or "")
+        for number, text in enumerate(content.splitlines(), 1):
+            if PLACEHOLDER_RE.search(text):
+                lines.append(f"{path}:{number}: {text.strip()[:160]}")
+                if len(lines) >= limit:
+                    return lines
+    return lines
 
 
 class BuildManifestError(ValueError):
@@ -58,8 +87,11 @@ def check_manifest_files(
         suffix = "." + path.rsplit(".", 1)[-1].lower() if "." in path else ""
         if suffix not in LONG_FILE_EXTENSIONS and len(lines) > MAX_LINES:
             problems.append(f"{path} has {len(lines)} lines (max {MAX_LINES})")
-        if PLACEHOLDER_RE.search(content):
-            problems.append(f"{path} contains a TODO/FIXME/placeholder marker")
+        stub_lines = placeholder_offending_lines([entry], limit=1)
+        if stub_lines:
+            problems.append(
+                f"{path} contains a TODO/FIXME/placeholder marker " f"({stub_lines[0]})"
+            )
         # BUG.120: syntax errors are deterministic — catch at preview and
         # feed the lint-retry loop instead of failing only at boot.
         if suffix == ".py":

@@ -1764,15 +1764,11 @@ def run_secondary_action(
             # up to two retries showing the deterministic problems plus
             # the offending lines, escalating on the second. Dec 15
             # evidence: gemma3 re-emitted stubs after a single retry.
-            from app.services.build_manifest_checks import PLACEHOLDER_RE
-
-            def _offending_lines(draft) -> list[str]:  # type: ignore[no-untyped-def]
-                lines = []
-                for f in draft.files:
-                    for number, text in enumerate((f.content or "").splitlines(), 1):
-                        if PLACEHOLDER_RE.search(text):
-                            lines.append(f"{f.path}:{number}: {text.strip()[:160]}")
-                return lines[:20]
+            # BUG.172: lint messages, retry prompts and retry logs all
+            # share the same narrowed placeholder report.
+            from app.services.build_manifest_checks import (
+                placeholder_offending_lines,
+            )
 
             lint_attempt = 0
             while True:
@@ -1792,13 +1788,14 @@ def run_secondary_action(
                         _raise_if_pipeline(run_id, reason)
                         return
                     lint_attempt += 1
+                    offending = placeholder_offending_lines(validated.files)
                     logger.warning(
                         "build_manifest_retrying",
                         idea_id=idea_id,
                         attempt=lint_attempt,
                         error=str(exc)[:500],
+                        offending=offending,
                     )
-                    offending = _offending_lines(validated)
                     escalation = (
                         "\nThis is the second rejection. Do not leave any "
                         "function, route or file as a stub: write simple, "
