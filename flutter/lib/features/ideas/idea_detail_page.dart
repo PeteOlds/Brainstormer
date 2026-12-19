@@ -72,6 +72,37 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
   }
 }
 
+/// Applied build repairs (BUG.168). They are informational, not
+/// outstanding warnings, and disappear once the build has been written.
+class BuildRepairWarnings extends StatelessWidget {
+  const BuildRepairWarnings({
+    super.key,
+    required this.written,
+    required this.warnings,
+  });
+
+  final bool written;
+  final List<String> warnings;
+
+  @override
+  Widget build(BuildContext context) {
+    if (written || warnings.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Container(
+        key: const Key('build_repair_warnings'),
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        color: Colors.amber.shade50,
+        child: Text(
+          'Auto-repairs applied: ${warnings.join('; ')}',
+          key: const Key('build_repair_warnings_text'),
+          style: const TextStyle(fontSize: 12),
+        ),
+      ),
+    );
+  }
+}
+
 /// Full idea content on the Idea tab (BUG.162). The detail API returns
 /// the raw content; list payloads only carry the 200-char excerpt. Long
 /// content is previewed with a toggle so the action buttons stay visible.
@@ -1152,18 +1183,15 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             ),
           ],
           if (selected.output?['dependency_warnings'] is List &&
-              (selected.output!['dependency_warnings'] as List).isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              color: Colors.amber.shade50,
-              child: Text(
-                'Dependency warnings: '
-                '${(selected.output!['dependency_warnings'] as List).join('; ')}',
-                style: const TextStyle(fontSize: 12),
+              (selected.output!['dependency_warnings'] as List).isNotEmpty)
+            BuildRepairWarnings(
+              written: selected.output?['written'] == true,
+              warnings: List<String>.from(
+                (selected.output!['dependency_warnings'] as List).map(
+                  (w) => w.toString(),
+                ),
               ),
             ),
-          ],
           if (selected.output?['write_report'] != null) ...[
             const SizedBox(height: AppSpacing.md),
             Text('Write report', style: Theme.of(context).textTheme.titleSmall),

@@ -24,6 +24,7 @@ from app.services.build_dependencies import (
     repair_model_to_dict,
     repair_requirements,
     repair_sqlalchemy_config,
+    repair_sqlite_column_types,
     repair_sqlite_row_usage,
     sanitize_known_bad_packages,
 )
@@ -124,6 +125,7 @@ def repair_written_build(build_root: str) -> Tuple[List[str], List[str]]:
             warnings.extend(repair_missing_os_import([entry]))
             warnings.extend(repair_init_db_call([entry]))
             warnings.extend(repair_sqlite_row_usage([entry]))
+            warnings.extend(repair_sqlite_column_types([entry]))
             warnings.extend(repair_late_routes([entry]))
             # BUG.140: an injected home page posts to /upload; older
             # written apps got the form without the handler.

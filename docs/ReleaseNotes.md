@@ -25,6 +25,26 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.40 — 2026-12-19
+
+### Bug fixes
+
+- **BUG.167 — SQLite-incompatible column types are repaired automatically.**
+  - **What changed:** added `repair_sqlite_column_types()` to the deterministic build repairs (preview, write and in-place Re-verify). `db.ARRAY(...)`, `db.UUID(...)` and `JSONB` declarations become `db.JSON` / `db.String(36)`. Verification failures containing “can't render element of type” are classified `sqlite_type` and added to the repairable kinds so one bounded boot-repair generation is queued.
+  - **Why:** IDEA-5132's written app used `db.ARRAY` and `db.UUID` while written builds run on SQLite by default (BUG.116); `db.create_all()` raised `CompileError` at boot, verification and Re-verification both failed, and `failure_kind=unknown` prevented auto-repair.
+  - **What you now see:** the queued repair rewrites the model, the app boots, verification can pass, and the Build tab shows the real cause if a repair is still needed.
+  - **Migration/configuration:** none; restart workers after deploy. Existing written apps are repaired on Re-verify or by re-running Build and confirming the preview.
+  - **Verification:** unit tests for the column-type rewrite (including idempotence), in-place `repair_written_build` test, classifier test; full Python/Flutter suites and guardrails before merge.
+
+- **BUG.168 — Build-tab repair notes are worded correctly and hidden after write.**
+  - **What changed:** the amber Build-tab block now reads “Auto-repairs applied” instead of “Dependency warnings”, and is replaced by a `BuildRepairWarnings` widget that renders nothing once `written=true`.
+  - **Why:** IDEA-5132 kept showing “Dependency warnings” after a successful write even though every listed item was an applied fix, which looked like an unresolved failure.
+  - **What you now see:** repair notes only on unwritten previews, clearly labelled as applied repairs; no warning box on written builds.
+  - **Migration/configuration:** none; rebuild the Flutter web bundle on deploy.
+  - **Verification:** new Flutter widget test covers label, hiding after write and absence of the old wording.
+
+---
+
 ## v0.133.39 — 2026-12-19
 
 ### Bug fixes
