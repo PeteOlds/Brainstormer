@@ -153,7 +153,13 @@ def resolve_model(
         else {}
     )
     if prompt_config is None and idea is not None:
-        prompt_config = getattr(idea, "prompt_config", None)
+        # BUG.169: streaming generators can resolve a route after the
+        # request session closed. A detached Idea must degrade to the
+        # role/stage/default chain instead of raising DetachedInstanceError.
+        try:
+            prompt_config = getattr(idea, "prompt_config", None)
+        except Exception:  # noqa: BLE001 - SQLAlchemy DetachedInstanceError
+            prompt_config = None
 
     merged: Dict[str, Any] = {}
     if prompt_config is not None:

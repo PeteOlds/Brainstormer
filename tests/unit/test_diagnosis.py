@@ -26,3 +26,21 @@ def test_two_failures_are_friendly():
         result = diagnose_with_ollama("prompt")
     assert "did not respond" in result
     assert "Traceback" not in result
+
+
+def test_actionability_gate_rejects_deflection():
+    from app.services.diagnosis import actionable_fallback, is_actionable_diagnosis
+
+    deflection = (
+        "It appears your application is having trouble with a specific part "
+        "of its functionality. To fix this, you'll need to contact the "
+        "developers and ask them to investigate the image analysis code."
+    )
+    assert not is_actionable_diagnosis(deflection)
+    assert is_actionable_diagnosis(
+        "src/app.py: the /upload route returns 400 because it expects a "
+        "different field name; return 2xx after saving the file."
+    )
+    fallback = actionable_fallback(["POST /upload -> 400"])
+    assert "Fix failing tests" in fallback
+    assert "POST /upload -> 400" in fallback

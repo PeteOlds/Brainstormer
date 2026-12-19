@@ -1146,6 +1146,11 @@ def diagnose_managed_app(user, instance_id, app_id):
             "Open the app log for the full traceback, fix the reported "
             "issue, then press Start again."
         )
+    # BUG.170: never hand the user a vague "contact the developers" answer.
+    from app.services.diagnosis import actionable_fallback, is_actionable_diagnosis
+
+    if not is_actionable_diagnosis(diagnosis):
+        diagnosis = actionable_fallback(last_error=last_error_line)
     return api_ok({"diagnosis": diagnosis})
 
 

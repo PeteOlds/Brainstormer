@@ -202,3 +202,15 @@ def test_role_context_and_chat_output_caps():
         _chat_options(SimpleNamespace(num_predict=None), 0.3, floor=4000)["num_predict"]
         == 4000
     )
+
+
+def test_detached_idea_falls_back_cleanly(app):
+    """BUG.169: a detached Idea must not break route resolution."""
+    with app.app_context():
+        user, prompt, idea = _world(app)
+        db.session.commit()
+        db.session.refresh(idea)
+        db.session.expunge(idea)
+        route = resolve_model(idea=idea, role="chat")
+        assert route.provider == "ollama"
+        assert route.model

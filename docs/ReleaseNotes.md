@@ -25,6 +25,26 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.42 — 2026-12-19
+
+### Bug fixes
+
+- **BUG.169 — Chat stream no longer fails with a detached-Idea 500.**
+  - **What changed:** the SSE chat route eager-loads `Idea.prompt_config` before returning the stream, and `resolve_model()` safely treats a detached Idea's unloaded prompt as absent instead of raising.
+  - **Why:** IDEA-5132 chat failed with `Chat failed: ApiException(500): Chat stream failed (500)`; logs showed `DetachedInstanceError` in `resolve_route()` because the generator runs after Flask closes the session.
+  - **What you now see:** chat replies stream normally on written ideas.
+  - **Migration/configuration:** none; restart web after deploy.
+  - **Verification:** regression tests cover a detached Idea in the stream and in `resolve_model`; full suites and guardrails green.
+
+- **BUG.170 — Diagnoses must be actionable.**
+  - **What changed:** added an actionability gate for test and app-start diagnoses. Vague deflections (“contact the developers”, “review the code”) trigger one strict retry, then a deterministic fallback naming the failing checks and the exact UI steps: Fix failing tests, review `src/app.py`/`requirements.txt`, Write files, Re-verify and rerun tests.
+  - **Why:** a diagnosis on IDEA-5132 told a non-technical user to contact developers, which is not an action they can take in the app.
+  - **What you now see:** diagnosis text always contains a concrete artefact and next step; deflections are never shown.
+  - **Migration/configuration:** none.
+  - **Verification:** unit tests for the gate/fallback and an integration test asserting the deflection is replaced; full suites and guardrails green.
+
+---
+
 ## v0.133.41 — 2026-12-19
 
 ### Features
