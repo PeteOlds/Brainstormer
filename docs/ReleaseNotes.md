@@ -25,6 +25,35 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.46 — 2026-12-20
+
+### Features
+
+- **REQ.144 — Reliable, queue-aware pipeline execution and complete builds.**
+  - **What changed:** the full pipeline is now a chain of per-step Celery tasks. `run_full_pipeline` is a lightweight coordinator (no aggregate 1800 s timer, no autoretry) that resolves the next missing artefact (Brief → Design → Build) and enqueues `run_pipeline_step` through `enqueue_generation` on the resolved role queue: Build runs on the serial `code` queue (or `opencode` when that provider is configured), Brief/Design stay on the fast `ollama` lane. Each step owns its skip-existing check, lifecycle transition, build-target resolution, linked child `PromptRun`, and result verification, then chains the next step or marks the parent SUCCESS. Failures mark the parent FAILED immediately with `"<STEP>: <child reason>"` and the child's error category; soft time limits become `"BUILD_CODE: timed out after 30 minutes"` (`timeout`), never a raw `SoftTimeLimitExceeded`. `PromptRun.mark_running()` keeps the original `started_at` on re-entry, so parent duration is wall-clock across all steps. Build completeness lint now also reports pyflakes `UndefinedName` findings (e.g. `src/app.py:3: undefined name 'secure_filename'`) and rejects manifests with no UI files when the current Design describes screens (typed `screen_specs` or non-API-only `screens` prose); UI already in the target repo satisfies the gate for incremental builds, and explicit API-only designs opt out. `render_design_contract` logs a non-blocking `design_contract_untyped` warning when a Design has screens/endpoint prose or user stories but no typed specs. Design: `docs/design/REQ.144-reliable-pipeline-and-complete-builds.md`.
+  - **Why:** log review of IDEA-9419/IDEA-3638 showed one fragile pipeline task whose aggregate timer and queue misrouting killed or stalled builds, raw exception names surfaced to users, re-runs reset the clock, and builds passed lint while referencing undefined names or omitting every screen the Design promised.
+  - **What you now see:** Activity shows each pipeline step on its real queue with honest per-step errors; a failed full run reads e.g. `BUILD_CODE: timed out after 30 minutes` instead of `SoftTimeLimitExceeded`; the parent run keeps its original start time and total duration; build previews with undefined names or missing screens are regenerated with the exact gap fed back instead of shipping broken apps.
+  - **Migration/configuration:** none — no schema change. `pyflakes>=3.0.0` is now a runtime dependency (`requirements.txt`); rebuild/reinstall the image. Restart web and all workers (including `-Q code` and `-Q opencode`) so the new `run_pipeline_step` task is registered.
+  - **Verification:** new unit/integration tests for step routing (`code`/`opencode`/`ollama`), failure wording and category copy, timeout mapping, start-time preservation, undefined-name lint, the UI gate (including API-only opt-outs and incremental repo UI), and the design-coverage warning; full pipeline still reaches a Build preview with linked child runs. Full suite green.
+
+### Bug fixes
+
+- **BUG.171 — Single import→package dependency map.**
+  - **What changed:** `build_dependencies.MODULE_TO_PACKAGE` is now the one canonical module→package map; `build_file_helpers._IMPORT_TO_PACKAGE` is an alias of it and `_ensure_requirements` uses it. Added mappings for `werkzeug`, `jinja2`, `alembic`, `fitz` (PyMuPDF), `docx`, `pptx`, `serial`, `usb`, `magic`, `exifread`, `pytesseract`, `matplotlib`, `scipy`. `repair_written_build` now also covers imports injected by its own repairs (the upload handler's `secure_filename`) in the same pass, so a second repair call is a true no-op.
+  - **Why:** preview auto-add and confirm-write requirements repair kept separate maps, so a package added at preview could be missed (or named differently) at write time, boot-failing apps for non-technical users. The shared map also exposed an ordering gap where Re-verify needed two passes to stabilise requirements.
+  - **What you now see:** imports like `fitz`/`docx`/`pytesseract`/`werkzeug` get the same correct requirements entry on every path, and Re-verify repairs settle in one pass.
+  - **Migration/configuration:** none; automatic.
+  - **Verification:** unit test asserts the alias identity, the new mappings, and that `_ensure_requirements` adds PyMuPDF/python-docx/pytesseract for those imports; existing repair idempotence tests (upload handler, late routes) pass with the shared map.
+
+- **BUG.172 — Placeholder lint only flags real stubs.**
+  - **What changed:** `PLACEHOLDER_RE` now matches only markers in comments (`#`, `//`, `/*`, `<!--`), lines that are themselves markers, `NotImplementedError`, and `# ...` bodies. HTML `placeholder=` attributes and prose mentioning placeholders no longer match. A shared `placeholder_offending_lines()` helper produces the `path:line: text` report used by lint messages, regeneration prompts and the `build_manifest_retrying` log.
+  - **Why:** complete builds with real forms (`<input placeholder="…">`) and documentation were rejected as stubs, wasting regeneration loops and failing otherwise good apps.
+  - **What you now see:** fewer false rejections; when a real stub is rejected, the lint message, retry prompt and worker log all name the same offending lines.
+  - **Migration/configuration:** none; automatic.
+  - **Verification:** unit tests cover HTML attributes/prose passing, comment/standalone/`NotImplementedError`/`# ...` stubs still rejected, and the shared helper over dicts and file objects; existing lint-retry integration tests still pass.
+
+---
+
 ## v0.133.45 — 2026-12-19
 
 ### Bug fixes

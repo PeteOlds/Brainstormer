@@ -6,6 +6,7 @@ way past a line cap or a placeholder stub.
 """
 
 import re
+from typing import Any
 
 MAX_LINES = 300
 # Data/config files can legitimately be long; source files cannot.
@@ -82,7 +83,7 @@ _API_ONLY_PHRASES = (
 )
 
 
-def _entry_field(entry, key: str) -> str:
+def _entry_field(entry: Any, key: str) -> str:
     if isinstance(entry, dict):
         return str(entry.get(key) or "")
     return str(getattr(entry, key, "") or "")

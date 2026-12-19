@@ -851,7 +851,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
 PIPELINE_STEPS = ("PRD_DOC", "DESIGN_DOC", "BUILD_CODE")
 
 
-def _has_current_result(idea_id, action_type: str) -> bool:
+def _has_current_result(idea_id: Any, action_type: str) -> bool:
     return (
         SecondaryActionResult.query.filter_by(
             idea_id=idea_id, action_type=action_type, is_current=True
@@ -860,7 +860,7 @@ def _has_current_result(idea_id, action_type: str) -> bool:
     )
 
 
-def _next_pipeline_step(idea_id) -> str | None:
+def _next_pipeline_step(idea_id: Any) -> str | None:
     """First artefact the idea still lacks, in pipeline order."""
     for step in PIPELINE_STEPS:
         if not _has_current_result(idea_id, step):
@@ -868,7 +868,9 @@ def _next_pipeline_step(idea_id) -> str | None:
     return None
 
 
-def _enqueue_pipeline_step(idea, step, parent_run_id, model_override=None):
+def _enqueue_pipeline_step(
+    idea: Any, step: str, parent_run_id: Any, model_override: str | None = None
+) -> Any:
     """Queue one pipeline step on its resolved role queue (REQ.144).
 
     BUILD_CODE resolves to the code role (serial ``code`` queue, or
@@ -890,7 +892,9 @@ def _enqueue_pipeline_step(idea, step, parent_run_id, model_override=None):
     )
 
 
-def _advance_pipeline(idea, parent_run_id, model_override=None):
+def _advance_pipeline(
+    idea: Any, parent_run_id: Any, model_override: str | None = None
+) -> None:
     """Enqueue the next missing step, or mark the parent SUCCESS."""
     from app.models import PromptRun
 
@@ -917,7 +921,7 @@ def _advance_pipeline(idea, parent_run_id, model_override=None):
 def run_full_pipeline(
     self,
     idea_id: str,
-    model_override: str = None,
+    model_override: str | None = None,
     run_id: str | None = None,
 ):
     """Run an idea from Spark all the way to a Build preview (admin only).
@@ -987,12 +991,12 @@ def run_full_pipeline(
     time_limit=SECONDARY_TIME_LIMIT,
 )
 def run_pipeline_step(
-    self,
+    self: Any,
     idea_id: str,
     step: str,
     parent_run_id: str | None = None,
-    model_override: str = None,
-):
+    model_override: str | None = None,
+) -> None:
     """Run one full-pipeline step, then chain the next (REQ.144).
 
     Owns the skip-existing check, the lifecycle transition, the linked

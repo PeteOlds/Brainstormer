@@ -138,4 +138,26 @@ def repair_written_build(build_root: str) -> Tuple[List[str], List[str]]:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
             written.append(entry["path"])
+
+    # BUG.171: repairs can inject new imports (the upload handler uses
+    # werkzeug's secure_filename), so cover them in the same pass —
+    # otherwise a second repair call would still rewrite requirements.
+    added_late = add_missing_import_packages(scoped)
+    if added_late:
+        for entry in scoped:
+            if not entry["path"].lower().endswith("requirements.txt"):
+                continue
+            content, pin_warnings = repair_requirements(entry["content"])
+            entry["content"] = content
+            warnings.extend(pin_warnings)
+            warnings.append(
+                f"{entry['path']}: added {', '.join(added_late)} "
+                "for imports used by the app."
+            )
+            if content != before.get(entry["path"]):
+                path = root / entry["path"]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+                if entry["path"] not in written:
+                    written.append(entry["path"])
     return warnings, written

@@ -1,6 +1,6 @@
 # REQ.144 — Reliable, queue-aware pipeline execution and complete builds
 
-Status: planned · Roadmap: Release Unassigned · Design: 2026-12-20
+Status: shipped (v0.133.46) · Roadmap: Release Unassigned · Design: 2026-12-20
 
 ## Context / problem
 
@@ -61,12 +61,12 @@ No schema or migration change: everything uses existing `PromptRun`,
 
 ## Acceptance criteria
 
-- [ ] PRD_DOC, DESIGN_DOC and BUILD_CODE each run as their own task on the resolved queue; a full run reaches a Build preview and records linked child runs.
-- [ ] A step failure marks the parent FAILED with `"<STEP>: <reason>"`, the child's category and no raw timeout exception name; no automatic retry loop.
-- [ ] A parent re-entering RUNNING keeps its original `started_at` and reports wall-clock duration.
-- [ ] Manifests with an undefined Python name or missing UI files (for a screen-design) are rejected with precise lint messages and retried; clean manifests and API-only designs still store previews.
-- [ ] A Design with no typed endpoint/screen coverage logs a non-blocking warning when rendered.
-- [ ] Unit/integration tests cover routing, failure wording, start-time preservation, pyflakes, UI gate, dependency map and placeholder matching; full suites green before merge.
+- [x] PRD_DOC, DESIGN_DOC and BUILD_CODE each run as their own task on the resolved queue; a full run reaches a Build preview and records linked child runs.
+- [x] A step failure marks the parent FAILED with `"<STEP>: <reason>"`, the child's category and no raw timeout exception name; no automatic retry loop.
+- [x] A parent re-entering RUNNING keeps its original `started_at` and reports wall-clock duration.
+- [x] Manifests with an undefined Python name or missing UI files (for a screen-design) are rejected with precise lint messages and retried; clean manifests and API-only designs still store previews.
+- [x] A Design with no typed endpoint/screen coverage logs a non-blocking warning when rendered.
+- [x] Unit/integration tests cover routing, failure wording, start-time preservation, pyflakes, UI gate, dependency map and placeholder matching; full suites green before merge.
 
 ## Alternatives & risks
 
@@ -88,6 +88,7 @@ No schema or migration change: everything uses existing `PromptRun`,
 - `app/models/prompt_run.py` — preserve `started_at`
 - `app/services/build_manifest_checks.py` — pyflakes, UI gate, BUG.172 placeholder helpers
 - `app/services/build_dependencies.py`, `app/services/build_file_helpers.py` — canonical map (BUG.171)
+- `app/services/build_repair.py` — cover repair-injected imports in the same pass (BUG.171)
 - `app/services/design_contract.py` — coverage warning
 - `requirements.txt` — `pyflakes` runtime dependency
 - tests under `tests/unit/`, `tests/tasks/`, `tests/integration/`
