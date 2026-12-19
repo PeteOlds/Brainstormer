@@ -88,3 +88,37 @@ def test_prompts_describe_the_typed_contract():
     for key in ("screen_specs", "entity_specs", "endpoint_specs"):
         assert key in design_prompt
     assert "### Design contract" in build_prompt
+
+
+def test_untyped_design_logs_coverage_warning():
+    """REQ.144: prose-only contracts are not enforceable (REQ.142); the
+    gap must be visible in the log without blocking the render."""
+    from structlog.testing import capture_logs
+
+    with capture_logs() as logs:
+        text = render_design_contract(LEGACY)
+    assert "Home list and idea detail." in text  # still renders
+    warnings = [e for e in logs if e.get("event") == "design_contract_untyped"]
+    assert len(warnings) == 1
+    assert warnings[0]["missing"] == ["screen_specs", "endpoint_specs"]
+    assert warnings[0]["log_level"] == "warning"
+
+
+def test_typed_design_does_not_warn():
+    from structlog.testing import capture_logs
+
+    with capture_logs() as logs:
+        render_design_contract(TYPED)
+    assert not [e for e in logs if e.get("event") == "design_contract_untyped"]
+
+
+def test_user_stories_without_specs_warn():
+    from structlog.testing import capture_logs
+
+    design = {**TYPED, "endpoint_specs": [], "user_stories": ["As a user I list ideas"]}
+    with capture_logs() as logs:
+        render_design_contract(design)
+    warnings = [e for e in logs if e.get("event") == "design_contract_untyped"]
+    assert len(warnings) == 1
+    assert warnings[0]["missing"] == ["endpoint_specs"]
+    assert warnings[0]["user_stories"] is True

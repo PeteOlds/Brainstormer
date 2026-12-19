@@ -182,3 +182,99 @@ def test_no_runnable_entry_point_is_a_problem():
     problems = check_manifest_files(files, require_agents_md=True)
     assert any("no runnable entry point" in p for p in problems)
     assert any("app.py/main.py/server.py" in p for p in problems)
+
+
+def test_undefined_name_is_rejected_with_line_number():
+    """REQ.144 live tail (IDEA-3638): secure_filename used, never imported."""
+    files = _files(
+        extra=[
+            {
+                "path": "src/app.py",
+                "content": (
+                    "from flask import Flask\n"
+                    "app = Flask(__name__)\n"
+                    "name = secure_filename('x')\n"
+                ),
+            }
+        ]
+    )
+    problems = check_manifest_files(files)
+    assert any("src/app.py:3: undefined name 'secure_filename'" in p for p in problems)
+
+
+def test_defined_names_and_imports_pass_pyflakes_check():
+    files = _files(
+        extra=[
+            {
+                "path": "src/app.py",
+                "content": (
+                    "from werkzeug.utils import secure_filename\n"
+                    "name = secure_filename('x')\n"
+                    "print(name)\n"
+                ),
+            }
+        ]
+    )
+    assert not any("undefined name" in p for p in check_manifest_files(files))
+
+
+def test_syntax_error_does_not_also_report_undefined_names():
+    files = _files(extra=[{"path": "broken.py", "content": "def f(:\n    pass\n"}])
+    problems = check_manifest_files(files)
+    assert any("syntax error" in p for p in problems)
+    assert not any("undefined name" in p for p in problems)
+
+
+SCREEN_DESIGN = {
+    "screen_specs": [{"name": "Home", "purpose": "List ideas"}],
+}
+
+
+def test_screen_design_without_ui_files_is_rejected():
+    problems = check_manifest_files(_files(), design=SCREEN_DESIGN)
+    assert any("no UI files" in p for p in problems)
+
+
+def test_screen_design_with_ui_files_passes():
+    for ui_path in (
+        "templates/index.html",
+        "src/App.jsx",
+        "frontend/app.tsx",
+        "static/style.css",
+        "web/pages/Home.vue",
+    ):
+        files = _files(extra=[{"path": ui_path, "content": "<h1>Hi</h1>\n"}])
+        problems = check_manifest_files(files, design=SCREEN_DESIGN)
+        assert not any("no UI files" in p for p in problems), ui_path
+
+
+def test_prose_screens_design_also_requires_ui():
+    design = {"screens": "Home list and idea detail with empty states."}
+    assert any(
+        "no UI files" in p for p in check_manifest_files(_files(), design=design)
+    )
+
+
+def test_api_only_design_opts_out_of_ui_gate():
+    for screens in (
+        "API only — no UI/screens; clients consume the JSON API.",
+        "Backend-only service, headless JSON endpoints.",
+        "No screens: a pure REST API.",
+    ):
+        design = {"screens": screens}
+        assert check_manifest_files(_files(), design=design) == [], screens
+    assert (
+        check_manifest_files(_files(), design={"screens": "x", "api_only": True}) == []
+    )
+    assert check_manifest_files(_files(), design={"screens": "x", "ui": False}) == []
+
+
+def test_existing_repo_ui_satisfies_the_gate_for_incremental_builds():
+    problems = check_manifest_files(_files(), design=SCREEN_DESIGN, existing_ui=True)
+    assert not any("no UI files" in p for p in problems)
+
+
+def test_no_design_means_no_ui_gate():
+    assert check_manifest_files(_files()) == []
+    assert check_manifest_files(_files(), design=None) == []
+    assert check_manifest_files(_files(), design={"screens": ""}) == []

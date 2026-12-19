@@ -8,6 +8,10 @@ BUILD_CODE supporting material.
 
 from typing import Any
 
+import structlog
+
+logger = structlog.get_logger()
+
 DEFAULT_MAX_CHARS = 6000
 
 
@@ -96,6 +100,27 @@ def render_design_contract(
     build_notes = str(result_data.get("build_notes") or "").strip()
     if build_notes:
         sections.append("Build notes:\n" + build_notes)
+
+    # REQ.144: a Design that describes screens/endpoints (or carries user
+    # stories) but has no typed specs cannot be contract-enforced at build
+    # time (REQ.142). Surface the gap in the log; never block the render.
+    if not screen_specs or not endpoint_specs:
+        screens_prose = bool(str(result_data.get("screens") or "").strip())
+        api_prose = bool(str(result_data.get("api_contracts") or "").strip())
+        has_stories = bool(result_data.get("user_stories"))
+        if screens_prose or api_prose or has_stories:
+            missing = []
+            if not screen_specs:
+                missing.append("screen_specs")
+            if not endpoint_specs:
+                missing.append("endpoint_specs")
+            logger.warning(
+                "design_contract_untyped",
+                missing=missing,
+                screens_prose=screens_prose,
+                api_prose=api_prose,
+                user_stories=has_stories,
+            )
 
     questions = result_data.get("open_questions")
     if isinstance(questions, list) and questions:

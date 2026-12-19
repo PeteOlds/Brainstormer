@@ -605,11 +605,21 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
         and str(f.get("path") or "").endswith(".py")
         and not str(f.get("path") or "").endswith("__init__.py")
     }
+    # REQ.144: the confirm-write applies the same completeness lint as the
+    # preview. UI already on disk (merged context) satisfies the UI gate
+    # for incremental manifests.
+    from app.services.build_manifest_checks import manifest_has_ui
+
+    design_row = SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type="DESIGN_DOC", is_current=True
+    ).first()
     try:
         ensure_manifest_files(
             manifest_files,
             require_agents_md=True,
             existing_modules=existing_modules,
+            design=design_row.result_data if design_row is not None else None,
+            existing_ui=manifest_has_ui(context),
         )
     except BuildManifestError as exc:
         _record_failure(run_id, f"Build rejected: {exc}")
@@ -1866,9 +1876,22 @@ def run_secondary_action(
                         ),
                     )
                 ]
+                # REQ.144: completeness lint sees the current Design (UI
+                # gate) and any UI the repo already provides (incremental
+                # builds need not restate existing screens).
+                from app.services.build_manifest_checks import manifest_has_ui
+                from app.services.build_service import existing_repo_files
+
+                repo_ui = (
+                    manifest_has_ui(existing_repo_files(str(build_root)))
+                    if build_root is not None
+                    else False
+                )
                 ensure_manifest_files(
                     [f.model_dump() for f in draft.files],
                     require_agents_md=True,
+                    design=design.result_data if design is not None else None,
+                    existing_ui=repo_ui,
                 )
                 # REQ.142: the Design contract is enforceable, not advisory.
                 from app.services.build_contract import (
