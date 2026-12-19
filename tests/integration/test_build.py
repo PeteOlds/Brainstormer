@@ -2244,3 +2244,47 @@ def test_build_repair_prompt_uses_test_failure_context(celery_app, tmp_path):
         assert "PREVIOUS BUILD FAILED TESTS" in prompt
         assert "POST /upload -> 400" in prompt
         assert "do not rewrite the generated tests" in prompt
+
+
+def test_build_prompt_includes_user_comment_requirements(celery_app, tmp_path):
+    """REQ.140: non-ignored comments are explicit build requirements."""
+    from app.models import Comment
+    from app.tasks.ollama_tasks import run_secondary_action
+
+    celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+    with celery_app.app_context():
+        inst = make_instance(284, "Sticky")
+        idea = seed_idea(db, inst.id, email="sticky@t.test", status="SHIP")
+        seed_design(idea)
+        target = seed_target(inst.id, path=str(tmp_path))
+        from app.models import User, UserRole
+
+        commenter = User(email="sticky-comment@t.test", role=UserRole.USER)
+        commenter.set_password("password123")
+        db.session.add(commenter)
+        db.session.flush()
+        db.session.add(
+            Comment(
+                idea_id=idea.id,
+                instance_id=inst.id,
+                user_id=commenter.id,
+                body="Use the styles shown on https://ui.shadcn.com/",
+                scope="idea",
+            )
+        )
+        db.session.commit()
+        idea_id, target_id = str(idea.id), str(target.id)
+
+    with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+        client = MagicMock()
+        mock_cls.return_value = client
+        client.generate_sync.return_value = {"response": json.dumps(MANIFEST)}
+        with celery_app.app_context():
+            run_secondary_action(
+                idea_id,
+                "BUILD_CODE",
+                extra_context={"target_id": target_id},
+            )
+        prompt = client.generate_sync.call_args.kwargs["prompt"]
+        assert "USER REQUIREMENTS (from comments" in prompt
+        assert "ui.shadcn.com" in prompt

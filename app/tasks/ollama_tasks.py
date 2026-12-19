@@ -1451,6 +1451,31 @@ def run_secondary_action(
                         chars=len(contract),
                     )
 
+        # REQ.140: user comments are requirements, not decoration. They
+        # already appear in build_idea_context; an explicit block makes
+        # them harder for a small model to skip on code/document runs.
+        requirement_block = ""
+        if action_type in ("PRD_DOC", "DESIGN_DOC", "BUILD_CODE"):
+            from app.models import Comment
+
+            requirements = [
+                str(c.body or "").strip()
+                for c in Comment.query.filter_by(
+                    idea_id=idea.id,
+                    is_deleted=False,
+                    is_ignored=False,
+                    scope="idea",
+                )
+                .order_by(Comment.created_at.asc())
+                .all()
+                if str(c.body or "").strip()
+            ]
+            if requirements:
+                requirement_block = (
+                    "\n\n### USER REQUIREMENTS (from comments — address every one, "
+                    "keep what already works):\n"
+                    + "\n".join(f"- {r[:600]}" for r in requirements[:20])
+                )
         user_prompt = prompt_template.render(
             ORIGINAL_IDEA_CONTENT=idea.raw_content,
             SUPPORTING_MATERIAL=supporting_material,
@@ -1460,6 +1485,8 @@ def run_secondary_action(
                 else ""
             ),
         )
+        if requirement_block:
+            user_prompt += requirement_block
         # Rerun answers (PRD_DOC open questions): appended verbatim so the
         # model regenerates with the human's input. Ignored if empty.
         answers = (extra_context or {}).get("answers") or []

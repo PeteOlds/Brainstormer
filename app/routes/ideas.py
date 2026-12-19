@@ -3206,6 +3206,17 @@ def repair_idea_tests(user, idea_id):
     )
     if not failed:
         return api_error("No failed tests to repair.", status_code=400)
+    # REQ.140: stop the repair loop after three attempts. Further tries
+    # rarely change the generated code and cost the user hours.
+    from app.models import PromptRun as _Run
+
+    attempts = _Run.query.filter_by(idea_id=idea.id, triggered_by="test-repair").count()
+    if attempts >= 3:
+        return api_error(
+            "Three repair attempts have already been tried for this idea. "
+            "Review the Build tab and tests manually before trying again.",
+            status_code=409,
+        )
     row = SecondaryActionResult.query.filter_by(
         idea_id=idea.id, action_type="BUILD_CODE", is_current=True
     ).first()
