@@ -56,6 +56,7 @@ Enum values (`ideastatus`, `actiontype`) need `ALTER TYPE ... ADD VALUE` via psq
 - Ollama is at `127.0.0.1:11434`; embedding models use `/api/embeddings` only.
 - OpenCode runs on a dedicated serial `opencode` queue. Declare it in `task_queues` and start its worker with `-Q opencode`. Use `enqueue_generation()`, never `.delay()` directly for possibly-OpenCode runs.
 - REQ.134: the `code` model role (builds/repairs) runs on the provider-agnostic serial `code` queue; the `ollama` queue is the fast lane for analysis/chat/utility. Start `brainstormer-worker-code` with `-Q code`, and pass `queue=route.queue` to `enqueue_generation()` so code work never blocks chat/analysis.
+- REQ.144: the full pipeline is a chain of `run_pipeline_step` tasks (one per artefact, routed like any generation); `run_full_pipeline` is only a coordinator. Steps do not autoretry; a failure marks the parent FAILED with `<STEP>: <reason>` and the child's category. Build lint includes pyflakes undefined-name checks and a UI-file gate for screen designs (explicit API-only designs opt out; repo UI counts for incremental builds).
 - OpenCode auth: CLI reads `OPENCODE_PASSWORD`/`OPENCODE_SERVER_PASSWORD`; password is in `~/.config/opencode/service.json` on the server host.
 - Workers run as uid 1000. Generated files must stay user-owned.
 - Build roots and `/builds` must be bind-mounted into web and workers.

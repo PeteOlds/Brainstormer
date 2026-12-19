@@ -70,7 +70,11 @@ class PromptRun(db.Model):
 
     def mark_running(self):
         self.status = PromptRunStatus.RUNNING
-        self.started_at = datetime.now(timezone.utc)
+        # REQ.144: a re-entered run (e.g. a full-pipeline parent) keeps its
+        # original start time so duration_seconds reports wall-clock time
+        # across every step, not just the last task invocation.
+        if self.started_at is None:
+            self.started_at = datetime.now(timezone.utc)
 
     def mark_success(self, idea_id=None):
         now = datetime.now(timezone.utc)

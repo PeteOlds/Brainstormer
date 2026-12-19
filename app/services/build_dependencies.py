@@ -112,6 +112,21 @@ MODULE_TO_PACKAGE = {
     "sqlalchemy": "SQLAlchemy",
     "gunicorn": "gunicorn",
     "corsheaders": "django-cors-headers",
+    # BUG.171: shared canonical import->package map. Preview auto-add and
+    # confirm-write requirements repair must agree on these.
+    "werkzeug": "werkzeug",
+    "jinja2": "Jinja2",
+    "alembic": "alembic",
+    "fitz": "PyMuPDF",
+    "docx": "python-docx",
+    "pptx": "python-pptx",
+    "serial": "pyserial",
+    "usb": "pyusb",
+    "magic": "python-magic",
+    "exifread": "exifread",
+    "pytesseract": "pytesseract",
+    "matplotlib": "matplotlib",
+    "scipy": "scipy",
 }
 
 

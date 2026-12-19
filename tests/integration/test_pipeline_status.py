@@ -162,11 +162,15 @@ def test_pipeline_status_reports_current_phase(app, admin_client):
     assert data["idea_runs"][0]["phase"] == "Brief"
 
 
-def test_full_pipeline_creates_linked_child_runs(celery_app):
+def test_full_pipeline_creates_linked_child_runs(celery_app, tmp_path):
     from app.tasks.ollama_tasks import run_full_pipeline
+    from tests.integration.test_build import make_instance
 
+    celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
     with celery_app.app_context():
+        inst = make_instance(96, "PSChild")
         idea = _idea()
+        idea.instance_id = inst.id
         run = PromptRun(
             idea_id=idea.id,
             action_type="FULL_PIPELINE",
@@ -257,11 +261,15 @@ def test_pipeline_status_reports_active_step_and_steps(app, admin_client):
     assert "No build repo matched" in row["steps"][0]["error"]
 
 
-def test_full_pipeline_task_marks_its_tracking_run_complete(celery_app):
+def test_full_pipeline_task_marks_its_tracking_run_complete(celery_app, tmp_path):
     from app.tasks.ollama_tasks import run_full_pipeline
+    from tests.integration.test_build import make_instance
 
+    celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
     with celery_app.app_context():
+        inst = make_instance(97, "PSDone")
         idea = _idea()
+        idea.instance_id = inst.id
         run = PromptRun(
             idea_id=idea.id,
             action_type="FULL_PIPELINE",

@@ -55,6 +55,10 @@ BUILD = {
     "files": [
         {"path": "src/app.py", "content": "print('hello')\n"},
         {
+            "path": "templates/index.html",
+            "content": "<h1>Notes</h1>\n<p>The main screen with the fixed control.</p>\n",
+        },
+        {
             "path": "tests/test_app.py",
             "content": "def test_x():\n    assert True\n",
         },
@@ -106,6 +110,10 @@ class FakeOllama:
                 **BUILD,
                 "files": [
                     {"path": "src/app.py", "content": content},
+                    {
+                        "path": "templates/index.html",
+                        "content": "<h1>Notes</h1>\n<p>The main screen.</p>\n",
+                    },
                     {
                         "path": "tests/test_app.py",
                         "content": "def test_x():\n    assert True\n",

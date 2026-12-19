@@ -8,38 +8,10 @@ import ast
 import re
 import sys
 
-_IMPORT_TO_PACKAGE = {
-    "PIL": "Pillow",
-    "cv2": "opencv-python",
-    "bs4": "beautifulsoup4",
-    "sklearn": "scikit-learn",
-    "yaml": "PyYAML",
-    "dotenv": "python-dotenv",
-    "jwt": "PyJWT",
-    "fitz": "PyMuPDF",
-    "docx": "python-docx",
-    "pptx": "python-pptx",
-    "serial": "pyserial",
-    "usb": "pyusb",
-    "magic": "python-magic",
-    "dateutil": "python-dateutil",
-    "exifread": "exifread",
-    "pytesseract": "pytesseract",
-    "flask": "Flask",
-    "werkzeug": "werkzeug",
-    "jinja2": "Jinja2",
-    "sqlalchemy": "SQLAlchemy",
-    "alembic": "alembic",
-    "celery": "celery",
-    "redis": "redis",
-    "requests": "requests",
-    "httpx": "httpx",
-    "numpy": "numpy",
-    "pandas": "pandas",
-    "matplotlib": "matplotlib",
-    "scipy": "scipy",
-    "bs4": "beautifulsoup4",
-}
+from app.services.build_dependencies import MODULE_TO_PACKAGE
+
+# Backwards-compatible alias; the canonical map lives in build_dependencies.
+_IMPORT_TO_PACKAGE = MODULE_TO_PACKAGE
 
 
 def _merge_files(base: list, overlay: list) -> list:
@@ -416,7 +388,7 @@ def _ensure_requirements(files: list) -> list[str]:
 
     missing = []
     for mod in sorted(third_party):
-        pkg = _IMPORT_TO_PACKAGE.get(mod, mod)
+        pkg = MODULE_TO_PACKAGE.get(mod, mod)
         if pkg.lower() not in existing and mod.lower() not in existing:
             missing.append(pkg)
 

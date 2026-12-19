@@ -93,7 +93,9 @@ def seed_design(idea, version=1, current=True):
         provider_used="ollama",
         result_data={
             "architecture": "x" * 30,
-            "screens": "y" * 30,
+            # REQ.144: the shared MANIFEST has no UI files, so the fixture
+            # design explicitly opts out of screens (API-only product).
+            "screens": "API only - no UI/screens; clients consume the JSON API.",
             "data_model": "z" * 30,
             "api_contracts": "w" * 30,
             "build_notes": "v" * 30,
@@ -463,6 +465,210 @@ class TestBuildTask:
             assert "rejected by deterministic checks" in prompts_seen[1]
             db.session.expire_all()
             assert db.session.get(PromptRun, rid).status.value == "SUCCESS"
+
+    def test_preview_retries_undefined_name(self, celery_app, tmp_path):
+        """REQ.144 (IDEA-3638): an undefined name is a lint problem with
+        the exact file/line fed back into the regeneration prompt."""
+        celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+        with celery_app.app_context():
+            inst = make_instance(105, "BUN")
+            idea = seed_idea(db, inst.id, email="bun@t.test")
+            seed_design(idea)
+            target = seed_target(inst.id, path=str(tmp_path))
+            tid, idea_id = target.id, idea.id
+            run = PromptRun(
+                prompt_config_id=None,
+                action_type="BUILD_CODE",
+                idea_id=idea.id,
+                triggered_by="manual",
+            )
+            db.session.add(run)
+            db.session.commit()
+            rid = run.id
+
+            bad = {
+                "summary": MANIFEST["summary"],
+                "files": [
+                    {
+                        "path": "src/app.py",
+                        "content": (
+                            "from flask import Flask\n"
+                            "app = Flask(__name__)\n"
+                            "name = secure_filename('x')\n"
+                        ),
+                    },
+                    MANIFEST["files"][1],
+                ],
+            }
+            prompts_seen = []
+
+            def fake_generate(**kwargs):
+                prompts_seen.append(kwargs.get("prompt") or "")
+                payload = bad if len(prompts_seen) == 1 else MANIFEST
+                return {"response": json.dumps(payload)}
+
+            from app.tasks.ollama_tasks import run_secondary_action
+
+            with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+                mock_cls.return_value.generate_sync.side_effect = fake_generate
+                run_secondary_action(
+                    str(idea_id),
+                    "BUILD_CODE",
+                    extra_context={"target_id": str(tid), "build_stage": 1},
+                    run_id=str(rid),
+                )
+            assert len(prompts_seen) == 2
+            assert "undefined name 'secure_filename'" in prompts_seen[1]
+            assert "src/app.py:3" in prompts_seen[1]
+            row = SecondaryActionResult.query.filter_by(
+                idea_id=idea_id, action_type="BUILD_CODE"
+            ).one()
+            assert row.is_current is True
+            db.session.expire_all()
+            assert db.session.get(PromptRun, rid).status.value == "SUCCESS"
+
+    def test_preview_retries_missing_ui_for_screen_design(self, celery_app, tmp_path):
+        """REQ.144: a Design with screens must produce UI files; the gap
+        is fed back and a manifest with a template passes."""
+        celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+        with celery_app.app_context():
+            inst = make_instance(106, "BUI")
+            idea = seed_idea(db, inst.id, email="bui@t.test")
+            db.session.add(
+                SecondaryActionResult(
+                    idea_id=idea.id,
+                    action_type="DESIGN_DOC",
+                    model_used="test",
+                    provider_used="ollama",
+                    result_data={
+                        "architecture": "x" * 30,
+                        "screens": "Home list and detail.",
+                        "data_model": "z" * 30,
+                        "api_contracts": "w" * 30,
+                        "build_notes": "v" * 30,
+                        "open_questions": [],
+                        "screen_specs": [{"name": "Home", "purpose": "List ideas"}],
+                    },
+                    version=1,
+                    is_current=True,
+                    instance_id=idea.instance_id,
+                )
+            )
+            target = seed_target(inst.id, path=str(tmp_path))
+            tid, idea_id = target.id, idea.id
+            run = PromptRun(
+                prompt_config_id=None,
+                action_type="BUILD_CODE",
+                idea_id=idea.id,
+                triggered_by="manual",
+            )
+            db.session.add(run)
+            db.session.commit()
+            rid = run.id
+
+            with_ui = {
+                **MANIFEST,
+                "files": [
+                    *MANIFEST["files"],
+                    {
+                        "path": "templates/index.html",
+                        "content": "<h1>Ideas</h1>\n",
+                    },
+                ],
+            }
+            prompts_seen = []
+
+            def fake_generate(**kwargs):
+                prompts_seen.append(kwargs.get("prompt") or "")
+                payload = MANIFEST if len(prompts_seen) == 1 else with_ui
+                return {"response": json.dumps(payload)}
+
+            from app.tasks.ollama_tasks import run_secondary_action
+
+            with patch("app.tasks.ollama_tasks.OllamaClient") as mock_cls:
+                mock_cls.return_value.generate_sync.side_effect = fake_generate
+                run_secondary_action(
+                    str(idea_id),
+                    "BUILD_CODE",
+                    extra_context={"target_id": str(tid), "build_stage": 1},
+                    run_id=str(rid),
+                )
+            assert len(prompts_seen) == 2
+            assert "no UI files" in prompts_seen[1]
+            row = SecondaryActionResult.query.filter_by(
+                idea_id=idea_id, action_type="BUILD_CODE"
+            ).one()
+            paths = [f["path"] for f in row.result_data["files"]]
+            assert "templates/index.html" in paths
+            db.session.expire_all()
+            assert db.session.get(PromptRun, rid).status.value == "SUCCESS"
+
+    def test_confirm_rejects_missing_ui_for_screen_design(self, celery_app, tmp_path):
+        """REQ.144: confirm-write applies the same completeness lint, so a
+        legacy screen-design preview with no UI cannot be written."""
+        celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+        with celery_app.app_context():
+            inst = make_instance(107, "BCUI")
+            idea = seed_idea(db, inst.id, email="bcui@t.test")
+            db.session.add(
+                SecondaryActionResult(
+                    idea_id=idea.id,
+                    action_type="DESIGN_DOC",
+                    model_used="test",
+                    provider_used="ollama",
+                    result_data={
+                        "architecture": "x" * 30,
+                        "screens": "Home list and detail.",
+                        "data_model": "z" * 30,
+                        "api_contracts": "w" * 30,
+                        "build_notes": "v" * 30,
+                        "open_questions": [],
+                        "screen_specs": [{"name": "Home", "purpose": "List ideas"}],
+                    },
+                    version=1,
+                    is_current=True,
+                    instance_id=idea.instance_id,
+                )
+            )
+            target = seed_target(inst.id, path=str(tmp_path))
+            tid, idea_id = target.id, idea.id
+            db.session.add(
+                SecondaryActionResult(
+                    idea_id=idea.id,
+                    action_type="BUILD_CODE",
+                    model_used="test",
+                    provider_used="ollama",
+                    result_data={**MANIFEST, "written": False},
+                    version=1,
+                    is_current=True,
+                    target_id=str(tid),
+                    target_name=target.name,
+                    instance_id=idea.instance_id,
+                )
+            )
+            run = PromptRun(
+                prompt_config_id=None,
+                action_type="BUILD_CODE",
+                idea_id=idea.id,
+                triggered_by="manual",
+            )
+            db.session.add(run)
+            db.session.commit()
+            rid = run.id
+
+            from app.tasks.ollama_tasks import run_secondary_action
+
+            run_secondary_action(
+                str(idea_id),
+                "BUILD_CODE",
+                extra_context={"target_id": str(tid), "confirm_build": True},
+                run_id=str(rid),
+            )
+            db.session.expire_all()
+            failed = db.session.get(PromptRun, rid)
+            assert failed.status.value == "FAILED"
+            assert "no UI files" in (failed.error or "")
+            assert not (tmp_path / "src" / "app.py").exists()
 
     def test_preview_auto_adds_missing_import_requirement(self, celery_app, tmp_path):
         """BUG.115 slice 1: flask_cors imported but not in requirements —

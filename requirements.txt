@@ -28,3 +28,4 @@ pgvector>=0.2.0
 litellm>=1.103.0
 psycopg>=2.9
 Pillow>=10.0
+pyflakes>=3.0.0
