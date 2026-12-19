@@ -158,3 +158,36 @@ def test_managed_app_diagnose_uses_120s_timeout_and_stage_model(app, client, tmp
     assert fallback_calls["timeout"] == 120.0
     assert fallback_calls["model"] == captured["model"]
     assert "missing dependency" in res.get_json()["data"]["diagnosis"]
+
+
+def test_tests_diagnose_rejects_developer_deflection(app, client):
+    """BUG.170: a vague diagnosis is replaced with UI-actionable steps."""
+    from app.models import IdeaTest, TestStatus
+
+    iid, idea_id, headers = _idea(app, client, 121, "diag-deflect@t.test")
+    with app.app_context():
+        db.session.add(
+            IdeaTest(
+                idea_id=idea_id,
+                instance_id=iid,
+                name="POST /upload returns a valid response",
+                test_type="INTEGRATION",
+                status=TestStatus.FAILED,
+                last_run_output="POST /upload -> 400 (expected 2xx)",
+            )
+        )
+        db.session.commit()
+
+    deflection = (
+        "It appears your application is having trouble with a specific part "
+        "of its functionality. To fix this, you'll need to contact the "
+        "developers and ask them to investigate the image analysis code."
+    )
+    with patch("app.services.diagnosis.diagnose_with_ollama", return_value=deflection):
+        res = client.post(f"/api/v1/ideas/{idea_id}/tests/diagnose", headers=headers)
+    assert res.status_code == 200, res.get_json()
+    data = res.get_json()["data"]
+    assert data["source"] == "fallback"
+    assert "contact the developers" not in data["diagnosis"].lower()
+    assert "Fix failing tests" in data["diagnosis"]
+    assert "POST /upload -> 400" in data["diagnosis"]

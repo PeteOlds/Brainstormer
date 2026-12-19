@@ -51,3 +51,24 @@ def test_two_timeouts_become_friendly_chat_error(app, admin_user, admin_prompt):
                 chat_svc.chat_turn(idea, admin, "hello")
         assert generate.call_count == 2
         assert "did not respond" in str(exc.value)
+
+
+def test_stream_resolves_route_on_detached_idea(app, admin_user, admin_prompt):
+    """BUG.169: SSE generators run after session teardown."""
+    with app.app_context():
+        admin, idea = _idea()
+        # Simulate the route's eager load: refresh scalars and load the
+        # relationship before the session is torn down.
+        db.session.refresh(idea)
+        _ = idea.prompt_config
+        db.session.expunge(idea)
+        with patch.object(
+            chat_svc,
+            "generate_for_prompt_stream",
+            return_value=iter(["Hello", " there"]),
+        ) as stream:
+            events = list(chat_svc.chat_turn_stream(idea, admin, "hello"))
+        assert stream.called
+        deltas = [e["text"] for e in events if e["type"] == "delta"]
+        assert deltas == ["Hello", " there"]
+        assert events[-1]["type"] == "done"

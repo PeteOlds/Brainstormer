@@ -2458,11 +2458,23 @@ def chat_with_idea_stream(user, idea_id):
     """SSE chat turn; falls back to one event for hosted providers."""
     import json as _json
 
+    # BUG.169: the SSE generator runs after Flask tears down the request
+    # session. Eager-load prompt_config now so REQ.134's resolve_model()
+    # does not lazy-load a detached Idea inside the stream.
+    from sqlalchemy.orm import selectinload
+
     from app.models import EntitlementError
     from app.services.chat import ChatError, chat_turn_stream
     from app.services.llm_backends import BudgetExhausted
 
-    idea = Idea.query.get_or_404(idea_id)
+    idea = (
+        db.session.query(Idea)
+        .options(selectinload(Idea.prompt_config))
+        .filter(Idea.id == idea_id)
+        .first()
+    )
+    if idea is None:
+        return api_error("Not found.", status_code=404)
     denied = check_access(idea)
     if denied is not None:
         return denied
@@ -3113,6 +3125,9 @@ def diagnose_idea_tests(user, idea_id):
         .all()
     )
     failed_names = [r.name for r in failed]
+    failed_details = [
+        f"{r.name}: {str(r.last_run_output or 'no output')[:160]}" for r in failed
+    ]
     log_text = _idea_app_log_tail(idea)
 
     try:
@@ -3120,7 +3135,11 @@ def diagnose_idea_tests(user, idea_id):
             FAILED_TESTS=", ".join(str(n) for n in failed_names) or "none",
             LOG_TAIL=log_text or "n/a",
         )
-        from app.services.diagnosis import diagnose_with_ollama
+        from app.services.diagnosis import (
+            actionable_fallback,
+            diagnose_with_ollama,
+            is_actionable_diagnosis,
+        )
 
         # BUG.112/REQ.134: utility role model + chat-sized timeout, not the
         # hardcoded default at 60s.
@@ -3146,7 +3165,24 @@ def diagnose_idea_tests(user, idea_id):
     except Exception as exc:
         # Diagnosis is advisory: a failure here must never become a 500.
         return api_ok({"diagnosis": f"Diagnosis failed: {exc}"})
-    return api_ok({"diagnosis": diagnosis})
+    source = "model"
+    if not is_actionable_diagnosis(diagnosis):
+        # BUG.170: one focused retry, then a deterministic UI-actionable
+        # answer. Never show a "contact the developers" deflection.
+        strict_prompt = (
+            prompt + "\n\nName the exact file, function or endpoint to change and "
+            "the concrete edit. Do not tell the user to contact developers."
+        )
+        try:
+            retried = diagnose_with_ollama(strict_prompt, model=model, timeout=120.0)
+        except Exception:
+            retried = ""
+        if is_actionable_diagnosis(retried):
+            diagnosis = retried
+        else:
+            diagnosis = actionable_fallback(failed_details)
+            source = "fallback"
+    return api_ok({"diagnosis": diagnosis, "source": source})
 
 
 @bp.route("/ideas/<uuid:idea_id>/tests/repair", methods=["POST"])
