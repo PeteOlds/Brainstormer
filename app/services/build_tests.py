@@ -155,17 +155,25 @@ _ENDPOINT_RE = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE)\s+(/\S+)", re.I)
 
 def _normalise_path(path: str) -> str:
     """Collapse route parameters so /analyze/<id> matches /analyze/1."""
+    path = str(path or "").split("?", 1)[0].split("#", 1)[0]
     path = re.sub(r"<[^>]+>", "*", path)
     path = re.sub(r"\{[^}]+\}", "*", path)
     path = re.sub(r"/\d+(?=/|$)", "/*", path)
-    return path.rstrip("/") or "/"
+    path = path.rstrip("/.,;:'`") or "/"
+    return path if path.startswith("/") else "/" + path
 
 
 def _model_check_has_route(spec: Any, routes: list[tuple[str, str]]) -> bool:
-    """REQ.140: keep model checks only for endpoints the build defines."""
+    """REQ.140: keep model checks only for endpoints the build defines.
+
+    REQ.142: contract-derived checks are requirements, not suggestions, and
+    must survive even when the route is missing (the build gate handles that).
+    """
     if hasattr(spec, "model_dump"):
         spec = spec.model_dump()
     if not isinstance(spec, dict):
+        return True
+    if spec.get("contract"):
         return True
     blob = f"{spec.get('name') or ''} {spec.get('description') or ''}"
     match = _ENDPOINT_RE.search(blob)
@@ -181,6 +189,7 @@ def derive_build_tests(
     runtime: dict | None = None,
     model_tests: list | None = None,
     runbook: dict | None = None,
+    contract: list | None = None,
 ) -> list[dict]:
     """Build the checklist for a written manifest.
 
@@ -215,6 +224,12 @@ def derive_build_tests(
 
     if started:
         add(_ui_test(runtime, runbook, has_ui))
+
+    # REQ.142: contract checks come from the Design doc, not model prose.
+    from app.services.build_contract import contract_test_specs
+
+    for spec in contract_test_specs(contract or []):
+        add(spec)
 
     routes = _routes(files)
 

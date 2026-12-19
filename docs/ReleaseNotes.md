@@ -25,6 +25,23 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.44 — 2026-12-19
+
+### Features
+
+- **REQ.142 — Contract-first builds.**
+  - **What changed:** added `app/services/build_contract.py`. The current Design document's typed `endpoint_specs` define required routes; BUILD_CODE now rejects a manifest that omits any contracted route, retries with the exact violation, and fails after the existing retry budget — so no preview and no **Write files** button for a contract-breaking build. `derive_build_tests()` accepts a `contract` argument and seeds contract checks marked `contract=True`, which REQ.140's missing-route filter never drops. Design: `docs/design/REQ.142-contract-first-builds.md`.
+  - **Why:** IDEA-5132 passed weaker checks while missing `/analyze` and `/metadata`; dropping those checks (REQ.140) hid the gap instead of fixing it. A generated app must implement what the Design contract promises before it can be written.
+  - **What you now see:** a build that omits a contracted endpoint is rejected with the missing route named; the Tests tab includes contract-derived checks that stay visible until the app actually implements them.
+  - **Migration/configuration:** none; no schema change. Restart workers and rebuild the web bundle on deploy. Designs with typed `endpoint_specs` get enforcement immediately; legacy `api_contracts` prose remains prompt context only, to avoid false rejections.
+  - **Verification:** unit tests for extraction, violation naming and contract check marking; derivation test proving contract checks survive filtering; integration test proving a missing contracted route blocks the preview; full Python/Flutter suites and guardrails before merge.
+
+### Testing notes
+
+- **IDEA-5132 is recorded as a failed experiment.** Repeated model-driven repairs did not produce a working image-analysis app (`POST /upload` 400; `/metadata` and `/analyze` 404). It is retained as evidence for BUG.115/REQ.140/REQ.142 rather than being retried further. No destructive change was made to its data.
+
+---
+
 ## v0.133.43 — 2026-12-19
 
 ### Features
