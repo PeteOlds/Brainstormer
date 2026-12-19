@@ -92,6 +92,28 @@ def classify_failure(message: str, log_tail: str = "") -> Dict[str, object]:
             ],
             "suggested_requirements": None,
         }
+    if (
+        "can't render element of type" in text
+        or "can't render element" in text
+        or ("compileerror" in text and "array" in text)
+        or ("compileerror" in text and "uuid" in text)
+    ):
+        # BUG.167: a generated model used PostgreSQL-only column types
+        # (ARRAY/UUID/JSONB) but written builds run on SQLite by default.
+        return {
+            "failure_kind": "sqlite_type",
+            "cause": (
+                "The generated model declares PostgreSQL-only column "
+                "types such as ARRAY or UUID. The app uses SQLite by "
+                "default, so SQLAlchemy cannot compile CREATE TABLE and "
+                "the app exits at boot."
+            ),
+            "next_steps": [
+                "Apply the queued SQLite type repair preview.",
+                "Confirm-write it, press Start, then Re-verify.",
+            ],
+            "suggested_requirements": None,
+        }
     if "modulenotfounderror" in text or "no module named" in text:
         return {
             "failure_kind": "missing_module",

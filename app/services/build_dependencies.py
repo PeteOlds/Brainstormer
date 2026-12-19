@@ -494,6 +494,38 @@ def repair_init_db_call(files: list) -> List[str]:
 _ROW_METHODS = {"keys", "count", "index"}
 
 
+def repair_sqlite_column_types(files: list) -> List[str]:
+    """BUG.167: replace PostgreSQL-only column types for SQLite apps.
+
+    Generated models sometimes use ``db.ARRAY`` / ``db.UUID`` / ``JSONB``
+    even though Brainstormer runs written builds on SQLite by default
+    (BUG.116). ``db.create_all()`` then dies at boot with a CompileError.
+    Rewrite those declarations to SQLite-compatible JSON/String columns.
+    """
+    warnings: List[str] = []
+    array_re = re.compile(
+        r"\b(?:db|sa|sqlalchemy)?\.?ARRAY\s*\(\s*"
+        r"(?:db\.)?[A-Za-z_][\w.]*(?:\([^)]*\))?\s*\)"
+    )
+    uuid_re = re.compile(r"\b(?:db|sa|sqlalchemy)?\.?UUID\s*\([^)]*\)")
+    jsonb_re = re.compile(r"\b(?:db|postgresql|sa)\.JSONB\b")
+    for entry in files or []:
+        path = _file_field(entry, "path")
+        if not path.endswith(".py"):
+            continue
+        content = _file_field(entry, "content")
+        updated = array_re.sub("db.JSON", content)
+        updated = uuid_re.sub("db.String(36)", updated)
+        updated = jsonb_re.sub("db.JSON", updated)
+        if updated != content:
+            _set_content(entry, updated)
+            warnings.append(
+                f"{path}: replaced PostgreSQL-only column types with "
+                "SQLite-compatible db.JSON/db.String(36)."
+            )
+    return warnings
+
+
 def repair_sqlite_row_usage(files: list) -> List[str]:
     """BUG.156: make sqlite3.Row results JSON-safe and attribute-safe.
 

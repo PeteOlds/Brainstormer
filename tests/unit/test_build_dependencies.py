@@ -7,6 +7,7 @@ from app.services.build_dependencies import (
     import_problems,
     missing_imports,
     repair_requirements,
+    repair_sqlite_column_types,
 )
 from app.services.build_manifest_checks import check_manifest_files
 from app.services.runner import _supervision_env
@@ -556,3 +557,27 @@ def test_repair_init_db_call_moves_past_main_only_call():
     assert [line.strip() for line in before_main.splitlines()].count("init_db()") == 1
     assert warnings and "init_db()" in warnings[0]
     assert repair_init_db_call(files) == []
+
+
+def test_repair_sqlite_column_types():
+    """BUG.167: PostgreSQL-only columns are rewritten for SQLite."""
+    files = [
+        {
+            "path": "src/app.py",
+            "content": (
+                "class Image(db.Model):\n"
+                "    id = db.Column(db.UUID(as_uuid=True), primary_key=True)\n"
+                "    tags = db.Column(db.ARRAY(db.String(255)))\n"
+                "    data = db.Column(db.JSONB)\n"
+            ),
+        }
+    ]
+    warnings = repair_sqlite_column_types(files)
+    content = files[0]["content"]
+    assert "db.ARRAY" not in content
+    assert "db.UUID" not in content
+    assert "db.JSONB" not in content
+    assert "db.JSON" in content
+    assert "db.String(36)" in content
+    assert warnings and "src/app.py" in warnings[0]
+    assert repair_sqlite_column_types(files) == []

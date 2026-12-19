@@ -79,3 +79,15 @@ def test_build_preview_repairs_and_records_warning(celery_app, tmp_path):
         )
         assert "Werkzeug>=2.0,<3" in req["content"]
         assert row.result_data.get("dependency_warnings")
+
+
+def test_classifies_sqlite_column_type_failure():
+    """BUG.167: SQLite compile errors are repairable, not 'unknown'."""
+    guide = classify_failure(
+        "The app exited immediately",
+        "sqlalchemy.exc.CompileError: (in table 'image', column 'tags'): "
+        "Compiler <SQLiteTypeCompiler> can't render element of type ARRAY",
+    )
+    assert guide["failure_kind"] == "sqlite_type"
+    assert "SQLite" in str(guide["cause"])
+    assert len(guide["next_steps"]) >= 2

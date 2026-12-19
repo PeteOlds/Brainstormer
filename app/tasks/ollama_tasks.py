@@ -574,6 +574,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
         repair_missing_os_import,
         repair_model_to_dict,
         repair_sqlalchemy_config,
+        repair_sqlite_column_types,
         repair_sqlite_row_usage,
         sanitize_known_bad_packages,
     )
@@ -586,6 +587,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     write_warnings += repair_missing_os_import(manifest_files)
     write_warnings += repair_init_db_call(manifest_files)
     write_warnings += repair_sqlite_row_usage(manifest_files)
+    write_warnings += repair_sqlite_column_types(manifest_files)
     write_warnings += sanitize_known_bad_packages(manifest_files)
     from app.services.build_file_helpers import repair_late_routes
 
@@ -1654,6 +1656,7 @@ def run_secondary_action(
                     repair_missing_os_import,
                     repair_model_to_dict,
                     repair_sqlalchemy_config,
+                    repair_sqlite_column_types,
                     repair_sqlite_row_usage,
                     sanitize_known_bad_packages,
                 )
@@ -1666,6 +1669,7 @@ def run_secondary_action(
                 warnings.extend(repair_missing_os_import(draft.files))
                 warnings.extend(repair_init_db_call(draft.files))
                 warnings.extend(repair_sqlite_row_usage(draft.files))
+                warnings.extend(repair_sqlite_column_types(draft.files))
                 warnings.extend(sanitize_known_bad_packages(draft.files))
                 from app.services.build_file_helpers import repair_late_routes
 

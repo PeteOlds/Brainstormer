@@ -194,3 +194,23 @@ def test_repair_moves_late_routes_before_main_block(tmp_path):
     assert text.index("@app.route('/upload'") < text.index("if __name__")
     assert any("after the main block" in w for w in warnings)
     assert repair_written_build(str(tmp_path))[1] == []
+
+
+def test_repair_written_build_rewrites_postgres_column_types(tmp_path):
+    """BUG.167: in-place repair fixes the written model, not just requirements."""
+    (tmp_path / "src").mkdir()
+    source = (
+        "from flask_sqlalchemy import SQLAlchemy\n"
+        "class Image(db.Model):\n"
+        "    id = db.Column(db.UUID(as_uuid=True), primary_key=True)\n"
+        "    tags = db.Column(db.ARRAY(db.String(255)))\n"
+    )
+    (tmp_path / "src" / "app.py").write_text(source)
+    warnings, paths = repair_written_build(str(tmp_path))
+    fixed = (tmp_path / "src" / "app.py").read_text()
+    assert "db.ARRAY" not in fixed
+    assert "db.UUID" not in fixed
+    assert "db.JSON" in fixed
+    assert "src/app.py" in paths
+    assert any("column types" in w for w in warnings)
+    assert repair_written_build(str(tmp_path))[1] == []

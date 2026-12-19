@@ -282,6 +282,7 @@ _REPAIRABLE_FAILURE_KINDS = {
     "dependency_conflict",
     "missing_config",
     "bad_dependency",
+    "sqlite_type",
 }
 
 
