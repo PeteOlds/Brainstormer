@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.48 — 2026-12-20
+
+### Bug fixes
+
+- **BUG.174 — Guided Refine "Apply to idea" accepts the same structured fields as create and chat.**
+  - **What changed:** structured-content validation is now one shared helper (`app/services/structured_fields.py`) used by idea create, PATCH and the chat content editor. It defines the canonical keys and caps (`elevator_pitch` 500, `target_audience` 300, `core_value_proposition` 500, `monetization_strategy` 300) and maps the legacy PATCH keys `value_proposition`/`monetization` onto the canonical keys; `key_features` remains accepted as a legacy field. The PATCH route previously accepted only the old keys, so a Guided Refine snapshot containing `core_value_proposition` or `monetization_strategy` was rejected with a 400.
+  - **Why:** Guided Refine sends the four canonical fields to PATCH, but PATCH still understood `value_proposition`/`monetization`, so Apply failed whenever the refinement changed the core value proposition or monetization strategy (and it allowed longer `target_audience` text than chat accepts).
+  - **What you now see:** "Apply to idea" after a Guided Refine succeeds and updates the idea; legacy API clients still using `value_proposition`/`monetization` are mapped to the canonical fields, and over-long values are refused with the same per-field limits in create, PATCH and chat.
+  - **Migration/configuration:** none; automatic. Restart web and workers to load the new validation.
+  - **Verification:** unit tests for canonical keys, aliases, conflicts, legacy `key_features` and caps; API tests for create and Guided-Refine-style PATCH, alias folding and cap errors; full pytest and Flutter suites plus lint/guardrail checks pass.
+
+---
+
 ## v0.133.47 — 2026-12-20
 
 ### Bug fixes

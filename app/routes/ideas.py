@@ -24,6 +24,11 @@ from app.models import (
 )
 from app.models.enums import IdeaStatus
 from app.services.internal_prompts import get_internal_prompt
+from app.services.structured_fields import (
+    STRUCTURED_FIELD_ALIASES,
+    StructuredFieldError,
+    normalize_structured_fields,
+)
 from app.utils.decorators import (
     _membership_allows_admin,
     admin_required,
@@ -460,39 +465,12 @@ def create_idea(user):
     if not raw_content:
         return api_error("raw_content is required.", status_code=400)
 
-    # Validate structured_content if provided
+    # Validate structured_content if provided (shared rules with PATCH/chat)
     if structured_content is not None:
-        if not isinstance(structured_content, dict):
-            return api_error("structured_content must be an object.", status_code=400)
-        allowed = {
-            "elevator_pitch": 500,
-            "target_audience": 300,
-            "core_value_proposition": 500,
-            "monetization_strategy": 300,
-        }
-        unknown = [k for k in structured_content if k not in allowed]
-        if unknown:
-            return api_error(
-                f"Unknown structured fields: {', '.join(unknown)}.", status_code=400
-            )
-        cleaned = {}
-        for key, cap in allowed.items():
-            if key not in structured_content:
-                continue
-            val = structured_content[key]
-            if not isinstance(val, str) or not val.strip():
-                return api_error(f"{key} must be a non-empty string.", status_code=400)
-            if len(val.strip()) > cap:
-                return api_error(
-                    f"{key} must be {cap} characters or fewer.", status_code=400
-                )
-            cleaned[key] = val.strip()
-        if not cleaned:
-            return api_error(
-                "structured_content must include at least one known field.",
-                status_code=400,
-            )
-        structured_content = cleaned
+        try:
+            structured_content = normalize_structured_fields(structured_content)
+        except StructuredFieldError as exc:
+            return api_error(str(exc), status_code=400)
 
     # Generate reference code (IDEA-XXXX format)
     import random
@@ -2736,22 +2714,13 @@ def update_idea_content(user, idea_id):
             return api_error("structured_content must be an object.", status_code=400)
         if not structured:
             return api_error("structured_content cannot be empty.", status_code=400)
+        try:
+            cleaned = normalize_structured_fields(structured)
+        except StructuredFieldError as exc:
+            return api_error(str(exc), status_code=400)
         old = idea.structured_content or {}
-        for key, val in structured.items():
-            if key not in (
-                "elevator_pitch",
-                "target_audience",
-                "value_proposition",
-                "key_features",
-                "monetization",
-            ):
-                return api_error(f"Unknown structured field '{key}'.", status_code=400)
-            if not isinstance(val, str) or not val.strip():
-                return api_error(f"{key} must be a non-empty string.", status_code=400)
-            if len(val.strip()) > 500:
-                return api_error(
-                    f"{key} must be 500 characters or fewer.", status_code=400
-                )
+        updated = dict(old)
+        for key, val in cleaned.items():
             if old.get(key) == val:
                 continue
             edits.append(
@@ -2764,9 +2733,14 @@ def update_idea_content(user, idea_id):
                     new_value=val,
                 )
             )
-        idea.structured_content = {**old, **structured}
-        if "elevator_pitch" in structured:
-            idea.raw_content = structured["elevator_pitch"]
+        # Drop stale legacy alias keys once their canonical key is stored.
+        for alias, canonical in STRUCTURED_FIELD_ALIASES.items():
+            if alias in updated and canonical in cleaned:
+                updated.pop(alias, None)
+        updated.update(cleaned)
+        idea.structured_content = updated
+        if "elevator_pitch" in cleaned:
+            idea.raw_content = cleaned["elevator_pitch"]
     for e in edits:
         db.session.add(e)
     idea.updated_at = datetime.now(timezone.utc)

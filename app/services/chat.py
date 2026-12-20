@@ -25,6 +25,10 @@ from app.services.llm_backends import (
 )
 from app.services.ollama_client import OllamaError
 from app.services.prompt_templates import get_base_prompt, get_prompt_template
+from app.services.structured_fields import (
+    StructuredFieldError,
+    normalize_structured_fields,
+)
 
 logger = structlog.get_logger()
 
@@ -33,12 +37,6 @@ HISTORY_CHARS = 4000
 MESSAGE_MAX = 4000
 
 EDITABLE_FIELDS = ("prompt_title", "raw_content", "structured_content")
-STRUCTURED_CAPS = {
-    "elevator_pitch": 500,
-    "target_audience": 300,
-    "core_value_proposition": 500,
-    "monetization_strategy": 300,
-}
 
 
 class ChatError(ValueError):
@@ -534,25 +532,12 @@ def _validate_content_updates(updates: dict) -> dict:
             raise ChatError("raw_content must not be empty.")
         cleaned["raw_content"] = body.strip()
     if "structured_content" in updates:
-        sc = updates["structured_content"]
-        if not isinstance(sc, dict):
-            raise ChatError("structured_content must be an object.")
-        unknown_sc = [k for k in sc if k not in STRUCTURED_CAPS]
-        if unknown_sc:
-            raise ChatError(f"Unknown structured fields: {', '.join(unknown_sc)}.")
-        fields = {}
-        for key, cap in STRUCTURED_CAPS.items():
-            if key not in sc:
-                continue
-            val = sc[key]
-            if not isinstance(val, str) or not val.strip():
-                raise ChatError(f"{key} must be a non-empty string.")
-            if len(val.strip()) > cap:
-                raise ChatError(f"{key} must be {cap} characters or fewer.")
-            fields[key] = val.strip()
-        if not fields:
-            raise ChatError("structured_content must include at least one known field.")
-        cleaned["structured_content"] = fields
+        try:
+            cleaned["structured_content"] = normalize_structured_fields(
+                updates["structured_content"]
+            )
+        except StructuredFieldError as exc:
+            raise ChatError(str(exc)) from exc
     if not cleaned:
         raise ChatError("Nothing to update.")
     return cleaned
