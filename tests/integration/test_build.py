@@ -1435,6 +1435,36 @@ class TestBuildPortAllocation:
         assert count == 1
         assert "port=8001" in out[0]["content"]
 
+    def test_allocate_build_port_avoid_moves_even_when_port_free(self, monkeypatch):
+        import app.services.build_service as bs
+        from app.tasks.ollama_tasks import _allocate_build_port, _host_network_ip
+
+        monkeypatch.setattr(bs, "port_in_use", lambda p: False)
+        runtime = {
+            "port": 5000,
+            "app_url": f"http://{_host_network_ip()}:5000",
+            "start_command": "python3 -m flask --app src.app run --host 0.0.0.0 --port 5000",
+        }
+        files = [
+            {"path": "src/app.py", "content": "app.run(host='0.0.0.0', port=5000)\n"},
+        ]
+        out, new_files, report = _allocate_build_port(runtime, files, avoid={5000})
+        assert out["port"] == 5001
+        assert out["port_requested"] == 5000
+        assert out["port_changed"] is True
+        assert out["app_url"] == f"http://{_host_network_ip()}:5001"
+        assert "--port 5001" in out["start_command"]
+        assert "port=5001" in new_files[0]["content"]
+        assert any("assigned to another app" in line for line in report)
+        assert "assigned to another app" in out["run_notes"]
+
+    def test_allocate_port_skips_avoided_ports(self, monkeypatch):
+        import app.services.build_service as bs
+
+        monkeypatch.setattr(bs, "port_in_use", lambda p: False)
+        port, changed = bs.allocate_port(5000, avoid={5000, 5001})
+        assert (port, changed) == (5002, True)
+
     def test_allocate_build_port_free_keeps_values(self):
         import socket
 
@@ -2240,6 +2270,88 @@ class TestPortRewriteOnConfirm:
             content = (tmp_path / "app.py").read_text()
             assert "port=8000" not in content
             assert "port=8001" in content or "port=800" in content
+
+    def test_confirmed_build_avoids_port_claimed_by_another_build(
+        self, celery_app, tmp_path, monkeypatch
+    ):
+        celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+        with celery_app.app_context():
+            inst = make_instance(102, "PB")
+            other = seed_idea(db, inst.id, email="other@t.test")
+            db.session.add(
+                SecondaryActionResult(
+                    idea_id=other.id,
+                    action_type="BUILD_CODE",
+                    model_used="m",
+                    provider_used="p",
+                    result_data={
+                        "written": True,
+                        "port": 5000,
+                        "app_url": "http://192.0.2.1:5000",
+                    },
+                    version=1,
+                    is_current=True,
+                    target_id=str(uuid.uuid4()),
+                    target_name="other",
+                    instance_id=other.instance_id,
+                )
+            )
+            db.session.commit()
+            idea = seed_idea(db, inst.id, email="pb@t.test")
+            seed_design(idea)
+            target = seed_target(inst.id, path=str(tmp_path))
+            import app.services.build_service as bs
+            from app.tasks.ollama_tasks import _write_confirmed_build
+
+            # Only the registry knows 5000 is taken: nothing is listening.
+            monkeypatch.setattr(bs, "port_in_use", lambda p: False)
+            manifest = {
+                "summary": "Implement a minimal Flask app with a single route.",
+                "files": [
+                    {
+                        "path": "app.py",
+                        "content": "from flask import Flask\napp = Flask(__name__)\n"
+                        "@app.route('/')\ndef index():\n    return 'ok'\n"
+                        "if __name__ == '__main__':\n"
+                        "    app.run(host='0.0.0.0', port=5000)\n",
+                    }
+                ],
+            }
+            row = SecondaryActionResult(
+                idea_id=idea.id,
+                action_type="BUILD_CODE",
+                model_used="m",
+                provider_used="p",
+                result_data={**manifest, "written": False, "target_id": str(target.id)},
+                version=1,
+                is_current=True,
+                target_id=str(target.id),
+                target_name=target.name,
+                instance_id=idea.instance_id,
+            )
+            db.session.add(row)
+            db.session.commit()
+
+            _write_confirmed_build(idea, target, str(tmp_path), None)
+            db.session.expire_all()
+            written = SecondaryActionResult.query.filter_by(
+                idea_id=idea.id, action_type="BUILD_CODE", is_current=True
+            ).first()
+            assert written.result_data["written"] is True
+            assert written.result_data["port"] == 5001
+            assert written.result_data["port_requested"] == 5000
+            assert written.result_data["port_changed"] is True
+            assert written.result_data["app_url"].endswith(":5001")
+            runbook = written.result_data["runbook"]
+            assert "--port 5001" in runbook["run"]
+            assert "--port 5001" in runbook["command"]
+            assert "5001" in runbook["run_argv"]
+            assert "5000" not in runbook["run_argv"]
+            assert "port=5001" in (tmp_path / "app.py").read_text()
+            assert any(
+                "assigned to another app" in line
+                for line in written.result_data.get("write_report") or []
+            )
 
 
 class TestUploadCreatesIdea:

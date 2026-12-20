@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.49 — 2026-12-20
+
+### Bug fixes
+
+- **BUG.175 — New apps get distinct ports instead of every build claiming 5000.**
+  - **What changed:** port allocation now treats ports already assigned to other current written builds and managed apps as busy, via `claimed_ports()` in `build_service.py`, passed as `avoid` to `allocate_port` and `_allocate_build_port`. Confirm-write therefore moves off 5000 (or 8000) to the next free, unclaimed port even while the other apps are stopped, rewriting the app URL, start command, hard-coded source ports, compose published ports, notes and write report; the stored runbook and container-native run chain inherit the allocated port. Starting a managed app on a busy port also rewrites the visible command, not just its run arguments and URLs.
+  - **Why:** `_allocate_build_port` only probed live listeners. Most apps are stopped when the next build is written, so every new build saw 5000 as free: eight current builds stored port 5000, and IDEA-11358 moved to 5001 only because 5000 happened to be listening at that moment. Starting those apps later collided on the same port.
+  - **What you now see:** each newly written app gets its own port, and its build URL, runbook, start command and one-click Open link all show that port. Apps built before this fix move to a free port when started while another app holds their recorded port.
+  - **Migration/configuration:** none; no schema change. Restart web and workers to load the new allocation. Existing old builds keep their stored port until rebuilt or moved by a start conflict.
+  - **Verification:** tests for `allocate_port` avoiding claimed ports, `_allocate_build_port` moving even when the host port is free, confirm-write avoiding another written build's port (5000 to 5001) with matching URL/runbook/source, and managed-start command rewriting; full pytest and Flutter suites plus lint/guardrail checks pass.
+
 ## v0.133.48 — 2026-12-20
 
 ### Bug fixes

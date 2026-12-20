@@ -9,6 +9,7 @@ and link escapes are refused, not just normalized.
 
 import os
 import socket
+from collections.abc import Iterable
 from typing import Any
 
 import structlog
@@ -601,12 +602,67 @@ def argv_port(argv: list[str]) -> int | None:
     return None
 
 
-def allocate_port(preferred: int, max_tries: int = 25) -> tuple[int, bool]:
+def claimed_ports(exclude_idea_id: object = None) -> set[int]:
+    """Host ports already assigned to other written builds or managed apps.
+
+    A live bind probe cannot see apps that are stopped when a new build is
+    written, so every build used to keep the default port (5000/8000) and
+    later starts collided. Include stored build/app ports so each new app
+    gets a distinct port even while the others are not running.
+    """
+    ports: set[int] = set()
+    try:
+        from app.models import ManagedApp, SecondaryActionResult
+
+        rows = SecondaryActionResult.query.filter_by(
+            action_type="BUILD_CODE", is_current=True
+        ).all()
+        for row in rows:
+            if exclude_idea_id is not None and str(row.idea_id) == str(exclude_idea_id):
+                continue
+            data = row.result_data or {}
+            if not data.get("written"):
+                continue
+            for key in ("port", "frontend_port"):
+                raw_port = data.get(key)
+                try:
+                    port = (
+                        int(raw_port)
+                        if isinstance(raw_port, (int, str)) and raw_port
+                        else None
+                    )
+                except (TypeError, ValueError):
+                    port = None
+                if port and 1 <= port <= 65535:
+                    ports.add(port)
+        apps = ManagedApp.query.all()
+        for app_row in apps:
+            if exclude_idea_id is not None and str(app_row.idea_id) == str(
+                exclude_idea_id
+            ):
+                continue
+            try:
+                port = int(app_row.port) if app_row.port else None
+            except (TypeError, ValueError):
+                port = None
+            if port and 1 <= port <= 65535:
+                ports.add(port)
+    except Exception:
+        # Registry lookup is best-effort; live probing still protects starts.
+        pass
+    return ports
+
+
+def allocate_port(
+    preferred: int, max_tries: int = 25, avoid: Iterable[int] | None = None
+) -> tuple[int, bool]:
     """Return a free port, preferring ``preferred``.
 
     Scans upward (skipping privileged ports) and returns
-    ``(port, changed)``. Never raises: if the whole range is busy the
-    preferred port comes back and the caller records the conflict.
+    ``(port, changed)``. ``avoid`` lists extra ports already assigned to
+    other apps that must be treated as busy even when nothing is listening
+    on them yet. Never raises: if the whole range is busy the preferred
+    port comes back and the caller records the conflict.
     """
     try:
         base = int(preferred)
@@ -616,11 +672,21 @@ def allocate_port(preferred: int, max_tries: int = 25) -> tuple[int, bool]:
         base = 8080
     if base > 65535:
         base = 8080
-    if not port_in_use(base):
+    reserved: set[int] = set()
+    for value in avoid or ():
+        try:
+            reserved.add(int(value))
+        except (TypeError, ValueError):
+            continue
+
+    def _free(candidate: int) -> bool:
+        return candidate not in reserved and not port_in_use(candidate)
+
+    if _free(base):
         return base, False
     for candidate in range(base + 1, min(base + max_tries, 65535) + 1):
         if candidate < 1024:
             continue
-        if not port_in_use(candidate):
+        if _free(candidate):
             return candidate, True
     return base, True

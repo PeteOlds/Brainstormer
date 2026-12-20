@@ -6,6 +6,7 @@ so existing callers keep working.
 
 import os
 import re
+from collections.abc import Iterable
 
 
 def _host_network_ip() -> str:
@@ -175,18 +176,28 @@ def _rewrite_source_port(files: list, old: int, new: int) -> tuple[list, int]:
     return out, changed
 
 
-def _allocate_build_port(runtime: dict, files: list) -> tuple[dict, list, list]:
+def _allocate_build_port(
+    runtime: dict, files: list, avoid: Iterable[int] | None = None
+) -> tuple[dict, list, list]:
     """Give a confirmed build a free host port, rewriting host-side refs.
 
-    Checks ``runtime['port']`` against this machine. When busy, allocates
-    the next free port and rewrites the app URL, explicit ``--port`` flags
-    in the start command, and compose published ports (container side
-    untouched). Returns (runtime, files, report_lines) in plain language
-    for non-technical users. Never raises: worst case the conflict is
-    recorded in the notes and the original port kept.
+    Checks ``runtime['port']`` against this machine and against ``avoid``
+    (ports already assigned to other written builds/apps, even when those
+    apps are stopped). When busy, allocates the next free port and rewrites
+    the app URL, explicit ``--port`` flags in the start command, and compose
+    published ports (container side untouched). Returns (runtime, files,
+    report_lines) in plain language for non-technical users. Never raises:
+    worst case the conflict is recorded in the notes and the original port
+    kept.
     """
     from app.services.build_service import allocate_port, port_in_use
 
+    reserved: set[int] = set()
+    for value in avoid or ():
+        try:
+            reserved.add(int(value))
+        except (TypeError, ValueError):
+            continue
     report = []
     try:
         port = int(runtime.get("port")) if runtime.get("port") else None
@@ -198,14 +209,16 @@ def _allocate_build_port(runtime: dict, files: list) -> tuple[dict, list, list]:
         )
     except (TypeError, ValueError):
         fport = None
+    port_claimed = bool(port and port in reserved)
+    fport_claimed = bool(fport and fport in reserved)
     try:
-        busy = port_in_use(port) if port else False
+        busy = port_claimed or (port_in_use(port) if port else False)
     except Exception:
-        busy = False
+        busy = port_claimed
     try:
-        fbusy = port_in_use(fport) if fport else False
+        fbusy = fport_claimed or (port_in_use(fport) if fport else False)
     except Exception:
-        fbusy = False
+        fbusy = fport_claimed
     if not busy and not fbusy:
         return runtime, files, report
     if fbusy:
@@ -213,10 +226,13 @@ def _allocate_build_port(runtime: dict, files: list) -> tuple[dict, list, list]:
         # something, so a busy dashboard port moves too.
         import re
 
-        fnew, _ = allocate_port(fport)
+        fnew, _ = allocate_port(fport, avoid=reserved)
         if fnew == fport:
+            why = (
+                "already assigned to another app" if fport_claimed else "already in use"
+            )
             line = (
-                f"Dashboard port {fport} is already in use and no free "
+                f"Dashboard port {fport} is {why} and no free "
                 "port was found nearby — stop the other program first."
             )
         else:
@@ -237,9 +253,12 @@ def _allocate_build_port(runtime: dict, files: list) -> tuple[dict, list, list]:
                     lambda m: f"{_host_network_ip()}:{fnew}",
                     existing,
                 )
+            why = (
+                "already assigned to another app" if fport_claimed else "already in use"
+            )
             line = (
-                f"Dashboard port {fport} is already in use, so the dashboard "
-                f"moved to port {fnew} — the Open link below already uses {fnew}."
+                f"Dashboard port {fport} is {why}, so the dashboard moved to "
+                f"port {fnew} — the Open link below already uses {fnew}."
             )
         runtime["run_notes"] = "\n".join(
             [n for n in [runtime.get("run_notes"), line] if n]
@@ -247,11 +266,12 @@ def _allocate_build_port(runtime: dict, files: list) -> tuple[dict, list, list]:
         report.append(line)
     if not busy:
         return runtime, files, report
-    new_port, _changed = allocate_port(port)
+    new_port, _changed = allocate_port(port, avoid=reserved)
     if new_port == port:
+        why = "already assigned to another app" if port_claimed else "already in use"
         line = (
-            f"Port {port} is already in use on this machine and no free "
-            "port was found nearby — stop the other program first, then run."
+            f"Port {port} is {why} and no free port was found nearby — "
+            "stop the other program first, then run."
         )
         runtime["run_notes"] = "\n".join(
             [n for n in [runtime.get("run_notes"), line] if n]
@@ -308,8 +328,13 @@ def _allocate_build_port(runtime: dict, files: list) -> tuple[dict, list, list]:
             lambda m: f"{_host_network_ip()}:{new}",
             existing_notes,
         )
+    why = (
+        "already assigned to another app"
+        if port_claimed
+        else "already in use on this machine"
+    )
     line = (
-        f"Port {old} is already in use on this machine, so this build was "
+        f"Port {old} is {why}, so this build was "
         f"set to port {new} — the commands below already use {new}."
     )
     if not cmd_rewritten and not compose_rewritten and not source_rewritten and cmd:
