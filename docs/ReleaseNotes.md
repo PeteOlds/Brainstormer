@@ -25,6 +25,19 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.133.47 — 2026-12-20
+
+### Bug fixes
+
+- **BUG.173 — Designed screens must be reachable, and local imports must resolve.**
+  - **What changed:** the build completeness lint now checks the runnable app, not just file presence. When the Design describes screens and the manifest adds templates, the entry Python app's local import graph must reference at least one template and define a `/` route; otherwise the manifest is rejected with feedback into the regeneration loop. A new check also flags Python files that import local modules the manifest never provides (e.g. `src/routes.py:2: imports src.models which is not in the manifest`), including `from . import db` when the package has no `__init__.py` providing it. Imported repo modules are exempt on confirm-write.
+  - **Why:** live full-pipeline test on IDEA-7121 (v0.133.46) passed the UI-file gate with `src/templates/instance_ports.html`, but no route rendered it: `/` fell back to the injected generic upload placeholder, and `src/routes.py` imported a non-existent `.models` module, so the designed "Instance Ports" screen never reached the user even though smoke tests returned 200.
+  - **What you now see:** a generated app with a dead template or broken local import is regenerated with the exact reachability problem instead of being written and reported as Built; a complete screen design is served at `/`.
+  - **Migration/configuration:** none. Restart web and workers to load the new lint.
+  - **Verification:** unit tests for dead templates (entry app, unimported router), wired Flask apps (direct and package-imported), API-only opt-out, missing relative/absolute local imports, `from . import name` without `__init__.py`, provided modules and existing-repo exemptions; updated release/build fixtures to wire their templates; full pytest and Flutter suites green.
+
+---
+
 ## v0.133.46 — 2026-12-20
 
 ### Features

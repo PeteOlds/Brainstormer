@@ -50,10 +50,18 @@ DESIGN = {
     "open_questions": [],
 }
 
+APP_PY = (
+    "from flask import Flask, render_template\n"
+    "app = Flask(__name__)\n"
+    "@app.route('/')\n"
+    "def home():\n"
+    "    return render_template('index.html')\n"
+)
+
 BUILD = {
     "summary": "Runnable slice that keeps the existing screen and fixes the action.",
     "files": [
-        {"path": "src/app.py", "content": "print('hello')\n"},
+        {"path": "src/app.py", "content": APP_PY},
         {
             "path": "templates/index.html",
             "content": "<h1>Notes</h1>\n<p>The main screen with the fixed control.</p>\n",
@@ -101,7 +109,7 @@ class FakeOllama:
             payload = DESIGN
         else:
             FakeOllama.build_prompts.append(prompt)
-            content = "print('hello')\n"
+            content = APP_PY
             if len(FakeOllama.build_prompts) == 1:
                 # Only the first manifest carries this marker; the second
                 # preview can only know it from the repo snapshot.
