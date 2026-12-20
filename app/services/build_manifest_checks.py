@@ -127,6 +127,215 @@ def design_requires_ui(design: dict | None) -> bool:
     return not any(phrase in screens for phrase in _API_ONLY_PHRASES)
 
 
+_ENTRY_BASENAMES = ("app.py", "main.py", "server.py", "run.py", "wsgi.py", "asgi.py")
+_TEMPLATE_SUFFIXES = (".html", ".htm", ".jinja", ".jinja2")
+
+
+def _module_name(path: str) -> str:
+    normalised = path.replace("\\", "/")
+    if normalised.endswith(".py"):
+        normalised = normalised[:-3]
+    if normalised.endswith("/__init__"):
+        normalised = normalised[: -len("/__init__")]
+    return normalised.replace("/", ".")
+
+
+def _resolve_relative(path: str, level: int, module: str | None) -> str | None:
+    """Absolute module name for a relative import (``None`` if it escapes)."""
+    parts = path.replace("\\", "/").split("/")[:-1]
+    if level - 1 > len(parts):
+        return None
+    base = parts[: len(parts) - (level - 1)]
+    if module:
+        base = base + module.split(".")
+    return ".".join(part for part in base if part)
+
+
+def local_import_problems(
+    files: list, existing_modules: set[str] | None = None
+) -> list[str]:
+    """BUG.173: Python files importing local modules the build never provides.
+
+    Live tail (IDEA-7121): ``src/routes.py`` did ``from . import app, db`` and
+    ``from .models import Instance`` but the manifest had no ``src/models.py``
+    and no ``src/__init__.py``, so the file was dead code. Deterministic
+    import checks catch it before the user opens a half-built app.
+    """
+    import ast
+
+    paths = {
+        _entry_field(entry, "path").replace("\\", "/")
+        for entry in files or []
+        if _entry_field(entry, "path").endswith(".py")
+    }
+    provided = {_module_name(path) for path in paths}
+    # A package only exports objects from `__init__.py`; without one,
+    # `from . import name` imports a submodule.
+    packages = {
+        _module_name(path)
+        for path in paths
+        if path.endswith("/__init__.py") or path == "__init__.py"
+    }
+    roots = {module.split(".")[0] for module in provided if "." in module}
+    known = {str(name) for name in (existing_modules or ()) if name}
+
+    problems: list[str] = []
+    seen: set[str] = set()
+
+    def _missing(importer: str, lineno: int, module: str) -> None:
+        if not module or module in provided:
+            return
+        if module.rsplit(".", 1)[-1] in known:
+            return
+        key = f"{importer}:{lineno}:{module}"
+        if key in seen:
+            return
+        seen.add(key)
+        problems.append(
+            f"{importer}:{lineno}: imports {module} which is not in the manifest"
+        )
+
+    for entry in files or []:
+        path = _entry_field(entry, "path").replace("\\", "/")
+        content = _entry_field(entry, "content")
+        if not path.endswith(".py") or not content:
+            continue
+        try:
+            tree = ast.parse(content)
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                if node.level:
+                    base = _resolve_relative(path, node.level, node.module)
+                    if base is None:
+                        continue
+                    if node.module:
+                        _missing(path, node.lineno, base)
+                    elif base not in packages:
+                        for alias in node.names:
+                            _missing(path, node.lineno, f"{base}.{alias.name}")
+                elif node.module:
+                    root = node.module.split(".")[0]
+                    if root in roots:
+                        _missing(path, node.lineno, node.module)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    root = alias.name.split(".")[0]
+                    if root in roots:
+                        _missing(path, node.lineno, alias.name)
+    return problems
+
+
+def _entry_path(files: list) -> str | None:
+    candidates = [
+        _entry_field(entry, "path").replace("\\", "/")
+        for entry in files or []
+        if _entry_field(entry, "path").replace("\\", "/").rsplit("/", 1)[-1]
+        in _ENTRY_BASENAMES
+    ]
+    if not candidates:
+        return None
+    return min(candidates, key=lambda p: (p.count("/"), len(p)))
+
+
+def _local_graph(entry: str, files: list) -> list[str]:
+    """Contents of ``entry`` plus every manifest module it imports."""
+    import ast
+
+    contents = {
+        _entry_field(entry_file, "path").replace("\\", "/"): _entry_field(
+            entry_file, "content"
+        )
+        for entry_file in files or []
+        if _entry_field(entry_file, "path").endswith(".py")
+    }
+    by_module = {_module_name(path): path for path in contents}
+    packages = {
+        _module_name(path)
+        for path in contents
+        if path.endswith("/__init__.py") or path == "__init__.py"
+    }
+
+    seen: set[str] = set()
+    ordered: list[str] = []
+    queue = [entry]
+    while queue:
+        path = queue.pop(0)
+        if path in seen or path not in contents:
+            continue
+        seen.add(path)
+        content = contents[path] or ""
+        ordered.append(content)
+        try:
+            tree = ast.parse(content)
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            targets: list[str] = []
+            if isinstance(node, ast.ImportFrom):
+                if node.level:
+                    base = _resolve_relative(path, node.level, node.module)
+                    if base:
+                        targets.append(base)
+                        if not node.module and base not in packages:
+                            targets.extend(f"{base}.{a.name}" for a in node.names)
+                elif node.module:
+                    targets.append(node.module)
+            elif isinstance(node, ast.Import):
+                targets.extend(alias.name for alias in node.names)
+            for module in targets:
+                local = by_module.get(module)
+                if local and local not in seen:
+                    queue.append(local)
+    return ordered
+
+
+def ui_wiring_problems(
+    files: list, design: dict | None, existing_ui: bool = False
+) -> list[str]:
+    """BUG.173: designed screens must actually be served by the entry app.
+
+    IDEA-7121 shipped ``src/templates/instance_ports.html`` that no route
+    rendered, and ``/`` fell back to the generic upload placeholder — the
+    UI gate passed on file presence alone. Require the entry app's local
+    import graph to reference a template and define a root route.
+
+    Skipped when the target repo already provides UI: an incremental
+    manifest may change the entry app while the render call lives in a
+    repo module the manifest does not restate.
+    """
+    if existing_ui or not design_requires_ui(design):
+        return []
+    entry = _entry_path(files)
+    if entry is None:
+        return []  # non-Python entry points are covered by other checks
+    templates = [
+        _entry_field(entry_file, "path").replace("\\", "/")
+        for entry_file in files or []
+        if _entry_field(entry_file, "path").lower().endswith(_TEMPLATE_SUFFIXES)
+    ]
+    if not templates:
+        return []  # missing UI is reported by the UI gate
+
+    graph = "\n".join(_local_graph(entry, files))
+    problems: list[str] = []
+    referenced = [path for path in templates if path.rsplit("/", 1)[-1] in graph]
+    if not referenced:
+        names = ", ".join(path.rsplit("/", 1)[-1] for path in templates[:3])
+        problems.append(
+            f"the Design describes screens but the runnable app never renders "
+            f"{names} — add a route in {entry} that renders the designed screen "
+            "instead of leaving the template unused"
+        )
+    if not re.search(r"@\w+\.(?:route|get)\(\s*['\"]/?['\"]", graph):
+        problems.append(
+            "the app has no '/' route, so users would see a generic placeholder "
+            "page instead of the designed screen"
+        )
+    return problems
+
+
 def undefined_name_problems(files: list) -> list[str]:
     """REQ.144: pyflakes UndefinedName findings for generated Python.
 
@@ -252,6 +461,10 @@ def check_manifest_files(
             "add HTML/templates or frontend components for the designed "
             "screens (or make the Design explicitly API-only)"
         )
+    # BUG.173: presence is not reachability — dead templates and broken
+    # module imports must regenerate too.
+    problems.extend(local_import_problems(files or [], existing_modules))
+    problems.extend(ui_wiring_problems(files or [], design, existing_ui=existing_ui))
     return problems
 
 

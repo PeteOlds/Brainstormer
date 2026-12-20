@@ -278,3 +278,171 @@ def test_no_design_means_no_ui_gate():
     assert check_manifest_files(_files()) == []
     assert check_manifest_files(_files(), design=None) == []
     assert check_manifest_files(_files(), design={"screens": ""}) == []
+
+
+WIRED_APP = (
+    "from flask import Flask, render_template\n"
+    "app = Flask(__name__)\n"
+    "@app.route('/')\n"
+    "def home():\n"
+    "    return render_template('index.html')\n"
+)
+
+
+def test_screen_design_with_dead_template_is_rejected():
+    """BUG.173 live tail (IDEA-7121): template existed at src/templates/
+    instance_ports.html but app.py never rendered it and src/routes.py was
+    never imported, so the designed screen never reached the user."""
+    files = [
+        {"path": "src/app.py", "content": "print('hello')\n"},
+        {
+            "path": "src/templates/instance_ports.html",
+            "content": "<h1>Instance Ports</h1>\n",
+        },
+        {"path": "AGENTS.md", "content": "# AGENTS.md\n"},
+    ]
+    problems = check_manifest_files(files, design=SCREEN_DESIGN)
+    assert any("never renders instance_ports.html" in p for p in problems)
+    assert any("no '/' route" in p for p in problems)
+
+
+def test_screen_design_rendered_only_by_unimported_module_is_rejected():
+    files = [
+        {"path": "src/app.py", "content": "print('hello')\n"},
+        {
+            "path": "src/routes.py",
+            "content": (
+                "from flask import render_template\n"
+                "@app.route('/instance_ports')\n"
+                "def ports():\n"
+                "    return render_template('instance_ports.html')\n"
+            ),
+        },
+        {
+            "path": "src/templates/instance_ports.html",
+            "content": "<h1>Instance Ports</h1>\n",
+        },
+    ]
+    problems = check_manifest_files(files, design=SCREEN_DESIGN)
+    assert any("never renders instance_ports.html" in p for p in problems)
+
+
+def test_wired_screen_app_passes():
+    files = [
+        {"path": "app.py", "content": WIRED_APP},
+        {"path": "templates/index.html", "content": "<h1>Hi</h1>\n"},
+        {"path": "AGENTS.md", "content": "# AGENTS.md\n"},
+    ]
+    assert check_manifest_files(files, design=SCREEN_DESIGN) == []
+
+
+def test_wired_screen_imported_from_package_passes():
+    files = [
+        {"path": "app.py", "content": "from src.views import bp\n"},
+        {
+            "path": "src/__init__.py",
+            "content": "",
+        },
+        {
+            "path": "src/views.py",
+            "content": (
+                "from flask import Flask, render_template\n"
+                "app = Flask(__name__)\n"
+                "@app.route('/')\n"
+                "def home():\n"
+                "    return render_template('index.html')\n"
+            ),
+        },
+        {"path": "src/templates/index.html", "content": "<h1>Hi</h1>\n"},
+    ]
+    problems = check_manifest_files(files, design=SCREEN_DESIGN)
+    assert not any("never renders" in p for p in problems)
+    assert not any("no '/' route" in p for p in problems)
+
+
+def test_incremental_repo_with_ui_skips_wiring_check():
+    """An incremental manifest may touch the entry app while the render
+    call lives in a repo module not restated in the manifest."""
+    files = [
+        {"path": "app.py", "content": "print('changed')\n"},
+        {"path": "templates/index.html", "content": "<h1>Hi</h1>\n"},
+    ]
+    problems = check_manifest_files(files, design=SCREEN_DESIGN, existing_ui=True)
+    assert not any("never renders" in p for p in problems)
+    assert not any("no '/' route" in p for p in problems)
+
+
+def test_wiring_check_skipped_for_api_only_designs():
+    files = [
+        {"path": "app.py", "content": "print('hello')\n"},
+        {"path": "templates/index.html", "content": "<h1>Hi</h1>\n"},
+    ]
+    design = {"screens": "API only - no UI/screens."}
+    assert check_manifest_files(files, design=design) == []
+
+
+def test_missing_relative_local_module_is_rejected():
+    """BUG.173 live tail: src/routes.py did `from .models import Instance`
+    with no src/models.py in the manifest."""
+    files = [
+        {"path": "app.py", "content": "print('hello')\n"},
+        {
+            "path": "src/routes.py",
+            "content": ("from . import app, db\n" "from .models import Instance\n"),
+        },
+    ]
+    problems = check_manifest_files(files)
+    assert any(
+        "src/routes.py:2: imports src.models which is not in the manifest" in p
+        for p in problems
+    )
+
+
+def test_missing_relative_name_without_package_init_is_rejected():
+    files = [
+        {"path": "app.py", "content": "print('hello')\n"},
+        {"path": "src/routes.py", "content": "from . import db\n"},
+    ]
+    problems = check_manifest_files(files)
+    assert any(
+        "src/routes.py:1: imports src.db which is not in the manifest" in p
+        for p in problems
+    )
+
+
+def test_provided_local_modules_pass():
+    files = [
+        {"path": "app.py", "content": "from src.models import Instance\n"},
+        {"path": "src/models.py", "content": "class Instance:\n    pass\n"},
+        {"path": "src/views.py", "content": "from .models import Instance\n"},
+    ]
+    problems = check_manifest_files(files)
+    assert not any("which is not in the manifest" in p for p in problems)
+
+
+def test_missing_absolute_local_module_is_rejected():
+    files = [
+        {"path": "app.py", "content": "from src.models import Instance\n"},
+        {"path": "src/views.py", "content": "x = 1\n"},
+    ]
+    problems = check_manifest_files(files)
+    assert any(
+        "app.py:1: imports src.models which is not in the manifest" in p
+        for p in problems
+    )
+
+
+def test_existing_repo_modules_satisfy_local_imports():
+    files = [
+        {"path": "src/views.py", "content": "from .models import Instance\n"},
+    ]
+    problems = check_manifest_files(files, existing_modules={"models"})
+    assert not any("which is not in the manifest" in p for p in problems)
+
+
+def test_third_party_imports_are_not_local_import_problems():
+    files = [
+        {"path": "app.py", "content": "from flask import Flask\nimport requests\n"},
+    ]
+    problems = check_manifest_files(files)
+    assert not any("which is not in the manifest" in p for p in problems)

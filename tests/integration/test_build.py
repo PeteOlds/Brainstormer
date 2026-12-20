@@ -569,7 +569,17 @@ class TestBuildTask:
             with_ui = {
                 **MANIFEST,
                 "files": [
-                    *MANIFEST["files"],
+                    {
+                        "path": "src/app.py",
+                        "content": (
+                            "from flask import Flask, render_template\n"
+                            "app = Flask(__name__)\n"
+                            "@app.route('/')\n"
+                            "def home():\n"
+                            "    return render_template('index.html')\n"
+                        ),
+                    },
+                    MANIFEST["files"][1],
                     {
                         "path": "templates/index.html",
                         "content": "<h1>Ideas</h1>\n",
