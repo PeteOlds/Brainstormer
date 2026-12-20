@@ -544,9 +544,13 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
         )
         runtime = _extract_runtime_info(context, preferred_paths=manifest_paths)
         # Port check + compose/source rewrite happen BEFORE writing so the
-        # on-disk files already publish a free host port.
+        # on-disk files already publish a free host port. Ports already
+        # assigned to other written builds count as busy even while those
+        # apps are stopped, so new apps do not all claim 5000/8000.
+        from app.services.build_service import claimed_ports
+
         runtime, manifest_files, port_report = _allocate_build_port(
-            runtime, manifest_files
+            runtime, manifest_files, avoid=claimed_ports(exclude_idea_id=idea.id)
         )
     except BuildError as exc:
         _record_failure(run_id, str(exc))

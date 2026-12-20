@@ -180,6 +180,22 @@ def start_managed_app(self, app_id: str, run_id: str | None = None):
             f"Port {preferred} was in use (Brainstormer or another "
             f"program); moved the app to {new_port}."
         )
+        # Keep the human-readable command in step with the moved port so
+        # the managed-app list does not show a stale --port value.
+        command = app_row.command or ""
+        if isinstance(command, str) and command:
+            rewritten = re.sub(
+                r"(--port[\s=]+)" + str(preferred) + r"\b",
+                lambda m: m.group(1) + str(new_port),
+                command,
+            )
+            rewritten = re.sub(
+                r"(\bport\s*=\s*)" + str(preferred) + r"\b",
+                lambda m: m.group(1) + str(new_port),
+                rewritten,
+            )
+            if rewritten != command:
+                app_row.command = rewritten
     app_row.port = new_port
     app_row.health_url = spec.get("health_url") or app_row.health_url
     app_row.open_url = spec.get("open_url") or app_row.open_url

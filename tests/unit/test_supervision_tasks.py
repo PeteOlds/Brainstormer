@@ -125,6 +125,7 @@ def test_start_moves_off_a_port_held_by_another_program(app, monkeypatch):
     instead of failing with "already in use"."""
     row = _row(
         port=9000,
+        command="cd /tmp/build && python app.py --port 9000",
         spec={"run_argv": ["python", "app.py"], "log_path": "/tmp/app.log"},
     )
     runner = MagicMock()
@@ -139,6 +140,8 @@ def test_start_moves_off_a_port_held_by_another_program(app, monkeypatch):
     assert row.state == "running"
     assert row.port == 9001
     assert "in use" in row.spec["port_note"]
+    assert "--port 9001" in row.command
+    assert "--port 9000" not in row.command
 
 
 def test_start_reuses_the_live_process_on_a_busy_port(app, monkeypatch):
