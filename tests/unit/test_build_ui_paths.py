@@ -76,3 +76,17 @@ def test_screen_probe_urls():
         "http://127.0.0.1:5002/",
         "http://127.0.0.1:5002/ports",
     ]
+
+
+def test_designed_ui_paths_keeps_model_route_named_like_injected_home():
+    """Models may reuse the injected function name for a real screen."""
+    content = """
+from flask import Flask, render_template
+app = Flask(__name__)
+
+@app.route('/')
+def _brainstormer_home():
+    return render_template('dashboard.html')
+"""
+    files = [{"path": "src/app.py", "content": content}]
+    assert designed_ui_paths(files, DESIGN) == ["/"]
