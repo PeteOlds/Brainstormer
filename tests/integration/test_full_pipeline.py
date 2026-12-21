@@ -494,3 +494,51 @@ def test_failed_build_step_restores_pre_build_status(celery_app, tmp_path):
             h.old_status == IdeaStatus.SHIP and h.new_status == IdeaStatus.MAP
             for h in history
         )
+
+
+def test_failed_build_from_ship_with_no_build_returns_to_map(celery_app, tmp_path):
+    """BUG.179: SHIP without a written build is not a valid resting state."""
+    from app.tasks.ollama_tasks import run_full_pipeline
+
+    celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+    with celery_app.app_context():
+        inst = make_instance(197, "FPShip")
+        idea = seed_idea(db, inst.id, email="fpship@t.test", status="SHIP")
+        for atype in ("PRD_DOC", "DESIGN_DOC"):
+            db.session.add(
+                SecondaryActionResult(
+                    idea_id=idea.id,
+                    action_type=atype,
+                    model_used="test",
+                    provider_used="ollama",
+                    result_data={"summary": "ok"},
+                    is_current=True,
+                    version=1,
+                )
+            )
+        run = PromptRun(
+            idea_id=idea.id,
+            action_type="FULL_PIPELINE",
+            status=PromptRunStatus.PENDING,
+        )
+        db.session.add(run)
+        db.session.commit()
+        idea_id, run_id = str(idea.id), str(run.id)
+
+    with celery_app.app_context():
+        with (
+            patch(
+                "app.tasks.ollama_tasks.run_secondary_action",
+                side_effect=RuntimeError("preview rejected"),
+            ),
+            pytest.raises(Exception, match="BUILD_CODE"),
+        ):
+            run_full_pipeline.run(idea_id, run_id=run_id)
+
+    with celery_app.app_context():
+        import uuid as _uuid
+
+        stored = db.session.get(type(idea), _uuid.UUID(idea_id))
+        assert stored.status == IdeaStatus.MAP
+        tracked = db.session.get(PromptRun, _uuid.UUID(run_id))
+        assert tracked.status == PromptRunStatus.FAILED

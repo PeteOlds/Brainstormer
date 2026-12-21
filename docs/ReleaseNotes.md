@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.134.3 — 2026-12-22
+
+### Bug fixes
+
+- **BUG.179 — Failed Build previews also remove SHIP from ideas that already carried the label.**
+  - **What changed:** when a BUILD_CODE step fails and the idea is in SHIP with no written build, the pipeline moves it back to MAP (and records the transition where an author is available). Ideas with a real written build keep SHIP.
+  - **Why:** `can_transition(SHIP → SHIP)` is a no-op, so BUG.176 only restored status when the Build step itself performed the transition. IDEA-5799 had already been left in SHIP by an earlier run and stayed there after another rejected preview.
+  - **What you now see:** a rejected Build preview on an unbuilt SHIP idea shows the idea back in MAP; a successful or previously written build is unaffected.
+  - **Migration/configuration:** none; restart web and workers to load the task change.
+  - **Verification:** integration test seeds a SHIP idea with PRD/Design but no build, fails the Build child and asserts the idea returns to MAP; full pytest and Flutter suites, type check and guardrails pass.
+
 ## v0.134.2 — 2026-12-21
 
 ### Bug fixes
