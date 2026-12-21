@@ -401,3 +401,96 @@ def test_parent_keeps_original_start_time_across_steps(celery_app, tmp_path):
 
         assert ensure_aware(tracked.started_at) == original_start
         assert tracked.duration_seconds >= 600
+
+
+def test_full_pipeline_no_op_reports_skipped(celery_app):
+    """REQ.145: SUCCESS with no work must say which artefacts were reused."""
+    from app.tasks.ollama_tasks import run_full_pipeline
+
+    with celery_app.app_context():
+        inst = make_instance(199, "FPSkip")
+        idea = seed_idea(db, inst.id, email="fpskip@t.test", status="SHIP")
+        for atype in ("PRD_DOC", "DESIGN_DOC", "BUILD_CODE"):
+            db.session.add(
+                SecondaryActionResult(
+                    idea_id=idea.id,
+                    action_type=atype,
+                    model_used="test",
+                    provider_used="ollama",
+                    result_data={"summary": "ok"},
+                    is_current=True,
+                    version=1,
+                )
+            )
+        run = PromptRun(
+            idea_id=idea.id,
+            action_type="FULL_PIPELINE",
+            status=PromptRunStatus.PENDING,
+        )
+        db.session.add(run)
+        db.session.commit()
+        idea_id, run_id = str(idea.id), str(run.id)
+
+    with celery_app.app_context():
+        run_full_pipeline.run(idea_id, run_id=run_id)
+
+    with celery_app.app_context():
+        tracked = db.session.get(PromptRun, uuid.UUID(run_id))
+        assert tracked.status == PromptRunStatus.SUCCESS
+        assert tracked.error_category == "skipped"
+        assert "PRD_DOC" in tracked.error
+        assert "nothing was regenerated" in tracked.error
+
+
+def test_failed_build_step_restores_pre_build_status(celery_app, tmp_path):
+    """BUG.176: a rejected Build preview must not strand the idea in SHIP."""
+    from app.models import IdeaStatusHistory, User
+    from app.tasks.ollama_tasks import run_full_pipeline
+
+    celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+    with celery_app.app_context():
+        inst = make_instance(198, "FPFail")
+        idea = seed_idea(db, inst.id, email="fpfail@t.test", status="MAP")
+        idea.created_by_id = User.query.filter_by(email="fpfail@t.test").one().id
+        for atype in ("PRD_DOC", "DESIGN_DOC"):
+            db.session.add(
+                SecondaryActionResult(
+                    idea_id=idea.id,
+                    action_type=atype,
+                    model_used="test",
+                    provider_used="ollama",
+                    result_data={"summary": "ok"},
+                    is_current=True,
+                    version=1,
+                )
+            )
+        run = PromptRun(
+            idea_id=idea.id,
+            action_type="FULL_PIPELINE",
+            status=PromptRunStatus.PENDING,
+        )
+        db.session.add(run)
+        db.session.commit()
+        idea_id, run_id = str(idea.id), str(run.id)
+
+    with celery_app.app_context():
+        with (
+            patch(
+                "app.tasks.ollama_tasks.run_secondary_action",
+                side_effect=RuntimeError("preview rejected"),
+            ),
+            pytest.raises(Exception, match="BUILD_CODE"),
+        ):
+            run_full_pipeline.run(idea_id, run_id=run_id)
+
+    with celery_app.app_context():
+        stored = db.session.get(type(idea), uuid.UUID(idea_id))
+        assert stored.status == IdeaStatus.MAP
+        tracked = db.session.get(PromptRun, uuid.UUID(run_id))
+        assert tracked.status == PromptRunStatus.FAILED
+        assert "BUILD_CODE" in tracked.error
+        history = IdeaStatusHistory.query.filter_by(idea_id=stored.id).all()
+        assert any(
+            h.old_status == IdeaStatus.SHIP and h.new_status == IdeaStatus.MAP
+            for h in history
+        )

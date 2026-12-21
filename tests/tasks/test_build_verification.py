@@ -418,3 +418,106 @@ def _fail_row(app_id):
         row.state = "failed"
         row.last_error = "The app exited immediately."
         db.session.commit()
+
+
+def _screen_build(celery_app):
+    """A written build with a Design that describes one screen."""
+    idea_id, target_id = _written_build(celery_app)
+    with celery_app.app_context():
+        db.session.add(
+            SecondaryActionResult(
+                idea_id=idea_id,
+                action_type="DESIGN_DOC",
+                model_used="test",
+                provider_used="ollama",
+                result_data={
+                    "screen_specs": [{"name": "Ports", "purpose": "List ports"}]
+                },
+                is_current=True,
+                version=1,
+            )
+        )
+        row = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="BUILD_CODE"
+        ).one()
+        row.result_data = {
+            **row.result_data,
+            "files": [
+                {
+                    "path": "src/app.py",
+                    "content": (
+                        "from flask import Flask, render_template\n"
+                        "app = Flask(__name__)\n"
+                        "@app.route('/ports')\n"
+                        "def ports():\n"
+                        "    return render_template('ports.html')\n"
+                    ),
+                }
+            ],
+        }
+        db.session.commit()
+    return idea_id, target_id
+
+
+def test_verify_build_fails_when_designed_screen_is_missing(celery_app):
+    """REQ.145: a healthy root is not proof the designed page works."""
+    import urllib.error
+
+    from app.tasks.supervision_tasks import verify_build
+
+    idea_id, target_id = _screen_build(celery_app)
+    with celery_app.app_context():
+        with (
+            patch(
+                "app.services.instance_helpers._spec_from_build_version",
+                return_value=(SPEC, "run app", None),
+            ),
+            patch("app.tasks.supervision_tasks.start_managed_app.run"),
+            patch("app.services.runner.poll_health", return_value=True),
+            patch(
+                "urllib.request.urlopen",
+                side_effect=lambda url, timeout: (_ for _ in ()).throw(
+                    urllib.error.HTTPError(url, 404, "missing", {}, None)
+                ),
+            ),
+        ):
+            assert verify_build.run(idea_id, target_id) == "failed"
+        row = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="BUILD_CODE"
+        ).one()
+        verification = row.result_data["verification"]
+        assert verification["state"] == "failed"
+        assert "designed screen" in verification["message"]
+        assert "/ports" in verification["message"]
+        assert verification["screen_paths"] == ["/ports"]
+
+
+def test_verify_build_healthy_when_designed_screen_responds(celery_app):
+    from app.tasks.supervision_tasks import verify_build
+
+    idea_id, target_id = _screen_build(celery_app)
+
+    class _Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    with celery_app.app_context():
+        with (
+            patch(
+                "app.services.instance_helpers._spec_from_build_version",
+                return_value=(SPEC, "run app", None),
+            ),
+            patch("app.tasks.supervision_tasks.start_managed_app.run"),
+            patch("app.services.runner.poll_health", return_value=True),
+            patch("urllib.request.urlopen", return_value=_Response()),
+        ):
+            assert verify_build.run(idea_id, target_id) == "healthy"
+        row = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="BUILD_CODE"
+        ).one()
+        assert row.result_data["verification"]["screen_paths"] == ["/ports"]

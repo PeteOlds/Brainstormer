@@ -1,0 +1,78 @@
+"""REQ.145: designed screens are probed, not the generic app root."""
+
+from app.services.build_ui_paths import designed_ui_paths, screen_probe_urls
+
+APP = """
+from flask import Flask, render_template
+app = Flask(__name__)
+
+@app.route('/api/health')
+def health():
+    return {'ok': True}
+
+@app.route('/instance_ports')
+def ports():
+    return render_template('instance_ports.html', ports=[])
+
+@app.route('/')
+def home():
+    return '<html><body>Designed home</body></html>'
+"""
+
+DESIGN = {"screen_specs": [{"name": "Instance Ports", "purpose": "List ports"}]}
+
+
+def test_designed_ui_paths_finds_rendered_screens():
+    files = [{"path": "src/app.py", "content": APP}]
+    assert designed_ui_paths(files, DESIGN) == ["/instance_ports", "/"]
+
+
+def test_designed_ui_paths_ignores_api_only_designs():
+    files = [{"path": "src/app.py", "content": APP}]
+    assert designed_ui_paths(files, {"screens": "API only, no screens"}) == []
+    assert designed_ui_paths(files, None) == []
+
+
+def test_designed_ui_paths_ignores_injected_home_and_dynamic_routes():
+    content = """
+from flask import Flask
+app = Flask(__name__)
+
+@app.route('/')
+def _brainstormer_home():
+    return '<h1>App is running</h1>'
+
+@app.route('/item/<item_id>')
+def item(item_id):
+    return render_template('item.html', item_id=item_id)
+"""
+    files = [{"path": "app.py", "content": content}]
+    assert designed_ui_paths(files, DESIGN) == []
+
+
+def test_designed_ui_paths_uses_entry_import_graph():
+    entry = """
+from flask import Flask
+from . import views
+app = Flask(__name__)
+"""
+    views = """
+from flask import render_template
+from app import app
+
+@app.route('/ports')
+def ports():
+    return render_template('ports.html')
+"""
+    files = [
+        {"path": "src/app.py", "content": entry},
+        {"path": "src/views.py", "content": views},
+    ]
+    assert designed_ui_paths(files, DESIGN) == ["/ports"]
+
+
+def test_screen_probe_urls():
+    assert screen_probe_urls("http://127.0.0.1:5002/", ["/", "/ports"]) == [
+        "http://127.0.0.1:5002/",
+        "http://127.0.0.1:5002/ports",
+    ]

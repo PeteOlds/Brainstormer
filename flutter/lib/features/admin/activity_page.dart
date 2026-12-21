@@ -677,6 +677,7 @@ class _RunTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = (run['status'] ?? '').toString();
     final failed = status == 'FAILED';
+    final skipped = run['error_category']?.toString() == 'skipped';
     final title = (run['prompt_title'] ?? run['action_type'] ?? 'Generation')
         .toString();
     final ideaRef = run['idea_reference']?.toString();
@@ -715,12 +716,19 @@ class _RunTile extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(details, maxLines: 1, overflow: TextOverflow.ellipsis),
-          if (failed && run['error'] != null)
+          if ((failed || skipped) && run['error'] != null)
             Text(
-              '${run['error_category'] ?? 'error'}: ${run['error']}',
+              skipped
+                  ? run['error'].toString()
+                  : '${run['error_category'] ?? 'error'}: ${run['error']}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              style: skipped
+                  ? TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    )
+                  : TextStyle(color: Theme.of(context).colorScheme.error),
             ),
         ],
       ),

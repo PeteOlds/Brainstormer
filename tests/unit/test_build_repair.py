@@ -214,3 +214,23 @@ def test_repair_written_build_rewrites_postgres_column_types(tmp_path):
     assert "src/app.py" in paths
     assert any("column types" in w for w in warnings)
     assert repair_written_build(str(tmp_path))[1] == []
+
+
+def test_inject_root_route_skips_designs_with_screens():
+    """REQ.145: the generic upload home must not mask a missing screen."""
+    from app.services.build_file_helpers import _inject_root_route
+
+    files = [
+        {
+            "path": "src/app.py",
+            "content": "from flask import Flask\napp = Flask(__name__)\n",
+        }
+    ]
+    design = {"screen_specs": [{"name": "Dashboard", "purpose": "Show metrics"}]}
+    _inject_root_route(files, design=design)
+    assert "_brainstormer_home" not in files[0]["content"]
+    assert "_brainstormer_upload" not in files[0]["content"]
+
+    # API-only designs keep the friendly fallback.
+    _inject_root_route(files, design={"screens": "API only — no UI."})
+    assert "@app.route('/')" in files[0]["content"]

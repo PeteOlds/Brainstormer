@@ -179,14 +179,23 @@ def repair_upload_route(content: str) -> tuple[str, str | None]:
     return fixed, "added the missing POST /upload handler for the upload form."
 
 
-def _inject_root_route(files: list) -> None:
+def _inject_root_route(files: list, design: dict | None = None) -> None:
     """Add a simple root route to Flask/FastAPI apps that lack one.
 
     Non-technical users expect "Open app" to show something. If the app
     has no '/' route, append a minimal one so they don't see a 404.
     Flask apps also get the matching POST /upload handler (BUG.140), so
     the form on the injected page actually works.
+
+    REQ.145: a Design with screens must never get this placeholder — it
+    hid builds where the designed page was missing or unreachable. The
+    build lint rejects those manifests, so skipping injection exposes a
+    real failure instead of a healthy-looking wrong page.
     """
+    from app.services.build_manifest_checks import design_requires_ui
+
+    if design_requires_ui(design):
+        return
     for entry in files or []:
         if not isinstance(entry, dict):
             continue

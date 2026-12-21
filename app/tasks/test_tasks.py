@@ -10,6 +10,7 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime, timezone
+from typing import Any
 
 import structlog
 
@@ -449,6 +450,33 @@ def _http_ok(url, timeout=5):
         return False
 
 
+def _designed_ui_state(idea: Any, build: Any, workdir: str) -> tuple[list[str], bool]:
+    """(screen paths, design requires screens) for the confirmed build.
+
+    REQ.145: the built app and the repo are merged because incremental
+    builds restate only the files they changed, while the page a user
+    opens may live in an unchanged module.
+    """
+    from app.models import SecondaryActionResult
+    from app.services.build_manifest_checks import design_requires_ui
+    from app.services.build_service import existing_repo_files
+    from app.services.build_ui_paths import designed_ui_paths
+
+    design_row = SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type="DESIGN_DOC", is_current=True
+    ).first()
+    design = design_row.result_data if design_row is not None else None
+    requires_ui = design_requires_ui(design)
+    if not requires_ui:
+        return [], False
+    files = list((build.result_data or {}).get("files") or [])
+    try:
+        files += list(existing_repo_files(workdir))
+    except Exception:  # noqa: BLE001
+        pass
+    return designed_ui_paths(files, design), True
+
+
 def _app_responding(url, timeout=5):
     """True when anything HTTP answers at ``url`` (BUG.149).
 
@@ -562,6 +590,10 @@ def run_idea_tests(
         _finish(TestRunStatus.FAILED, 100, f"Build folder is gone: {workdir}")
         _record_test_failure(idea, f"Build folder is gone: {workdir}")
         return
+
+    # REQ.145: derive the designed screen paths once, from the files that
+    # are actually on disk plus the stored manifest.
+    screen_paths, requires_ui = _designed_ui_state(idea, build, workdir)
 
     venv_python = None
     venv_dir = spec.get("venv_dir") or ""
@@ -1011,18 +1043,54 @@ def run_idea_tests(
             )
 
         # Auto-verify remaining manual/UI checks when smoke passes.
+        # REQ.145: a UI check is not proved by GET / — that is the generic
+        # page Brainstormer injects. Probe the routes the Design actually
+        # asks for instead, and fail honestly when none are reachable.
+        liveness_phrases = (
+            "main screen",
+            "opens in a browser",
+            "app responds at its url",
+            "app starts from",
+        )
+        screen_evidence = ""
+        if ready and requires_ui and screen_paths:
+            results = [
+                (path, _http_ok(app_url.rstrip("/") + path)) for path in screen_paths
+            ]
+            screen_evidence = ", ".join(
+                f"GET {path} -> {'ok' if ok else 'failed'}" for path, ok in results
+            )
         if ready:
             for r in IdeaTest.query.filter_by(idea_id=idea.id, source="build").all():
                 if r.status != TestStatus.NOT_RUN:
                     continue
                 low = (r.name or "").lower()
-                if (
-                    "ui:" in low
-                    or "main screen" in low
-                    or "opens in a browser" in low
-                    or "app responds at its url" in low
-                    or "app starts from" in low
-                ):
+                if not any(phrase in low for phrase in ("ui:", *liveness_phrases)):
+                    continue
+                if any(phrase in low for phrase in liveness_phrases):
+                    _update_row(
+                        r,
+                        TestStatus.PASSED,
+                        f"Automated smoke check passed: GET {app_url} responded.",
+                    )
+                elif requires_ui and not screen_paths:
+                    _update_row(
+                        r,
+                        TestStatus.FAILED,
+                        "No designed screen route found in this build; "
+                        f"GET {app_url} is only the app-entry probe.",
+                    )
+                elif requires_ui:
+                    ok = all(
+                        _http_ok(app_url.rstrip("/") + path) for path in screen_paths
+                    )
+                    _update_row(
+                        r,
+                        TestStatus.PASSED if ok else TestStatus.FAILED,
+                        screen_evidence
+                        or "No designed screen route found in this build.",
+                    )
+                else:
                     _update_row(
                         r,
                         TestStatus.PASSED,

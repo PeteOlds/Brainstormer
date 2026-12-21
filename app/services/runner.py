@@ -57,6 +57,21 @@ class Runner(ABC):
 _RUNNER_PATH = "/usr/local/bin:/usr/bin:/bin"
 
 
+def probe_screen(url: str, timeout: float = 5) -> bool:
+    """True only when a designed screen answers with 2xx/3xx.
+
+    ``poll_health`` deliberately accepts any HTTP response (even 404) as
+    liveness; REQ.145 needs the stricter check so a missing designed
+    route cannot masquerade as a working screen.
+    """
+    try:
+        with urllib.request.urlopen(url.strip(), timeout=timeout) as res:  # nosec B310
+            status = int(res.status)
+            return 200 <= status < 400
+    except Exception:
+        return False
+
+
 def poll_health(url: str | None, timeout: float = 3) -> bool | None:
     """Health check that works from any container on the host network.
 
