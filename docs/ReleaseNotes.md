@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.134.4 — 2026-12-22
+
+### Bug fixes
+
+- **BUG.161 — Similar ideas no longer prints a raw API exception.**
+  - **What changed:** the idea detail page treats a 404 from the Similar-ideas endpoint as "not indexed yet", showing a plain-language message with the existing Retry embedding button; all other failures show a short "temporarily unavailable" line. The raw `ApiException(404): This idea has no embedding yet. Try again later` text is never displayed.
+  - **Why:** the API's 404 is an expected state for an idea without an embedding (for example IDEA-5132), but the UI rendered `e.toString()` directly, so users saw an exception string that looked like a crash.
+  - **What you now see:** under Similar ideas, "This idea is not indexed yet. Similar ideas will appear once its embedding is ready — retry to generate it now.", with a Retry embedding button. Successful matches and the "No close matches found" state are unchanged.
+  - **Migration/configuration:** none; rebuild the Flutter web bundle to load the new UI.
+  - **Verification:** Flutter test for the friendly message (404 and 500 cases), full pytest and Flutter suites, version sync, type check and external-call guardrail, plus a live UI check on IDEA-5132.
+
 ## v0.134.3 — 2026-12-22
 
 ### Bug fixes

@@ -55,9 +55,9 @@ void main() {
                     'prompt_title': 'Old',
                     'summary': 'An earlier take on this.',
                     'similarity_score': 0.93,
-                  }
-                ]
-              }
+                  },
+                ],
+              },
             }),
             200,
             headers: {'content-type': 'application/json'},
@@ -99,5 +99,21 @@ void main() {
       'Match: 85%\nCodePilot Navigator helps teams generate API docs',
     );
     expect(similarIdeaSubtitle({'similarity_score': 0.9}), 'Match: 90%');
+  });
+
+  test('similarIdeasMessage hides raw ApiException details (BUG.161)', () {
+    final text = similarIdeasMessage(
+      ApiException(
+        'This idea has no embedding yet. Try again later.',
+        statusCode: 404,
+      ),
+    );
+    expect(text, contains('not indexed yet'));
+    expect(text, isNot(contains('ApiException')));
+    expect(text, isNot(contains('404')));
+    expect(
+      similarIdeasMessage(ApiException('server broke', statusCode: 500)),
+      contains('temporarily unavailable'),
+    );
   });
 }
