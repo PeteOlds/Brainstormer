@@ -196,6 +196,16 @@ String similarIdeaSubtitle(Map<String, dynamic> row) {
   return summary.isNotEmpty ? '$match\n$summary' : match;
 }
 
+/// BUG.161: turn a failed Similar-ideas call into a plain-language line.
+/// The old UI printed `ApiException(404): This idea has no embedding yet.
+/// Try again later`, which looked like a crash to non-technical users.
+String similarIdeasMessage(Object error) {
+  if (error is ApiException && error.statusCode == 404) {
+    return 'This idea is not indexed yet. Retry to generate its embedding.';
+  }
+  return 'Similar ideas are temporarily unavailable. Please try again.';
+}
+
 /// Canonical grouping order for secondary analyses (BUG.102), shared by
 /// the selection buttons and the Analysis results tab. Mirrors
 /// `ANALYSIS_GROUPS` in `app/services/secondary_actions.py`.
@@ -373,7 +383,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   bool _diagnosingApp = false;
   List<Map<String, dynamic>> _similar = const [];
   bool _similarLoading = false;
-  String? _similarError;
+  Object? _similarError;
+  bool _similarEmbeddingPending = false;
   final _refineDraft = TextEditingController();
   bool _guidedRefineStarted = false;
   bool _guidedRefineBusy = false;
@@ -484,12 +495,23 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     setState(() {
       _similarLoading = true;
       _similarError = null;
+      _similarEmbeddingPending = false;
     });
     try {
       final rows = await ref.read(ideasRepositoryProvider).similar(id);
       if (mounted) setState(() => _similar = rows);
     } catch (e) {
-      if (mounted) setState(() => _similarError = e.toString());
+      if (!mounted) return;
+      // BUG.161: a 404 means "not indexed yet", not a broken app. Never
+      // print the raw ApiException at the user.
+      if (e is ApiException && e.statusCode == 404) {
+        setState(() {
+          _similar = const [];
+          _similarEmbeddingPending = true;
+        });
+      } else {
+        setState(() => _similarError = e);
+      }
     } finally {
       if (mounted) setState(() => _similarLoading = false);
     }
@@ -500,7 +522,12 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       await ref.read(ideasRepositoryProvider).reembed(id);
       await _loadSimilar(id);
     } catch (e) {
-      if (mounted) setState(() => _similarError = e.toString());
+      if (mounted) {
+        setState(() {
+          _similarEmbeddingPending = false;
+          _similarError = e;
+        });
+      }
     }
   }
 
@@ -3258,7 +3285,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 height: 16,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            else if (_similarError != null)
+            else if (_similarError != null || _similarEmbeddingPending)
               TextButton.icon(
                 key: const Key('retry_embedding'),
                 icon: const Icon(Icons.refresh, size: 16),
@@ -3267,11 +3294,22 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
               ),
           ],
         ),
-        if (_similarError != null)
+        if (_similarEmbeddingPending)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Similar ideas unavailable: $_similarError',
+              'This idea is not indexed yet. Similar ideas will appear once '
+              'its embedding is ready — retry to generate it now.',
+              key: const Key('similar_embedding_pending'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          )
+        else if (_similarError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              similarIdeasMessage(_similarError!),
+              key: const Key('similar_unavailable'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           )
