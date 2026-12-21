@@ -301,11 +301,12 @@ def ui_wiring_problems(
     UI gate passed on file presence alone. Require the entry app's local
     import graph to reference a template and define a root route.
 
-    Skipped when the target repo already provides UI: an incremental
-    manifest may change the entry app while the render call lives in a
-    repo module the manifest does not restate.
+    The root-route check applies to incremental builds too: a manifest may
+    restate only the API file while the design still needs a real screen.
+    ``existing_ui`` only relaxes the dead-template check, because the
+    render call may live in a repo module the manifest does not restate.
     """
-    if existing_ui or not design_requires_ui(design):
+    if not design_requires_ui(design):
         return []
     entry = _entry_path(files)
     if entry is None:
@@ -315,19 +316,18 @@ def ui_wiring_problems(
         for entry_file in files or []
         if _entry_field(entry_file, "path").lower().endswith(_TEMPLATE_SUFFIXES)
     ]
-    if not templates:
-        return []  # missing UI is reported by the UI gate
 
     graph = "\n".join(_local_graph(entry, files))
     problems: list[str] = []
-    referenced = [path for path in templates if path.rsplit("/", 1)[-1] in graph]
-    if not referenced:
-        names = ", ".join(path.rsplit("/", 1)[-1] for path in templates[:3])
-        problems.append(
-            f"the Design describes screens but the runnable app never renders "
-            f"{names} — add a route in {entry} that renders the designed screen "
-            "instead of leaving the template unused"
-        )
+    if templates and not existing_ui:
+        referenced = [path for path in templates if path.rsplit("/", 1)[-1] in graph]
+        if not referenced:
+            names = ", ".join(path.rsplit("/", 1)[-1] for path in templates[:3])
+            problems.append(
+                f"the Design describes screens but the runnable app never renders "
+                f"{names} — add a route in {entry} that renders the designed screen "
+                "instead of leaving the template unused"
+            )
     if not re.search(r"@\w+\.(?:route|get)\(\s*['\"]/?['\"]", graph):
         problems.append(
             "the app has no '/' route, so users would see a generic placeholder "

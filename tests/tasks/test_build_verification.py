@@ -521,3 +521,58 @@ def test_verify_build_healthy_when_designed_screen_responds(celery_app):
             idea_id=idea_id, action_type="BUILD_CODE"
         ).one()
         assert row.result_data["verification"]["screen_paths"] == ["/ports"]
+
+
+def test_verify_build_fails_when_screen_design_has_no_route(celery_app):
+    """BUG.178: a 404 root must not count as a healthy designed screen."""
+    from app.tasks.supervision_tasks import verify_build
+
+    idea_id, target_id = _written_build(celery_app)
+    with celery_app.app_context():
+        db.session.add(
+            SecondaryActionResult(
+                idea_id=idea_id,
+                action_type="DESIGN_DOC",
+                model_used="test",
+                provider_used="ollama",
+                result_data={
+                    "screen_specs": [{"name": "Ports", "purpose": "List ports"}]
+                },
+                is_current=True,
+                version=1,
+            )
+        )
+        row = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="BUILD_CODE"
+        ).one()
+        row.result_data = {
+            **row.result_data,
+            "files": [
+                {
+                    "path": "src/app.py",
+                    "content": (
+                        "from flask import Flask, jsonify\n"
+                        "app = Flask(__name__)\n"
+                        "@app.route('/api/ports')\n"
+                        "def ports():\n"
+                        "    return jsonify([])\n"
+                    ),
+                }
+            ],
+        }
+        db.session.commit()
+        with (
+            patch(
+                "app.services.instance_helpers._spec_from_build_version",
+                return_value=(SPEC, "run app", None),
+            ),
+            patch("app.tasks.supervision_tasks.start_managed_app.run"),
+            patch("app.services.runner.poll_health", return_value=True),
+        ):
+            assert verify_build.run(idea_id, target_id) == "failed"
+        stored = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="BUILD_CODE"
+        ).one()
+        verification = stored.result_data["verification"]
+        assert "no reachable screen route" in verification["message"]
+        assert verification["screen_paths"] == []
