@@ -1117,7 +1117,18 @@ def run_pipeline_step(
                 idea.status = IdeaStatus.MAP
                 db.session.commit()
         elif step == "BUILD_CODE":
-            if can_transition(idea.status, IdeaStatus.SHIP):
+            written = any(
+                (row.result_data or {}).get("written")
+                for row in SecondaryActionResult.query.filter_by(
+                    idea_id=idea.id, action_type="BUILD_CODE"
+                ).all()
+            )
+            if idea.status == IdeaStatus.SHIP and not written:
+                # BUG.179: SHIP with no written build is a label from an
+                # earlier stage, not a completed Build. A failed step must
+                # return it to MAP (the Design stage).
+                build_transition_from = IdeaStatus.MAP
+            elif can_transition(idea.status, IdeaStatus.SHIP):
                 # Remember the pre-build stage; a failed step restores it.
                 build_transition_from = idea.status
                 idea.status = IdeaStatus.SHIP
