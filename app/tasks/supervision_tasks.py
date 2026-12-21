@@ -491,14 +491,53 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
     # healthy. Require the managed app itself to be running.
     if app_row.state == "failed":
         healthy = False
+
+    # REQ.145: a healthy root is still not proof the designed screen is
+    # reachable. Probe the GET routes the runnable app uses to render UI.
+    screen_paths: list[str] = []
+    screen_problem: str | None = None
+    if healthy is True:
+        try:
+            from app.services.build_service import existing_repo_files
+            from app.services.build_ui_paths import (
+                designed_ui_paths,
+                screen_probe_urls,
+            )
+
+            design_row = SecondaryActionResult.query.filter_by(
+                idea_id=idea.id, action_type="DESIGN_DOC", is_current=True
+            ).first()
+            files = list((version_row.result_data or {}).get("files") or [])
+            try:
+                files += list(existing_repo_files(spec.get("workdir") or ""))
+            except Exception:  # noqa: BLE001
+                pass
+            screen_paths = designed_ui_paths(
+                files, design_row.result_data if design_row is not None else None
+            )
+            from app.services.runner import probe_screen
+
+            base_url = app_row.open_url or app_row.health_url
+            for url in screen_probe_urls(base_url, screen_paths):
+                if not probe_screen(url):
+                    screen_problem = f"designed screen did not respond at {url}"
+                    break
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("screen_probe_error", error=str(exc)[:200])
+    if screen_problem is not None:
+        healthy = False
+
     state = "healthy" if healthy is True else "failed"
     message = (
         "App started and answered its health check."
         if healthy is True
         else (
-            app_row.last_error
-            if app_row.state == "failed" and app_row.last_error
-            else "The app did not answer its health check."
+            screen_problem
+            or (
+                app_row.last_error
+                if app_row.state == "failed" and app_row.last_error
+                else "The app did not answer its health check."
+            )
         )
     )
     log_tail = ""
@@ -512,6 +551,7 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         "message": message,
         "log_tail": log_tail,
         "checked_at": _now().isoformat(),
+        "screen_paths": screen_paths,
         **({"repair_attempted": True} if prior_repair_attempted else {}),
     }
     if state == "failed":

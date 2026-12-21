@@ -25,6 +25,26 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.134.0 — 2026-12-21
+
+### Features
+
+- **REQ.145 — Built apps show the designed screen, and pipeline results say what really happened.**
+  - **What changed:** confirm-write no longer injects the generic "App is running — upload an image" home page when the Design describes screens; a new pure helper derives the GET routes the entry app actually uses to render designed UI, and both Re-verify and the Test tab's smoke runner probe those routes instead of treating any 200 on `/` as success. A full-pipeline run with every artefact already present still reports SUCCESS but now carries a neutral `skipped:` note listing the reused artefacts, shown in Admin → Activity (web and Flutter).
+  - **Why:** reviewing IDEA-3638, IDEA-9419 and IDEA-7121 showed healthy verification and passed UI checks on apps whose designed screen was missing or never routed — the injected placeholder and a bare GET `/` made them look complete. Re-running a finished pipeline also reported SUCCESS in milliseconds with no work done.
+  - **What you now see:** a built screen design has no injected upload page; if the designed route does not respond, Re-verify reports "designed screen did not respond at …" and the UI test rows fail with the path and status. A no-op full-pipeline row shows "skipped: PRD_DOC, DESIGN_DOC, BUILD_CODE already generated; nothing was regenerated." in grey italics.
+  - **Migration/configuration:** none. Restart web and workers to load the new Python code; rebuild the Flutter web bundle for the activity note. Previously written builds keep their old verification record until Re-verify is pressed.
+  - **Verification:** unit tests for design-aware injection and screen-path extraction (including local import graphs and API-only opt-outs), integration tests for failed/passing screen probes in `verify_build` and a skipped full-pipeline run, full pytest (1087 passed, 12 skipped, 79.94% coverage), Flutter tests (110 passed), Black/isort, version sync and external-call guardrail.
+
+### Bug fixes
+
+- **BUG.176 — A failed Build step no longer leaves the idea in SHIP.**
+  - **What changed:** `run_pipeline_step` remembers the status before its BUILD_CODE transition and restores it on timeout, target-resolution failure, a failed child run or a stored-result check failure, writing an `IdeaStatusHistory` row when the idea has an author. A status changed by a user while the pipeline runs is never overwritten.
+  - **Why:** the Build step moved the idea to SHIP before calling the model, so a rejected preview (IDEA-5799, v0.134.0 review) left the idea marked SHIP with no build at all.
+  - **What you now see:** a rejected or timed-out Build preview returns the idea to its pre-build stage (typically MAP) and the parent Activity run still shows the exact step and error.
+  - **Migration/configuration:** none; no schema change.
+  - **Verification:** integration test seeds a MAP idea with PRD/Design, fails the Build child, and asserts the idea is back in MAP with a `SHIP → MAP` history row and a FAILED parent run.
+
 ## v0.133.49 — 2026-12-20
 
 ### Bug fixes

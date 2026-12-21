@@ -564,3 +564,51 @@ def test_sample_payload_ignores_missing_field_clause_in_positive_check():
         "— and a clear error for a missing field.",
     )
     assert payload == {"description": "sample"}
+
+    def test_designed_ui_state_uses_current_design(self, app, tmp_path):
+        """REQ.145: UI checks use the design's screens, not GET /."""
+        with app.app_context():
+            idea = _idea(ref="IDEA-TT-UI")
+            db.session.add(
+                SecondaryActionResult(
+                    idea_id=idea.id,
+                    action_type="DESIGN_DOC",
+                    model_used="test",
+                    provider_used="ollama",
+                    result_data={
+                        "screen_specs": [{"name": "Ports", "purpose": "List ports"}]
+                    },
+                    is_current=True,
+                    version=1,
+                )
+            )
+            build = SecondaryActionResult(
+                idea_id=idea.id,
+                action_type="BUILD_CODE",
+                model_used="test",
+                provider_used="ollama",
+                result_data={
+                    "written": True,
+                    "files": [
+                        {
+                            "path": "src/app.py",
+                            "content": (
+                                "from flask import Flask, render_template\n"
+                                "app = Flask(__name__)\n"
+                                "@app.route('/ports')\n"
+                                "def ports():\n"
+                                "    return render_template('ports.html')\n"
+                            ),
+                        }
+                    ],
+                },
+                is_current=True,
+                version=1,
+            )
+            db.session.add(build)
+            db.session.commit()
+            paths, requires_ui = test_tasks._designed_ui_state(
+                idea, build, str(tmp_path)
+            )
+            assert requires_ui is True
+            assert paths == ["/ports"]

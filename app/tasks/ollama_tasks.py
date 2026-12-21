@@ -654,7 +654,12 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
         runtime["start_command"] = runbook["command"]
     # Ensure the app has a root route so "Open app" doesn't 404 for
     # non-technical users. Only inject if no existing root route.
-    _inject_root_route(manifest_files)
+    # REQ.145: only API-only builds get Brainstormer's generic home page;
+    # a screen design must ship its own reachable screen.
+    _inject_root_route(
+        manifest_files,
+        design=design_row.result_data if design_row is not None else None,
+    )
     # (requirements already ensured above, before lint)
     try:
         written, skipped = write_manifest(
@@ -958,6 +963,18 @@ def run_full_pipeline(
         step = _next_pipeline_step(idea.id)
         if step is None:
             if run is not None:
+                # REQ.145: do not present a no-op as if work was done.
+                existing = [
+                    name
+                    for name in PIPELINE_STEPS
+                    if _has_current_result(idea.id, name)
+                ]
+                run.error = (
+                    "skipped: "
+                    + ", ".join(existing)
+                    + " already generated; nothing was regenerated."
+                )
+                run.error_category = "skipped"
                 run.mark_success()
                 db.session.commit()
             return
@@ -1018,6 +1035,37 @@ def run_pipeline_step(
         if parent_id:
             _record_failure(parent_id, f"{step}: {reason}", error_category=category)
 
+    build_transition_from = None
+
+    def _undo_build_transition():
+        """BUG.176: a failed Build step must not strand the idea in SHIP."""
+        if step != "BUILD_CODE" or build_transition_from is None:
+            return
+        try:
+            db.session.refresh(idea)
+        except Exception:  # noqa: BLE001
+            pass
+        if idea.status != IdeaStatus.SHIP or build_transition_from == IdeaStatus.SHIP:
+            return
+        idea.status = build_transition_from
+        if idea.created_by_id is not None:
+            from app.models import IdeaStatusHistory
+
+            db.session.add(
+                IdeaStatusHistory(
+                    idea_id=idea.id,
+                    old_status=IdeaStatus.SHIP,
+                    new_status=build_transition_from,
+                    changed_by_id=idea.created_by_id,
+                )
+            )
+        db.session.commit()
+        logger.warning(
+            "pipeline_build_failed_status_restored",
+            idea_id=str(idea.id),
+            status=build_transition_from.value,
+        )
+
     idea = Idea.query.get(idea_id)
     if not idea:
         _fail_parent("Idea not found")
@@ -1070,6 +1118,8 @@ def run_pipeline_step(
                 db.session.commit()
         elif step == "BUILD_CODE":
             if can_transition(idea.status, IdeaStatus.SHIP):
+                # Remember the pre-build stage; a failed step restores it.
+                build_transition_from = idea.status
                 idea.status = IdeaStatus.SHIP
                 db.session.commit()
             # The Build route normally resolves (and lazily creates) a
@@ -1110,11 +1160,13 @@ def run_pipeline_step(
             limit = int(timelimit[1])
         reason = f"timed out after {max(1, limit // 60)} minutes"
         db.session.rollback()
+        _undo_build_transition()
         _fail_child(reason, category="timeout")
         _fail_parent(reason, category="timeout")
         raise _PipelineStepFailed(f"{step}: {reason}")
     except Exception as exc:
         db.session.rollback()
+        _undo_build_transition()
         parent_row = (
             db.session.get(PromptRun, uuid.UUID(parent_id)) if parent_id else None
         )
@@ -1144,6 +1196,7 @@ def run_pipeline_step(
     child_row = _child_row()
     if child_row is not None and child_row.status == PromptRunStatus.FAILED:
         reason = child_row.error or "step failed"
+        _undo_build_transition()
         _fail_parent(reason, category=child_row.error_category)
         raise _PipelineStepFailed(f"{step}: {reason}")
     if not _has_current_result(idea.id, step):
@@ -1151,6 +1204,7 @@ def run_pipeline_step(
             "step finished without a stored result; "
             "the full run cannot be marked successful."
         )
+        _undo_build_transition()
         _fail_child(reason)
         _fail_parent(reason)
         raise _PipelineStepFailed(f"{step}: {reason}")
