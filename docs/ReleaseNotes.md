@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.134.1 — 2026-12-21
+
+### Bug fixes
+
+- **BUG.177 — Designed-route detection keeps a real screen named like the injected home.**
+  - **What changed:** `designed_ui_paths` now skips `_brainstormer_*` functions only when they contain no `render_template` call, so a model that reuses the injected function name for a real designed screen is still probed by Re-verify and the Test tab.
+  - **Why:** the rebuilt IDEA-9419 app renders its dashboard through a function named `_brainstormer_home`; the first REQ.145 helper treated that name as an injected stub, reported no screen paths, and marked verification healthy without checking the dashboard.
+  - **What you now see:** verification records `screen_paths: ["/"]` for IDEA-9419 v4 and checks that URL; UI checks use the real screen route.
+  - **Migration/configuration:** none; restart web and workers to load the helper.
+  - **Verification:** unit test for a `_brainstormer_home` route that calls `render_template`, plus live re-verification of IDEA-9419 after deployment.
+
 ## v0.134.0 — 2026-12-21
 
 ### Features

@@ -43,6 +43,23 @@ def _route_path(decorator: ast.expr) -> str | None:
     return None
 
 
+def _calls_render_template(node: ast.AST) -> bool:
+    for child in ast.walk(node):
+        if isinstance(child, ast.Call):
+            func = child.func
+            if isinstance(func, ast.Name) and func.id in {
+                "render_template",
+                "render_template_string",
+            }:
+                return True
+            if isinstance(func, ast.Attribute) and func.attr in {
+                "render_template",
+                "render_template_string",
+            }:
+                return True
+    return False
+
+
 def _renders_ui(node: ast.AST) -> bool:
     for child in ast.walk(node):
         if isinstance(child, ast.Call):
@@ -95,8 +112,11 @@ def designed_ui_paths(files: list, design: dict | None = None) -> list[str]:
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             # Brainstormer's injected home/upload stubs are not designed
-            # screens even though they contain HTML.
-            if node.name.startswith("_brainstormer_"):
+            # screens even though they contain HTML. A model may reuse the
+            # function name but render a real template — keep that route.
+            if node.name.startswith("_brainstormer_") and not _calls_render_template(
+                node
+            ):
                 continue
             if not _renders_ui(node):
                 continue
