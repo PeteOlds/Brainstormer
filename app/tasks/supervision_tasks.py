@@ -498,6 +498,7 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
     screen_problem: str | None = None
     if healthy is True:
         try:
+            from app.services.build_manifest_checks import design_requires_ui
             from app.services.build_service import existing_repo_files
             from app.services.build_ui_paths import (
                 designed_ui_paths,
@@ -507,14 +508,18 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
             design_row = SecondaryActionResult.query.filter_by(
                 idea_id=idea.id, action_type="DESIGN_DOC", is_current=True
             ).first()
+            design = design_row.result_data if design_row is not None else None
             files = list((version_row.result_data or {}).get("files") or [])
             try:
                 files += list(existing_repo_files(spec.get("workdir") or ""))
             except Exception:  # noqa: BLE001
                 pass
-            screen_paths = designed_ui_paths(
-                files, design_row.result_data if design_row is not None else None
-            )
+            screen_paths = designed_ui_paths(files, design)
+            if design_requires_ui(design) and not screen_paths:
+                screen_problem = (
+                    "the Design describes screens but this build has no "
+                    "reachable screen route"
+                )
             from app.services.runner import probe_screen
 
             base_url = app_row.open_url or app_row.health_url

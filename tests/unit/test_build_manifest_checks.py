@@ -360,11 +360,12 @@ def test_wired_screen_imported_from_package_passes():
     assert not any("no '/' route" in p for p in problems)
 
 
-def test_incremental_repo_with_ui_skips_wiring_check():
+def test_incremental_repo_with_ui_skips_dead_template_check_only():
     """An incremental manifest may touch the entry app while the render
-    call lives in a repo module not restated in the manifest."""
+    call lives in a repo module not restated in the manifest. The root
+    route is still required (BUG.178)."""
     files = [
-        {"path": "app.py", "content": "print('changed')\n"},
+        {"path": "app.py", "content": WIRED_APP},
         {"path": "templates/index.html", "content": "<h1>Hi</h1>\n"},
     ]
     problems = check_manifest_files(files, design=SCREEN_DESIGN, existing_ui=True)
@@ -446,3 +447,34 @@ def test_third_party_imports_are_not_local_import_problems():
     ]
     problems = check_manifest_files(files)
     assert not any("which is not in the manifest" in p for p in problems)
+
+
+def test_incremental_screen_build_still_needs_a_root_route():
+    """BUG.178: existing UI on disk must not excuse a rootless entry app."""
+    from app.services.build_manifest_checks import ui_wiring_problems
+
+    files = [
+        {
+            "path": "src/app.py",
+            "content": (
+                "from flask import Flask, jsonify\n"
+                "app = Flask(__name__)\n"
+                "@app.route('/api/ports')\n"
+                "def ports():\n"
+                "    return jsonify([])\n"
+            ),
+        }
+    ]
+    problems = ui_wiring_problems(files, SCREEN_DESIGN, existing_ui=True)
+    assert any("no '/' route" in p for p in problems)
+
+
+def test_incremental_screen_build_with_wired_root_passes():
+    from app.services.build_manifest_checks import ui_wiring_problems
+
+    problems = ui_wiring_problems(
+        [{"path": "src/app.py", "content": WIRED_APP}],
+        SCREEN_DESIGN,
+        existing_ui=True,
+    )
+    assert problems == []

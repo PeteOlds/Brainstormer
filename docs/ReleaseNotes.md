@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.134.2 — 2026-12-21
+
+### Bug fixes
+
+- **BUG.178 — Incremental builds and verification no longer excuse a missing screen.**
+  - **What changed:** the UI-wiring lint now always requires a `/` route in the entry app when the Design describes screens, even when the repo already has UI files on disk; `existing_ui` only relaxes the dead-template check. Re-verify also fails with "the Design describes screens but this build has no reachable screen route" when no designed route is found, instead of treating any HTTP response on `/` as healthy.
+  - **Why:** the rebuilt IDEA-7121 wrote a manifest with no root route while its template stayed on disk; the incremental `existing_ui` exemption skipped the whole wiring check, and verification called a 404 root healthy. Users got no screen at all.
+  - **What you now see:** a build like that is rejected at preview/write with the exact root-route problem; if a written build still has no screen route, Re-verify reports the failure rather than a green tick.
+  - **Migration/configuration:** none; restart web and workers to load the lint and verification changes.
+  - **Verification:** unit tests for incremental builds with and without a wired root, a verification test for a screen design with no route, full pytest (1091 passed, 12 skipped, 79.96% coverage), Flutter tests (110 passed), type check, version sync and external-call guardrail.
+
 ## v0.134.1 — 2026-12-21
 
 ### Bug fixes
