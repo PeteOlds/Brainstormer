@@ -576,3 +576,80 @@ def test_verify_build_fails_when_screen_design_has_no_route(celery_app):
         verification = stored.result_data["verification"]
         assert "no reachable screen route" in verification["message"]
         assert verification["screen_paths"] == []
+
+
+def test_verify_build_fails_with_manual_step_when_frontend_not_built(celery_app):
+    """REQ.146: an unbuilt Vite app gets the exact build instruction."""
+    from app.tasks.supervision_tasks import verify_build
+
+    idea_id, target_id = _written_build(celery_app)
+    with celery_app.app_context():
+        spec = {**SPEC, "workdir": "/tmp/opencode/no-frontend-app"}
+        with (
+            patch(
+                "app.services.instance_helpers._spec_from_build_version",
+                return_value=(spec, "run app", None),
+            ),
+            patch("app.tasks.supervision_tasks.start_managed_app.run") as start,
+        ):
+            with (
+                patch(
+                    "app.services.build_boot_checks.frontend_source_dir",
+                    return_value=("/tmp/opencode/no-frontend-app/frontend", "frontend"),
+                ),
+                patch(
+                    "app.services.build_boot_checks.frontend_bundle_ready",
+                    return_value=False,
+                ),
+                patch("app.services.build_boot_checks.shutil.which", return_value=None),
+            ):
+                assert verify_build.run(idea_id, target_id) == "failed"
+        assert not start.called
+        row = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="BUILD_CODE"
+        ).one()
+        assert (
+            "npm install && npm run build" in row.result_data["verification"]["message"]
+        )
+
+
+def test_verify_build_reports_port_conflict_plainly(celery_app):
+    """REQ.146: a stray process on the app port is not a health-check failure."""
+    from app.models import ManagedApp
+    from app.tasks.supervision_tasks import verify_build
+
+    idea_id, target_id = _written_build(celery_app)
+    with celery_app.app_context():
+        from app.models import Idea, InstanceBuildTarget
+
+        idea = db.session.get(Idea, idea_id)
+        target = db.session.get(InstanceBuildTarget, target_id)
+        db.session.add(
+            ManagedApp(
+                instance_id=idea.instance_id,
+                idea_id=idea.id,
+                target_id=target.id,
+                port=9999,
+                state="failed",
+                last_error="Address already in use",
+            )
+        )
+        db.session.commit()
+        spec = {**SPEC, "health_url": "http://127.0.0.1:9999/"}
+        with (
+            patch(
+                "app.services.instance_helpers._spec_from_build_version",
+                return_value=(spec, "run app", None),
+            ),
+            patch("app.tasks.supervision_tasks.start_managed_app.run"),
+            patch("app.tasks.supervision_tasks._port_answering", return_value=True),
+            patch("app.services.runner.poll_health", return_value=False),
+        ):
+            assert verify_build.run(idea_id, target_id) == "failed"
+        row = SecondaryActionResult.query.filter_by(
+            idea_id=idea_id, action_type="BUILD_CODE"
+        ).one()
+        assert (
+            "already in use by another process"
+            in row.result_data["verification"]["message"]
+        )

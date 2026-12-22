@@ -373,6 +373,7 @@ def check_manifest_files(
     existing_modules: set[str] | None = None,
     design: dict | None = None,
     existing_ui: bool = False,
+    start_command: str | None = None,
 ) -> list[str]:
     """Return human-readable problems; empty list means the manifest is OK."""
     problems: list[str] = []
@@ -465,6 +466,12 @@ def check_manifest_files(
     # module imports must regenerate too.
     problems.extend(local_import_problems(files or [], existing_modules))
     problems.extend(ui_wiring_problems(files or [], design, existing_ui=existing_ui))
+    # REQ.146: check local imports against the import path of the derived
+    # start command (`flask --app src.app` resolves from the repo root).
+    if start_command:
+        from app.services.build_boot_checks import module_entry_import_problems
+
+        problems.extend(module_entry_import_problems(files or [], start_command))
     return problems
 
 
@@ -474,6 +481,7 @@ def ensure_manifest_files(
     existing_modules: set[str] | None = None,
     design: dict | None = None,
     existing_ui: bool = False,
+    start_command: str | None = None,
 ) -> None:
     """Raise BuildManifestError with all problems joined into one message."""
     problems = check_manifest_files(
@@ -482,6 +490,7 @@ def ensure_manifest_files(
         existing_modules=existing_modules,
         design=design,
         existing_ui=existing_ui,
+        start_command=start_command,
     )
     if problems:
         raise BuildManifestError("; ".join(problems))

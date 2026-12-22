@@ -23,7 +23,7 @@ logger = structlog.get_logger()
 # Bumped when matching/execution behaviour changes, stamped into every
 # run message (BUG.113): a run executed by a stale worker is obvious in
 # the UI instead of looking like the new code failed.
-RUNNER_VERSION = "5"
+RUNNER_VERSION = "6"
 
 
 def _now():
@@ -91,14 +91,25 @@ _EXPECTED_STATUS_RE = re.compile(
 )
 
 
-def _parse_api_check(name, description=""):
+_MISSING_ID = "__NO_FIXTURE_ID__"
+_UUID_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I
+)
+
+
+def _parse_api_check(
+    name: str, description: str = "", resource_ids: list | None = None
+) -> tuple[str, str, int | None] | None:
     """(method, path, expected_status|None) named by a generated check.
 
     BUG.107: checks are named freely by the model ("Backend API:
     GET /api/sessions responds", "returns 201 on POST /items"), so
     match method+path anywhere in name/description instead of an
-    exact name prefix. Path parameters (`<id>`, `{id}`, `:id`) are
-    substituted with a sample value `1`.
+    exact name prefix. REQ.146: when ``resource_ids`` is passed, path
+    parameters (`<id>`, `<uuid:file_id>`, `{id}`, `:id`) use a real ID
+    created by a seed POST; a UUID parameter with no seed ID is marked
+    with ``_MISSING_ID`` so the runner skips it instead of failing on a
+    fabricated `id=1`.
     """
     text = f"{name or ''} {description or ''}"
     match = _API_CHECK_RE.search(text)
@@ -116,7 +127,19 @@ def _parse_api_check(name, description=""):
             return None
         method, path = verb.group(1).upper(), route.group(0)
     path = path.rstrip(".,;:")
-    path = re.sub(r"<[^>]+>|\{[^}]+\}|:[A-Za-z_]\w*", "1", path)
+
+    def _sub_param(found):
+        token = found.group(0)
+        if resource_ids is None:
+            return "1"
+        uuid_ids = [v for v in resource_ids if _UUID_RE.match(str(v))]
+        if "uuid" in token.lower():
+            if not uuid_ids:
+                return _MISSING_ID
+            return str(uuid_ids[0])
+        return str(resource_ids[0])
+
+    path = re.sub(r"<[^>]+>|\{[^}]+\}|:[A-Za-z_]\w*", _sub_param, path)
     expected_match = _EXPECTED_STATUS_RE.search(text) or re.search(
         r"\b([1-5]\d\d)\s+(?:Created|OK|Accepted|response|status)\b", text, re.I
     )
@@ -165,8 +188,11 @@ def _route_fields(files: list, method: str, path: str) -> list:
     return fields
 
 
-def _sample_value(name: str) -> object:
+def _sample_value(name: str, resource_ids: list | None = None) -> object:
     low = (name or "").lower()
+    if (low == "id" or low.endswith("_id")) and resource_ids:
+        uuid_ids = [v for v in resource_ids if _UUID_RE.match(str(v))]
+        return str((uuid_ids or resource_ids)[0])
     if "time" in low or "date" in low or low.endswith("_at"):
         return "2026-01-01T00:00:00"
     if low.startswith(("is_", "has_")) or low in ("active", "enabled"):
@@ -191,7 +217,12 @@ def _sample_value(name: str) -> object:
 
 
 def _sample_payload(
-    files: list, method: str, path: str, name: str = "", description: str = ""
+    files: list,
+    method: str,
+    path: str,
+    name: str = "",
+    description: str = "",
+    resource_ids: list | None = None,
 ) -> dict:
     """Sample request payload derived from the generated route (BUG.153).
 
@@ -213,11 +244,25 @@ def _sample_payload(
     if negative:
         return {}
     fields = _route_fields(files, method, path)
-    return {field: _sample_value(field) for field in fields[:10]}
+    return {field: _sample_value(field, resource_ids) for field in fields[:10]}
 
 
 def _execute_api_check(app_url, method, path, expected=None, payload=None):
     """Fire one real HTTP request at the smoke app. Returns (ok, evidence)."""
+    ok, evidence, _ = _execute_api_check_full(
+        app_url, method, path, expected=expected, payload=payload
+    )
+    return ok, evidence
+
+
+def _execute_api_check_full(
+    app_url: str,
+    method: str,
+    path: str,
+    expected: int | None = None,
+    payload: dict | None = None,
+) -> tuple[bool, str, object]:
+    """Execute a check and also return any parsed JSON body (REQ.146)."""
     import json as _json
     import urllib.parse as _parse
 
@@ -230,14 +275,21 @@ def _execute_api_check(app_url, method, path, expected=None, payload=None):
     req = urllib.request.Request(url, method=method, data=data)
     if data is not None:
         req.add_header("Content-Type", "application/json")
+    body = None
     try:
         # URL is the supervised app on localhost, never tenant-supplied.
         with urllib.request.urlopen(req, timeout=5) as res:  # nosec B310
             status = res.status
+            raw = res.read(65536) if hasattr(res, "read") else b""
     except urllib.error.HTTPError as e:
         status = e.code
+        raw = e.read(65536) if hasattr(e, "read") else b""
     except Exception:
-        return False, f"{method} {path} -> request failed (app not responding)"
+        return False, f"{method} {path} -> request failed (app not responding)", None
+    try:
+        body = _json.loads(raw.decode("utf-8", errors="replace")) if raw else None
+    except (ValueError, TypeError):
+        body = None
     if expected is not None:
         # BUG.148: a create POST returning 201 Created (or 204) is a
         # success — expecting exactly 200 flagged working endpoints as
@@ -253,7 +305,44 @@ def _execute_api_check(app_url, method, path, expected=None, payload=None):
         # endpoint — a 404/400 must fail, not pass as "under 500".
         ok = 200 <= status < 400
         evidence = f"{method} {path} -> {status}"
-    return ok, evidence
+    return ok, evidence, body
+
+
+def _seed_resource_ids(app_url: str, checks: list, route_files: list) -> list:
+    """Create sample resources via positive POST checks and collect IDs.
+
+    REQ.146: generated checks frequently probe ``GET /api/items/<uuid:id>``
+    or pass a real UUID as a query field. A fabricated ``id=1`` produces
+    false failures on UUID-keyed apps (IDEA-5799's CSV import). Seed from
+    the app's own create endpoint instead.
+    """
+    ids: list = []
+    for name, description in checks:
+        parsed = _parse_api_check(name, description)
+        if parsed is None:
+            continue
+        method, path, _ = parsed
+        if method != "POST" or any(c in path for c in "<{}:"):
+            continue
+        if _NEGATIVE_CHECK_RE.search(name or ""):
+            continue
+        payload = _sample_payload(
+            route_files, method, path, name or "", description or ""
+        )
+        ok, _, body = _execute_api_check_full(app_url, method, path, payload=payload)
+        if not ok or not isinstance(body, dict):
+            continue
+        for key, value in body.items():
+            low = str(key).lower()
+            if value is None or isinstance(value, (dict, list, bool)):
+                continue
+            if (low == "id" or low.endswith("_id")) and str(value) not in {
+                str(v) for v in ids
+            }:
+                ids.append(value)
+        if len(ids) >= 5:
+            break
+    return ids
 
 
 def _upload_form_actions(files: list) -> list[str]:
@@ -968,32 +1057,61 @@ def run_idea_tests(
         # skipped most checks ("Backend API: GET /api/sessions", …).
         covered_routes = set()
         executed = 0
+        pending_api_rows = []
+        try:
+            from app.services.build_service import existing_repo_files
+
+            route_files = list((build.result_data or {}).get("files") or []) + list(
+                existing_repo_files(workdir)
+            )
+        except Exception:  # noqa: BLE001
+            route_files = list((build.result_data or {}).get("files") or [])
         for r in IdeaTest.query.filter_by(idea_id=idea.id, source="build").all():
             if r.status != TestStatus.NOT_RUN:
                 continue
             if selected and r not in selected:
                 continue
-            parsed = _parse_api_check(r.name, r.description or "")
-            if parsed is None or executed >= 20:
+            if (
+                _parse_api_check(r.name, r.description or "") is not None
+                and executed < 20
+            ):
+                pending_api_rows.append(r)
+                executed += 1
+        resource_ids = (
+            _seed_resource_ids(
+                app_url,
+                [(r.name or "", r.description or "") for r in pending_api_rows],
+                route_files,
+            )
+            if ready
+            else []
+        )
+        for r in pending_api_rows:
+            parsed = _parse_api_check(
+                r.name, r.description or "", resource_ids=resource_ids
+            )
+            if parsed is None:
                 continue
             method, path, expected = parsed
             covered_routes.add((method, path))
-            executed += 1
+            if _MISSING_ID in path:
+                # REQ.146: the check needs a real UUID that no create
+                # endpoint supplied. Skip honestly instead of failing a
+                # working app on a fabricated ID.
+                _update_row(
+                    r,
+                    TestStatus.SKIPPED,
+                    "skipped: no created resource ID available for this check",
+                )
+                continue
             if ready:
-                try:
-                    from app.services.build_service import existing_repo_files
-
-                    route_files = list(
-                        (build.result_data or {}).get("files") or []
-                    ) + list(existing_repo_files(workdir))
-                except Exception:  # noqa: BLE001
-                    route_files = list((build.result_data or {}).get("files") or [])
                 payload = _sample_payload(
                     route_files,
                     method,
                     path,
                     r.name or "",
                     r.description or "",
+                    resource_ids=resource_ids,
                 )
                 ok, evidence = _execute_api_check(
                     app_url, method, path, expected, payload

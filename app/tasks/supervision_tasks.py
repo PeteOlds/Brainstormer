@@ -26,6 +26,19 @@ def _now():
     return datetime.now(timezone.utc)
 
 
+def _port_answering(port: int) -> bool:
+    """True when a process already accepts TCP connections on ``port``."""
+    import socket
+
+    if not port:
+        return False
+    try:
+        with socket.create_connection(("127.0.0.1", int(port)), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
 @celery.task(
     base=BaseTask,
     bind=True,
@@ -454,6 +467,32 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         _maybe_queue_boot_repair(idea, target, version_row, verification)
         return "failed"
 
+    # REQ.146: a generated JS frontend is not ready until its bundle
+    # exists. Build it when Node is available; otherwise fail with the
+    # exact manual step instead of a vague "no reachable screen route".
+    from app.services.build_boot_checks import ensure_frontend_built
+
+    frontend_ok, frontend_note = ensure_frontend_built(spec.get("workdir") or "")
+    if not frontend_ok:
+        from app.services.verification_guide import classify_failure
+
+        verification = {
+            "state": "failed",
+            "message": frontend_note,
+            "log_tail": None,
+            "checked_at": _now().isoformat(),
+            "screen_paths": [],
+            **({"repair_attempted": True} if prior_repair_attempted else {}),
+        }
+        verification.update(classify_failure(frontend_note))
+        version_row.result_data = {
+            **(version_row.result_data or {}),
+            "verification": verification,
+        }
+        db.session.commit()
+        _maybe_queue_boot_repair(idea, target, version_row, verification)
+        return "failed"
+
     app_row = ManagedApp.query.filter_by(idea_id=idea.id, target_id=target.id).first()
     created = app_row is None
     if created:
@@ -475,6 +514,7 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
     app_row.spec = spec
     db.session.commit()
 
+    port_busy = _port_answering(app_row.port)
     try:
         start_managed_app.run(str(app_row.id), None)
     except Exception as exc:  # never leave the build marked as starting
@@ -535,11 +575,19 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         healthy = False
 
     state = "healthy" if healthy is True else "failed"
+    # REQ.146: a stale process holding the port looks like a failed app.
+    port_problem = (
+        f"port {app_row.port} is already in use by another process — "
+        "stop it or relocate the app before Re-verify"
+        if port_busy and app_row.state == "failed" and screen_problem is None
+        else None
+    )
     message = (
         "App started and answered its health check."
         if healthy is True
         else (
-            screen_problem
+            port_problem
+            or screen_problem
             or (
                 app_row.last_error
                 if app_row.state == "failed" and app_row.last_error

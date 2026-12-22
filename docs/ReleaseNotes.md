@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.134.7 — 2026-12-22
+
+### Features
+
+- **REQ.146 — Harden generated-app build, verification and tests against recurring mechanical failures.**
+  - **What changed:** added a bootability preflight (`app/services/build_boot_checks.py`) that resolves local imports against the derived start command's package layout and builds a generated JS frontend (`npm install && npm run build`) when Node is available; `validate_ollama_output` now recovers JSON from fenced or prose-prefixed model replies; `verify_build` reports a port already held by another process plainly and names the exact frontend build step when a bundle is missing; the smoke test runner seeds real resource IDs from positive POST checks before executing API checks and skips UUID checks with no created fixture instead of failing them (`runner v6`). Added `nodejs`/`npm` to `Dockerfile`. Design: `docs/design/REQ.146-build-hardening.md`.
+  - **Why:** IDEA-9419, IDEA-3638 and IDEA-5799 each needed manual recovery after checks reported success or health: a `flask --app src.app` sibling-import boot failure, an unbuilt Vite frontend, prose-before-JSON on OpenCode retries, fabricated `id=1` fixtures on UUID-keyed endpoints, and leftover pytest processes holding the app's port.
+  - **What you now see:** broken imports and unbuilt frontends are named explicitly at write/verify time, JSON replies with a leading sentence still validate, port conflicts read "port <n> is already in use by another process", and test rows that cannot get a real ID are marked `SKIPPED: no created resource ID available for this check` instead of false failures.
+  - **Migration/configuration:** no schema change. Restart web and workers to load the new checks; rebuild worker/web images to get Node for automatic frontend builds. On current images, generated Vite apps still need `npm install && npm run build` in their `frontend/` folder on a Node host — verification now says so.
+  - **Verification:** new unit and integration tests for import-path lint, JSON recovery, bundle detection/build, port-conflict messaging and fixture seeding; full pytest, Flutter tests, type check and guardrails.
+
 ## v0.134.6 — 2026-12-22
 
 ### Bug fixes
