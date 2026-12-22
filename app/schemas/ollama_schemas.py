@@ -841,6 +841,38 @@ def get_action_schema(action_type: str):
     return _ACTION_SCHEMAS.get(action_type)
 
 
+def extract_json_object(raw: str) -> str:
+    """Recover a JSON object/array from fenced or prose-prefixed model output.
+
+    REQ.146: OpenCode models sometimes reply with a sentence before the
+    JSON (e.g. ``I'll build the files on... { ... }``). Pydantic's strict
+    JSON parser rejects that outright and burns a generation retry. Find
+    the first balanced JSON value with ``raw_decode`` and return only it.
+    """
+    text = str(raw or "").strip()
+    if not text:
+        return text
+    fenced = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", text, re.IGNORECASE)
+    if fenced:
+        candidate = fenced.group(1).strip()
+        try:
+            json.loads(candidate)
+            return candidate
+        except JSONDecodeError:
+            pass
+    decoder = json.JSONDecoder()
+    for idx, char in enumerate(text):
+        if char not in "{[":
+            continue
+        try:
+            value, _ = decoder.raw_decode(text, idx)
+        except JSONDecodeError:
+            continue
+        if isinstance(value, (dict, list)):
+            return json.dumps(value)
+    return text
+
+
 def validate_ollama_output(action_type: str, raw_json: str):
     """Validate Ollama JSON output against the appropriate Pydantic schema."""
     schema = _ACTION_SCHEMAS.get(action_type)
@@ -848,21 +880,22 @@ def validate_ollama_output(action_type: str, raw_json: str):
         raise ValueError(
             f"Unknown action type: {action_type}. " f"Known: {sorted(_ACTION_SCHEMAS)}"
         )
+    cleaned = extract_json_object(raw_json)
     try:
-        return schema.model_validate_json(raw_json)
+        return schema.model_validate_json(cleaned)
     except JSONDecodeError:
         # Re-raise as JSONDecodeError so Celery retry logic works
         raise
     except ValidationError as first:
         # One coercion attempt for list-shaped scalars before giving up.
         try:
-            coerced = _coerce_scalar_lists(json.loads(raw_json), schema)
+            coerced = _coerce_scalar_lists(json.loads(cleaned), schema)
             return schema.model_validate(coerced)
         except (ValueError, ValidationError):
             raise first
         except Exception as e:
             # For any other exception, re-raise as JSONDecodeError
-            raise JSONDecodeError(str(e), raw_json, 0)
+            raise JSONDecodeError(str(e), cleaned, 0)
     except Exception as e:
         # For any other exception, re-raise as JSONDecodeError
-        raise JSONDecodeError(str(e), raw_json, 0)
+        raise JSONDecodeError(str(e), cleaned, 0)

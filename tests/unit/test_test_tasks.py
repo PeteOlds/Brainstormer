@@ -7,6 +7,7 @@ idea, no confirmed build, unusable workdir) without running subprocesses
 or binding ports.
 """
 
+import json
 import urllib.error
 from unittest.mock import patch
 
@@ -612,3 +613,66 @@ def test_sample_payload_ignores_missing_field_clause_in_positive_check():
             )
             assert requires_ui is True
             assert paths == ["/ports"]
+
+
+def test_parse_api_check_uses_seeded_uuid_resource_id():
+    seed = "bc7f19c6-e362-46ba-b126-1646fbfb90e2"
+    assert test_tasks._parse_api_check(
+        "API: GET /api/table", "Load the table for a file", resource_ids=[seed]
+    ) == ("GET", "/api/table", None)
+    assert test_tasks._parse_api_check(
+        "API: GET /api/graph/<uuid:file_id> responds", "", resource_ids=[seed]
+    ) == ("GET", f"/api/graph/{seed}", None)
+    assert test_tasks._parse_api_check(
+        "API: GET /api/graph/<uuid:file_id> responds", "", resource_ids=[]
+    ) == ("GET", "/api/graph/__NO_FIXTURE_ID__", None)
+
+
+def test_sample_payload_uses_seeded_id():
+    seed = "bc7f19c6-e362-46ba-b126-1646fbfb90e2"
+    files = [
+        {
+            "path": "src/app.py",
+            "content": (
+                "@app.route('/api/graph', methods=['GET'])\n"
+                "def graph():\n"
+                "    fid = request.args.get('id')\n"
+                "    return jsonify({'ok': True})\n"
+            ),
+        }
+    ]
+    payload = test_tasks._sample_payload(
+        files, "GET", "/api/graph", resource_ids=[seed]
+    )
+    assert payload == {"id": seed}
+
+
+def test_seed_resource_ids_collects_created_id():
+    seed = "bc7f19c6-e362-46ba-b126-1646fbfb90e2"
+    response = json.dumps({"id": seed, "name": "weather.csv"}).encode()
+
+    class _Resp:
+        status = 201
+
+        def read(self, _n=None):
+            return response
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    with patch("urllib.request.urlopen", return_value=_Resp()):
+        ids = test_tasks._seed_resource_ids(
+            "http://127.0.0.1:5007",
+            [
+                (
+                    "API: POST /api/import returns 201 Created",
+                    "Import a CSV file and return its id",
+                ),
+                ("API: POST /api/import rejects invalid input", "returns 400"),
+            ],
+            [],
+        )
+    assert seed in ids

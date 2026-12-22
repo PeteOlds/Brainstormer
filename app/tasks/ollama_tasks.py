@@ -597,18 +597,20 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     write_warnings += repair_sqlite_row_usage(manifest_files)
     write_warnings += repair_sqlite_column_types(manifest_files)
     write_warnings += sanitize_known_bad_packages(manifest_files)
+    from app.services.build_boot_checks import start_command_context
     from app.services.build_file_helpers import (
         repair_late_routes,
         repair_package_local_imports,
     )
 
     write_warnings += repair_late_routes(manifest_files)
-    # BUG.181: `flask --app src.app` boots from the repo root, so a
-    # generated `from models import ...` cannot resolve. Make sibling
+    # BUG.181 / REQ.146: module-style launches resolve from the repo root,
+    # so a generated `from models import ...` cannot resolve. Make sibling
     # imports package-relative before the lint sees them.
+    _, module_form = start_command_context(str(runtime.get("start_command") or ""))
     write_warnings += repair_package_local_imports(
         manifest_files,
-        module_form="--app" in str(runtime.get("start_command") or ""),
+        module_form=module_form,
     )
     # BUG.127: imports of files already in the target repo are local.
     # `context` merges on-disk repo files with this incremental preview.
@@ -634,6 +636,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
             existing_modules=existing_modules,
             design=design_row.result_data if design_row is not None else None,
             existing_ui=manifest_has_ui(context),
+            start_command=runtime.get("start_command"),
         )
     except BuildManifestError as exc:
         _record_failure(run_id, f"Build rejected: {exc}")
@@ -683,6 +686,13 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     report += [f"skipped {s['path']}: {s['reason']}" for s in skipped]
     report += port_report
     report += [f"dependency warning: {warning}" for warning in write_warnings]
+    # REQ.146: a JS frontend is not complete until its bundle exists. Build
+    # it when Node is available; otherwise record the exact manual step.
+    from app.services.build_boot_checks import ensure_frontend_built
+
+    frontend_ok, frontend_note = ensure_frontend_built(str(build_root))
+    if frontend_note:
+        report.append(frontend_note)
     # Seed the Test tab from what was actually written (the model's checks
     # plus deterministic UI/endpoint coverage). Nested transaction: a
     # seeding failure must never roll back a good build.
@@ -738,6 +748,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
                 "target_name": build_target.name,
                 "target_path": str(build_root),
                 "target_host_path": server_path(str(build_root)),
+                "frontend_built": frontend_ok,
                 "runbook": runbook,
                 "write_report": report,
                 **{k: v for k, v in runtime.items() if v is not None},
