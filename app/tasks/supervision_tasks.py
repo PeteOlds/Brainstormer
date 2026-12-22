@@ -514,7 +514,9 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
                 files += list(existing_repo_files(spec.get("workdir") or ""))
             except Exception:  # noqa: BLE001
                 pass
-            screen_paths = designed_ui_paths(files, design)
+            screen_paths = designed_ui_paths(
+                files, design, workdir=spec.get("workdir") or ""
+            )
             if design_requires_ui(design) and not screen_paths:
                 screen_problem = (
                     "the Design describes screens but this build has no "

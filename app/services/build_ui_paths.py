@@ -8,6 +8,7 @@ to render UI, so callers can probe those paths instead.
 """
 
 import ast
+import os
 from typing import Any
 
 from app.services.build_manifest_checks import (
@@ -81,7 +82,9 @@ def _renders_ui(node: ast.AST) -> bool:
     return False
 
 
-def designed_ui_paths(files: list, design: dict | None = None) -> list[str]:
+def designed_ui_paths(
+    files: list, design: dict | None = None, workdir: str | None = None
+) -> list[str]:
     """GET paths that render designed UI in the entry app's import graph.
 
     API-only designs (and designs with no typed screen specs) return an
@@ -91,6 +94,23 @@ def designed_ui_paths(files: list, design: dict | None = None) -> list[str]:
     """
     if not design_requires_ui(design):
         return []
+    # BUG.183: built bundles are deliberately excluded from repo snapshots
+    # (`dist`/`build` are skipped), so check the workdir directly as well.
+    if workdir:
+        for relative in (
+            "frontend/dist/index.html",
+            "dist/index.html",
+            "build/index.html",
+            "out/index.html",
+        ):
+            candidate = os.path.join(workdir, relative)
+            try:
+                with open(candidate, encoding="utf-8", errors="replace") as fh:
+                    head = fh.read(2048).lower()
+            except OSError:
+                continue
+            if "<html" in head or "<!doctype" in head:
+                return ["/"]
     entry = _entry_path(files)
     if entry is None:
         return []

@@ -474,7 +474,7 @@ def _designed_ui_state(idea: Any, build: Any, workdir: str) -> tuple[list[str], 
         files += list(existing_repo_files(workdir))
     except Exception:  # noqa: BLE001
         pass
-    return designed_ui_paths(files, design), True
+    return designed_ui_paths(files, design, workdir=workdir), True
 
 
 def _app_responding(url, timeout=5):
