@@ -130,6 +130,21 @@ def designed_ui_paths(files: list, design: dict | None = None) -> list[str]:
                     paths.append(path)
                 if len(paths) >= MAX_SCREEN_PATHS:
                     return paths
+    if paths:
+        return paths
+    # BUG.182: a JS frontend is served from a built bundle, not from a
+    # Python render_template call. Once `dist/index.html` exists, `/` is
+    # the designed screen even though the entry route merely serves files.
+    for entry_file in files or []:
+        path = _field(entry_file, "path").replace("\\", "/")
+        parts = path.lower().split("/")
+        if not path.lower().endswith("index.html"):
+            continue
+        if not any(part in {"dist", "build", "out"} for part in parts[:-1]):
+            continue
+        content = _field(entry_file, "content").lower()
+        if "<html" in content or "<!doctype" in content:
+            return ["/"]
     return paths
 
 

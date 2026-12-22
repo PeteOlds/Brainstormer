@@ -7,6 +7,7 @@ so existing callers keep working.
 import ast
 import re
 import sys
+from typing import Any
 
 from app.services.build_dependencies import MODULE_TO_PACKAGE
 
@@ -143,6 +144,86 @@ def repair_late_routes(files: list) -> list[str]:
                 entry["content"] = fixed
             warnings.append(f"{path}: {warning}")
     return warnings
+
+
+_PACKAGE_ENTRY_NAMES = ("app.py", "main.py", "server.py", "run.py")
+
+
+def repair_package_local_imports(files: list, module_form: bool) -> list[str]:
+    """Make sibling imports work for ``flask --app src.app`` entrypoints.
+
+    BUG.181: a model wrote ``from models import ...`` in ``src/app.py``.
+    The manifest lint accepted it as a local module, but the runbook boots
+    with ``python -m flask --app src.app``, where ``models`` is not on the
+    import path — the app exited with ``ModuleNotFoundError``. Rewrite
+    imports of sibling modules in the entry package to relative imports.
+    Script-style apps (``python src/app.py``) are left alone.
+    """
+    if not module_form:
+        return []
+    paths = [
+        _field(entry, "path").replace("\\", "/")
+        for entry in files or []
+        if _field(entry, "path").endswith(".py")
+    ]
+    entries = [
+        path for path in paths if path.rsplit("/", 1)[-1] in _PACKAGE_ENTRY_NAMES
+    ]
+    if not entries:
+        return []
+    package = min(entries, key=lambda p: (p.count("/"), len(p))).rsplit("/", 1)[0]
+    if not package:
+        return []
+    local_modules = sorted(
+        {
+            path.rsplit("/", 1)[-1][:-3]
+            for path in paths
+            if path.rsplit("/", 1)[0] == package and not path.endswith("__init__.py")
+        },
+        key=len,
+        reverse=True,
+    )
+    if not local_modules:
+        return []
+    warnings: list[str] = []
+    for entry in files or []:
+        path = _field(entry, "path").replace("\\", "/")
+        if not path.endswith(".py") or path.rsplit("/", 1)[0] != package:
+            continue
+        content = _field(entry, "content")
+        if not content:
+            continue
+        fixed = content
+        for module in local_modules:
+            fixed = re.sub(
+                rf"(?m)^(from\s+{re.escape(module)}\s+import\b)",
+                f"from .{module} import",
+                fixed,
+            )
+            fixed = re.sub(
+                rf"(?m)^(\s*import\s+{re.escape(module)}\b)",
+                rf"\1from . import {module}",
+                fixed,
+            )
+        if fixed != content:
+            try:
+                compile(fixed, path, "exec")
+            except SyntaxError:
+                continue
+            if hasattr(entry, "path"):
+                entry.content = fixed
+            else:
+                entry["content"] = fixed
+            warnings.append(f"{path}: made sibling imports package-relative")
+    return warnings
+
+
+def _field(entry: Any, key: str) -> str:
+    if hasattr(entry, key):
+        return str(getattr(entry, key) or "")
+    if isinstance(entry, dict):
+        return str(entry.get(key) or "")
+    return ""
 
 
 def _append_before_main(content: str, snippet: str) -> str:
