@@ -597,9 +597,19 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     write_warnings += repair_sqlite_row_usage(manifest_files)
     write_warnings += repair_sqlite_column_types(manifest_files)
     write_warnings += sanitize_known_bad_packages(manifest_files)
-    from app.services.build_file_helpers import repair_late_routes
+    from app.services.build_file_helpers import (
+        repair_late_routes,
+        repair_package_local_imports,
+    )
 
     write_warnings += repair_late_routes(manifest_files)
+    # BUG.181: `flask --app src.app` boots from the repo root, so a
+    # generated `from models import ...` cannot resolve. Make sibling
+    # imports package-relative before the lint sees them.
+    write_warnings += repair_package_local_imports(
+        manifest_files,
+        module_form="--app" in str(runtime.get("start_command") or ""),
+    )
     # BUG.127: imports of files already in the target repo are local.
     # `context` merges on-disk repo files with this incremental preview.
     existing_modules = {

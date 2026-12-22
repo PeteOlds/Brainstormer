@@ -25,6 +25,24 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.134.5 — 2026-12-22
+
+### Bug fixes
+
+- **BUG.181 — Package-layout generated apps boot with module-style run commands.**
+  - **What changed:** confirm-write now rewrites imports of sibling modules in a package entry (for example `src/app.py`) from `from models import …` to `from .models import …` when the derived run command uses `flask --app src.app`. Script-style apps are left alone, and the rewrite is verified with `compile()` before it is written.
+  - **Why:** IDEA-9419's OpenCode rebuild passed the lint but died at boot with `ModuleNotFoundError: No module named 'models'`: the lint accepted a bare local import, while `python -m flask --app src.app` resolves modules from the repo root, not from `src/`.
+  - **What you now see:** rebuilt apps with `src/app.py` start and serve their designed screen instead of exiting immediately; the write report records the import repair as an auto-repair note.
+  - **Migration/configuration:** none; restart web and workers to load the repair.
+  - **Verification:** unit tests for module-form and script-form entry points, full pytest, type check and guardrails, plus live verification of the IDEA-9419 rebuild.
+
+- **BUG.182 — Built JavaScript frontends count as the designed screen.**
+  - **What changed:** designed-route detection now also accepts a built bundle: when the Design describes screens and the repo contains `dist/index.html`, `build/index.html` or `out/index.html`, `/` is treated as the designed screen path for Re-verify and smoke checks.
+  - **Why:** IDEA-5799 wrote a complete React/Vite app, but the frontend was never built (`frontend/dist` was absent), so the root served only the backend status JSON. Even after a build, the Python-only route scan would have reported no screen path.
+  - **What you now see:** once the frontend is built, Re-verify checks `/` against the real bundle instead of reporting "no reachable screen route".
+  - **Migration/configuration:** generated Vite apps still need `npm run build` in their `frontend/` folder on a host with Node; the worker containers do not include Node. The build manual and runbook should say so.
+  - **Verification:** unit test for a `frontend/dist/index.html` bundle, full pytest, type check and guardrails, plus live verification after building IDEA-5799's frontend.
+
 ## v0.134.4 — 2026-12-22
 
 ### Bug fixes

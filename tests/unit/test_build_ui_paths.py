@@ -90,3 +90,24 @@ def _brainstormer_home():
 """
     files = [{"path": "src/app.py", "content": content}]
     assert designed_ui_paths(files, DESIGN) == ["/"]
+
+
+def test_designed_ui_paths_detects_built_js_frontend():
+    """BUG.182: a Vite build's dist/index.html is the designed screen."""
+    files = [
+        {
+            "path": "src/app.py",
+            "content": (
+                "from flask import Flask, send_from_directory\n"
+                "app = Flask(__name__)\n"
+                "@app.route('/')\n"
+                "def frontend():\n"
+                "    return send_from_directory('frontend/dist', 'index.html')\n"
+            ),
+        },
+        {
+            "path": "frontend/dist/index.html",
+            "content": "<!doctype html><html><body>App</body></html>",
+        },
+    ]
+    assert designed_ui_paths(files, DESIGN) == ["/"]

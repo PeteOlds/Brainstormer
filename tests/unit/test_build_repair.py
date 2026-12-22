@@ -234,3 +234,42 @@ def test_inject_root_route_skips_designs_with_screens():
     # API-only designs keep the friendly fallback.
     _inject_root_route(files, design={"screens": "API only — no UI."})
     assert "@app.route('/')" in files[0]["content"]
+
+
+def test_repair_package_local_imports_for_module_entry():
+    """BUG.181: flask --app src.app cannot resolve bare sibling imports."""
+    from app.services.build_file_helpers import repair_package_local_imports
+
+    files = [
+        {
+            "path": "src/app.py",
+            "content": (
+                "from models import OpencodeSession, db\n"
+                "from services import summarize_session\n"
+                "from flask import Flask\n"
+                "app = Flask(__name__)\n"
+            ),
+        },
+        {"path": "src/models.py", "content": "db = None\n"},
+        {"path": "src/services.py", "content": "def summarize_session(x): return x\n"},
+    ]
+    warnings = repair_package_local_imports(files, module_form=True)
+    content = files[0]["content"]
+    assert "from .models import OpencodeSession, db" in content
+    assert "from .services import summarize_session" in content
+    assert "from flask import Flask" in content
+    assert any("package-relative" in warning for warning in warnings)
+
+
+def test_repair_package_local_imports_skips_script_entry():
+    from app.services.build_file_helpers import repair_package_local_imports
+
+    files = [
+        {
+            "path": "src/app.py",
+            "content": "from models import db\napp = Flask(__name__)\n",
+        },
+        {"path": "src/models.py", "content": "db = None\n"},
+    ]
+    assert repair_package_local_imports(files, module_form=False) == []
+    assert "from models import db" in files[0]["content"]
