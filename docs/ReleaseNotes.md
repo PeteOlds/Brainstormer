@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.134.6 — 2026-12-22
+
+### Bug fixes
+
+- **BUG.183 — Built frontend detection checks the app folder, not only the manifest.**
+  - **What changed:** `designed_ui_paths` accepts an optional workdir and looks for `frontend/dist/index.html`, `dist/index.html`, `build/index.html` or `out/index.html` on disk; verification and smoke checks pass that workdir through.
+  - **Why:** `dist/` and `build/` are deliberately excluded from repo snapshots to keep prompts small, so BUG.182's file-list check never saw the built Vite bundle and IDEA-5799 still reported "no reachable screen route".
+  - **What you now see:** after building a generated frontend, Re-verify checks `/` against that bundle and can report healthy.
+  - **Migration/configuration:** none; restart web and workers to load the helper.
+  - **Verification:** unit tests for on-disk and file-list detection, full pytest, Flutter tests, type check and guardrails; plus live re-verification of IDEA-5799.
+
 ## v0.134.5 — 2026-12-22
 
 ### Bug fixes

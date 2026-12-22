@@ -111,3 +111,14 @@ def test_designed_ui_paths_detects_built_js_frontend():
         },
     ]
     assert designed_ui_paths(files, DESIGN) == ["/"]
+
+
+def test_designed_ui_paths_detects_built_bundle_on_disk(tmp_path):
+    """BUG.183: dist/ is excluded from repo snapshots, so check the disk."""
+    import os
+
+    dist = tmp_path / "frontend" / "dist"
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><html>CSV</html>")
+    assert designed_ui_paths([], DESIGN, workdir=str(tmp_path)) == ["/"]
+    assert designed_ui_paths([], DESIGN, workdir=str(tmp_path / "missing")) == []
