@@ -308,9 +308,7 @@ def _execute_api_check_full(
     return ok, evidence, body
 
 
-def _seed_resource_ids(
-    app_url: str, checks: list, route_files: list
-) -> list:
+def _seed_resource_ids(app_url: str, checks: list, route_files: list) -> list:
     """Create sample resources via positive POST checks and collect IDs.
 
     REQ.146: generated checks frequently probe ``GET /api/items/<uuid:id>``
