@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.135.1 — 2026-12-29
+
+### Bug fixes
+
+- **BUG.187 — CSV smoke fixture matches generated graph column names.**
+  - **What changed:** bumped `RUNNER_VERSION` to `"8"` and changed the multipart CSV smoke payload from `date,value` to `time,temperature,pressure` with a `1012` pressure value; updated the unit test accordingly.
+  - **Why:** live re-verification of IDEA-5799 with `runner v7` reached 11 passed / 1 failed: `/api/graph` asked for `time_column=time&fields=temperature,pressure`, which returned 400 because the seeded CSV did not have those columns.
+  - **What you now see:** seeded CSV uploads carry the columns named by typical generated graph/filter checks, so follow-on `/api/graph` and `/api/table` checks pass on IDEA-5799 (12 passed / 0 failed).
+  - **Migration/configuration:** restart the worker containers so they load `runner v8`; no schema change. Re-run Tests on affected generated apps to replace v7 results.
+  - **Verification:** updated unit test for the multipart CSV body, full pytest, guardrails and Flutter version sync; live IDEA-5799 Tests re-run.
+
 ## v0.135.0 — 2026-12-29
 
 ### Features

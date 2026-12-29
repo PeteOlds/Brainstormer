@@ -712,7 +712,7 @@ def test_upload_route_info_detects_request_files_handler():
     body, content_type = test_tasks._multipart_body(("file", "csv"))
     assert content_type.startswith("multipart/form-data; boundary=")
     assert b'name="file"; filename="smoke.csv"' in body
-    assert b"date,value" in body
+    assert b"time,temperature,pressure" in body
 
 
 def test_description_query_params_substitutes_seeded_ids():
