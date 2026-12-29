@@ -314,6 +314,57 @@ Map<String, String> refineSnapshotDiff(
 
 /// Stateful widget that manages its own TabController so tab selection
 /// persists across detail provider rebuilds.
+/// REQ.138: is the current artefact of `actionType` derived from an older
+/// version of the idea? Staleness is computed on the server from IdeaEdit rows.
+bool isActionStale(IdeaDetail detail, String actionType) => detail.actions.any(
+      (a) => a.actionType == actionType && a.isCurrent && a.stale,
+    );
+
+/// REQ.138: non-blocking banner on a stale Brief/Design/Build version, with
+/// a Regenerate action that produces a new current version.
+class StaleArtefactBanner extends StatelessWidget {
+  const StaleArtefactBanner({
+    super.key,
+    required this.actionKey,
+    required this.label,
+    required this.onRegenerate,
+  });
+
+  final String actionKey;
+  final String label;
+  final VoidCallback onRegenerate;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyName = actionKey.toLowerCase();
+    return Card(
+      key: Key('${keyName}_stale_banner'),
+      color: Theme.of(context).colorScheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Row(
+          children: [
+            const Icon(Icons.warning_amber_rounded),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                'Stale — based on an earlier version of this idea',
+                key: Key('${keyName}_stale_text'),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+            TextButton(
+              key: Key('${keyName}_regenerate'),
+              onPressed: onRegenerate,
+              child: const Text('Regenerate'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Shared heading shown at the top of every idea tab.
 class IdeaHeading extends StatelessWidget {
   const IdeaHeading({super.key, required this.idea});
@@ -329,12 +380,35 @@ class IdeaHeading extends StatelessWidget {
         AppSpacing.md,
         0,
       ),
-      child: Text(
-        '${idea.referenceCode}: ${idea.promptTitle}',
-        key: const Key('idea_consistent_heading'),
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${idea.referenceCode}: ${idea.promptTitle}',
+            key: const Key('idea_consistent_heading'),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          // BUG.186: child ideas carry their parent reference and title.
+          if (idea.parentReferenceCode != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: ActionChip(
+                key: const Key('child_of_parent_chip'),
+                label: Text(
+                  'Child of ${idea.parentReferenceCode}: '
+                  '${idea.parentTitle ?? ''}'.trim(),
+                ),
+                onPressed: idea.parentId == null
+                    ? null
+                    : () => Navigator.of(context).pushNamed(
+                        '/ideas/detail',
+                        arguments: idea.parentId,
+                      ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -723,6 +797,34 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       detail.actions.any((a) => a.actionType == type) ||
       detail.runningActions.contains(type);
 
+  /// Non-blocking warning on a stale Brief/Design/Build version. All existing
+  /// actions (View, Confirm, Start) remain enabled.
+  Widget? _staleBanner(ActionResult? selected, String actionKey, String label) {
+    if (selected == null || !selected.stale) return null;
+    return StaleArtefactBanner(
+      actionKey: actionKey,
+      label: label,
+      onRegenerate: () => _regenerateAction(actionKey, label),
+    );
+  }
+
+  Future<void> _regenerateAction(String key, String label) async {
+    try {
+      await ref.read(ideasRepositoryProvider).runAction(widget.ideaId, key);
+      ref.invalidate(_actionsProvider(widget.ideaId));
+      await _loadDetail();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$label started.')));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   int _tabCount(IdeaDetail detail) {
     int count = 1; // Idea
     if (_secondaryAnalyses(detail).isNotEmpty) count++; // Analysis
@@ -744,10 +846,16 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     if (_secondaryAnalyses(detail).isNotEmpty) {
       tabs.add(const Tab(text: 'Analysis'));
     }
-    if (_hasResult(detail, 'PRD_DOC')) tabs.add(const Tab(text: 'Brief'));
-    if (_hasResult(detail, 'DESIGN_DOC')) tabs.add(const Tab(text: 'Design'));
+    if (_hasResult(detail, 'PRD_DOC')) {
+      tabs.add(Tab(text: 'Brief${isActionStale(detail, 'PRD_DOC') ? ' •' : ''}'));
+    }
+    if (_hasResult(detail, 'DESIGN_DOC')) {
+      tabs.add(
+        Tab(text: 'Design${isActionStale(detail, 'DESIGN_DOC') ? ' •' : ''}'),
+      );
+    }
     if (_hasResult(detail, 'BUILD_CODE')) {
-      tabs.add(const Tab(text: 'Build'));
+      tabs.add(Tab(text: 'Build${isActionStale(detail, 'BUILD_CODE') ? ' •' : ''}'));
       tabs.add(const Tab(text: 'Tests'));
     }
     if (detail.idea.status == 'SCALE' && detail.idea.parentId == null) {
@@ -937,6 +1045,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             .where((r) => r.version.toString() == selectedVer)
             .firstOrNull ??
         current;
+    final staleBanner = _staleBanner(selected, 'PRD_DOC', 'Brief');
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -962,6 +1071,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           ],
         ),
         const SizedBox(height: AppSpacing.md),
+        if (staleBanner != null) ...[
+          staleBanner,
+          const SizedBox(height: AppSpacing.sm),
+        ],
         if (isRunning)
           const Row(
             children: [
@@ -1016,6 +1129,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             .where((r) => r.version.toString() == selectedVer)
             .firstOrNull ??
         current;
+    final staleBanner = _staleBanner(selected, 'DESIGN_DOC', 'Design');
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -1041,6 +1155,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           ],
         ),
         const SizedBox(height: AppSpacing.md),
+        if (staleBanner != null) ...[
+          staleBanner,
+          const SizedBox(height: AppSpacing.sm),
+        ],
         if (isRunning)
           const Row(
             children: [
@@ -1100,6 +1218,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     final runbook = selected?.output?['runbook'] as Map<String, dynamic>?;
     final written = selected?.output?['written'] == true;
     final buildPreview = selected?.output?['output']?['files'] as List?;
+    final staleBanner = _staleBanner(selected, 'BUILD_CODE', 'Build');
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -1147,6 +1266,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           ],
         ),
         const SizedBox(height: AppSpacing.md),
+        if (staleBanner != null) ...[
+          staleBanner,
+          const SizedBox(height: AppSpacing.sm),
+        ],
         if (isRunning)
           const Row(
             children: [

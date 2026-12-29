@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/auth_helpers.dart';
 import '../../core/network/api_client.dart';
 import '../../core/providers.dart';
 import 'prompt_models.dart';
@@ -9,12 +10,40 @@ class PromptsRepository {
 
   final ApiClient api;
 
-  Future<List<PromptSummary>> list() async {
-    final data = await api.get('/api/v1/prompts', query: {'limit': '100'});
-    final list = ((data as Map<String, dynamic>)['prompts'] as List? ?? []);
-    return [
-      for (final e in list) PromptSummary.fromJson(e as Map<String, dynamic>),
-    ];
+  /// REQ.148: filters and pagination stay server-side (total/page/pages).
+  Future<PromptListPage> list({
+    String q = '',
+    bool? isActive,
+    int page = 1,
+  }) async {
+    final query = <String, String>{'limit': '50', 'page': '$page'};
+    final keyword = q.trim();
+    if (keyword.isNotEmpty) query['q'] = keyword;
+    if (isActive != null) query['is_active'] = isActive.toString();
+    final data =
+        await api.get('/api/v1/prompts', query: query) as Map<String, dynamic>;
+    final list = data['prompts'] as List? ?? const [];
+    return PromptListPage(
+      items: [
+        for (final e in list)
+          PromptSummary.fromJson(e as Map<String, dynamic>),
+      ],
+      total: (data['total'] as num?)?.toInt() ?? list.length,
+      page: (data['page'] as num?)?.toInt() ?? page,
+      pages: (data['pages'] as num?)?.toInt() ?? 1,
+    );
+  }
+
+  /// One batched admin request for 7-day discard percentages (no N+1).
+  Future<Map<String, num>> discardPctByPrompt() async {
+    final data = await api.get('/api/v1/admin/prompts/health')
+        as Map<String, dynamic>;
+    final list = data['prompts'] as List? ?? const [];
+    return {
+      for (final e in list)
+        if (e is Map && e['id'] != null && e['discard_pct'] != null)
+          e['id'].toString(): (e['discard_pct'] as num),
+    };
   }
 
   Future<List<String>> ollamaModels() async {
@@ -100,8 +129,46 @@ final promptsRepositoryProvider = Provider<PromptsRepository>(
   (ref) => PromptsRepository(api: ref.watch(apiClientProvider)),
 );
 
-final promptsListProvider = FutureProvider.autoDispose<List<PromptSummary>>((
-  ref,
-) async {
-  return ref.watch(promptsRepositoryProvider).list();
+class PromptsFilter {
+  const PromptsFilter({this.q = '', this.isActive, this.page = 1});
+
+  final String q;
+  final bool? isActive;
+  final int page;
+
+  PromptsFilter copyWith({
+    String? q,
+    bool? isActive,
+    bool clearActive = false,
+    int? page,
+  }) =>
+      PromptsFilter(
+        q: q ?? this.q,
+        isActive: clearActive ? null : (isActive ?? this.isActive),
+        page: page ?? this.page,
+      );
+}
+
+final promptsFilterProvider =
+    StateProvider<PromptsFilter>((ref) => const PromptsFilter());
+
+final promptsListProvider = FutureProvider.autoDispose<PromptListPage>((ref) {
+  final filter = ref.watch(promptsFilterProvider);
+  return ref.watch(promptsRepositoryProvider).list(
+        q: filter.q,
+        isActive: filter.isActive,
+        page: filter.page,
+      );
+});
+
+/// Batched 7-day discard percentages for admins; empty for everyone else.
+final promptsHealthProvider =
+    FutureProvider.autoDispose<Map<String, num>>((ref) async {
+  final user = ref.watch(currentUserProvider);
+  if (!currentUserIsAdmin(user)) return const <String, num>{};
+  try {
+    return await ref.watch(promptsRepositoryProvider).discardPctByPrompt();
+  } catch (_) {
+    return const <String, num>{};
+  }
 });

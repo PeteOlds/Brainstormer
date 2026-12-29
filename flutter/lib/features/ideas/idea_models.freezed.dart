@@ -32,7 +32,13 @@ mixin _$IdeaSummary {
   String? get promptConfigId => throw _privateConstructorUsedError;
   String? get createdById => throw _privateConstructorUsedError;
   String? get instanceId => throw _privateConstructorUsedError;
-  String? get parentId => throw _privateConstructorUsedError;
+  String? get parentId =>
+      throw _privateConstructorUsedError; // BUG.186: parent association is already returned by Idea.to_dict().
+  String? get parentReferenceCode => throw _privateConstructorUsedError;
+  String? get parentTitle => throw _privateConstructorUsedError;
+  String? get childKind =>
+      throw _privateConstructorUsedError; // REQ.138: last content-affecting IdeaEdit timestamp.
+  String? get contentEditedAt => throw _privateConstructorUsedError;
   int get commentCount => throw _privateConstructorUsedError;
   int get upvotes => throw _privateConstructorUsedError;
   int get downvotes => throw _privateConstructorUsedError;
@@ -75,6 +81,10 @@ abstract class $IdeaSummaryCopyWith<$Res> {
     String? createdById,
     String? instanceId,
     String? parentId,
+    String? parentReferenceCode,
+    String? parentTitle,
+    String? childKind,
+    String? contentEditedAt,
     int commentCount,
     int upvotes,
     int downvotes,
@@ -113,6 +123,10 @@ class _$IdeaSummaryCopyWithImpl<$Res, $Val extends IdeaSummary>
     Object? createdById = freezed,
     Object? instanceId = freezed,
     Object? parentId = freezed,
+    Object? parentReferenceCode = freezed,
+    Object? parentTitle = freezed,
+    Object? childKind = freezed,
+    Object? contentEditedAt = freezed,
     Object? commentCount = null,
     Object? upvotes = null,
     Object? downvotes = null,
@@ -165,6 +179,22 @@ class _$IdeaSummaryCopyWithImpl<$Res, $Val extends IdeaSummary>
             parentId: freezed == parentId
                 ? _value.parentId
                 : parentId // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            parentReferenceCode: freezed == parentReferenceCode
+                ? _value.parentReferenceCode
+                : parentReferenceCode // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            parentTitle: freezed == parentTitle
+                ? _value.parentTitle
+                : parentTitle // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            childKind: freezed == childKind
+                ? _value.childKind
+                : childKind // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            contentEditedAt: freezed == contentEditedAt
+                ? _value.contentEditedAt
+                : contentEditedAt // ignore: cast_nullable_to_non_nullable
                       as String?,
             commentCount: null == commentCount
                 ? _value.commentCount
@@ -232,6 +262,10 @@ abstract class _$$IdeaSummaryImplCopyWith<$Res>
     String? createdById,
     String? instanceId,
     String? parentId,
+    String? parentReferenceCode,
+    String? parentTitle,
+    String? childKind,
+    String? contentEditedAt,
     int commentCount,
     int upvotes,
     int downvotes,
@@ -269,6 +303,10 @@ class __$$IdeaSummaryImplCopyWithImpl<$Res>
     Object? createdById = freezed,
     Object? instanceId = freezed,
     Object? parentId = freezed,
+    Object? parentReferenceCode = freezed,
+    Object? parentTitle = freezed,
+    Object? childKind = freezed,
+    Object? contentEditedAt = freezed,
     Object? commentCount = null,
     Object? upvotes = null,
     Object? downvotes = null,
@@ -321,6 +359,22 @@ class __$$IdeaSummaryImplCopyWithImpl<$Res>
         parentId: freezed == parentId
             ? _value.parentId
             : parentId // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        parentReferenceCode: freezed == parentReferenceCode
+            ? _value.parentReferenceCode
+            : parentReferenceCode // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        parentTitle: freezed == parentTitle
+            ? _value.parentTitle
+            : parentTitle // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        childKind: freezed == childKind
+            ? _value.childKind
+            : childKind // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        contentEditedAt: freezed == contentEditedAt
+            ? _value.contentEditedAt
+            : contentEditedAt // ignore: cast_nullable_to_non_nullable
                   as String?,
         commentCount: null == commentCount
             ? _value.commentCount
@@ -381,6 +435,10 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
     this.createdById,
     this.instanceId,
     this.parentId,
+    this.parentReferenceCode,
+    this.parentTitle,
+    this.childKind,
+    this.contentEditedAt,
     this.commentCount = 0,
     this.upvotes = 0,
     this.downvotes = 0,
@@ -419,6 +477,16 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
   final String? instanceId;
   @override
   final String? parentId;
+  // BUG.186: parent association is already returned by Idea.to_dict().
+  @override
+  final String? parentReferenceCode;
+  @override
+  final String? parentTitle;
+  @override
+  final String? childKind;
+  // REQ.138: last content-affecting IdeaEdit timestamp.
+  @override
+  final String? contentEditedAt;
   @override
   @JsonKey()
   final int commentCount;
@@ -466,7 +534,7 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
 
   @override
   String toString() {
-    return 'IdeaSummary(id: $id, referenceCode: $referenceCode, promptTitle: $promptTitle, summary: $summary, content: $content, status: $status, promptConfigId: $promptConfigId, createdById: $createdById, instanceId: $instanceId, parentId: $parentId, commentCount: $commentCount, upvotes: $upvotes, downvotes: $downvotes, netScore: $netScore, userVote: $userVote, createdAt: $createdAt, actionsRun: $actionsRun, analysisCount: $analysisCount, pendingRuns: $pendingRuns, structuredContent: $structuredContent)';
+    return 'IdeaSummary(id: $id, referenceCode: $referenceCode, promptTitle: $promptTitle, summary: $summary, content: $content, status: $status, promptConfigId: $promptConfigId, createdById: $createdById, instanceId: $instanceId, parentId: $parentId, parentReferenceCode: $parentReferenceCode, parentTitle: $parentTitle, childKind: $childKind, contentEditedAt: $contentEditedAt, commentCount: $commentCount, upvotes: $upvotes, downvotes: $downvotes, netScore: $netScore, userVote: $userVote, createdAt: $createdAt, actionsRun: $actionsRun, analysisCount: $analysisCount, pendingRuns: $pendingRuns, structuredContent: $structuredContent)';
   }
 
   @override
@@ -490,6 +558,14 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
                 other.instanceId == instanceId) &&
             (identical(other.parentId, parentId) ||
                 other.parentId == parentId) &&
+            (identical(other.parentReferenceCode, parentReferenceCode) ||
+                other.parentReferenceCode == parentReferenceCode) &&
+            (identical(other.parentTitle, parentTitle) ||
+                other.parentTitle == parentTitle) &&
+            (identical(other.childKind, childKind) ||
+                other.childKind == childKind) &&
+            (identical(other.contentEditedAt, contentEditedAt) ||
+                other.contentEditedAt == contentEditedAt) &&
             (identical(other.commentCount, commentCount) ||
                 other.commentCount == commentCount) &&
             (identical(other.upvotes, upvotes) || other.upvotes == upvotes) &&
@@ -529,6 +605,10 @@ class _$IdeaSummaryImpl implements _IdeaSummary {
     createdById,
     instanceId,
     parentId,
+    parentReferenceCode,
+    parentTitle,
+    childKind,
+    contentEditedAt,
     commentCount,
     upvotes,
     downvotes,
@@ -567,6 +647,10 @@ abstract class _IdeaSummary implements IdeaSummary {
     final String? createdById,
     final String? instanceId,
     final String? parentId,
+    final String? parentReferenceCode,
+    final String? parentTitle,
+    final String? childKind,
+    final String? contentEditedAt,
     final int commentCount,
     final int upvotes,
     final int downvotes,
@@ -602,7 +686,15 @@ abstract class _IdeaSummary implements IdeaSummary {
   @override
   String? get instanceId;
   @override
-  String? get parentId;
+  String? get parentId; // BUG.186: parent association is already returned by Idea.to_dict().
+  @override
+  String? get parentReferenceCode;
+  @override
+  String? get parentTitle;
+  @override
+  String? get childKind; // REQ.138: last content-affecting IdeaEdit timestamp.
+  @override
+  String? get contentEditedAt;
   @override
   int get commentCount;
   @override
@@ -902,7 +994,10 @@ mixin _$ActionResult {
       throw _privateConstructorUsedError; // REQ.131: provider/model that produced this result (API already
   // returns provider_used/model_used; previously dropped here).
   String? get providerUsed => throw _privateConstructorUsedError;
-  String? get modelUsed => throw _privateConstructorUsedError;
+  String? get modelUsed =>
+      throw _privateConstructorUsedError; // REQ.138: derived from IdeaEdit timestamps; stale results stay usable.
+  bool get stale => throw _privateConstructorUsedError;
+  String? get staleReason => throw _privateConstructorUsedError;
 
   /// Serializes this ActionResult to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -930,6 +1025,8 @@ abstract class $ActionResultCopyWith<$Res> {
     Map<String, dynamic>? output,
     String? providerUsed,
     String? modelUsed,
+    bool stale,
+    String? staleReason,
   });
 }
 
@@ -956,6 +1053,8 @@ class _$ActionResultCopyWithImpl<$Res, $Val extends ActionResult>
     Object? output = freezed,
     Object? providerUsed = freezed,
     Object? modelUsed = freezed,
+    Object? stale = null,
+    Object? staleReason = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -991,6 +1090,14 @@ class _$ActionResultCopyWithImpl<$Res, $Val extends ActionResult>
                 ? _value.modelUsed
                 : modelUsed // ignore: cast_nullable_to_non_nullable
                       as String?,
+            stale: null == stale
+                ? _value.stale
+                : stale // ignore: cast_nullable_to_non_nullable
+                      as bool,
+            staleReason: freezed == staleReason
+                ? _value.staleReason
+                : staleReason // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -1015,6 +1122,8 @@ abstract class _$$ActionResultImplCopyWith<$Res>
     Map<String, dynamic>? output,
     String? providerUsed,
     String? modelUsed,
+    bool stale,
+    String? staleReason,
   });
 }
 
@@ -1040,6 +1149,8 @@ class __$$ActionResultImplCopyWithImpl<$Res>
     Object? output = freezed,
     Object? providerUsed = freezed,
     Object? modelUsed = freezed,
+    Object? stale = null,
+    Object? staleReason = freezed,
   }) {
     return _then(
       _$ActionResultImpl(
@@ -1075,6 +1186,14 @@ class __$$ActionResultImplCopyWithImpl<$Res>
             ? _value.modelUsed
             : modelUsed // ignore: cast_nullable_to_non_nullable
                   as String?,
+        stale: null == stale
+            ? _value.stale
+            : stale // ignore: cast_nullable_to_non_nullable
+                  as bool,
+        staleReason: freezed == staleReason
+            ? _value.staleReason
+            : staleReason // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -1092,6 +1211,8 @@ class _$ActionResultImpl implements _ActionResult {
     final Map<String, dynamic>? output,
     this.providerUsed,
     this.modelUsed,
+    this.stale = false,
+    this.staleReason,
   }) : _output = output;
 
   factory _$ActionResultImpl.fromJson(Map<String, dynamic> json) =>
@@ -1125,10 +1246,16 @@ class _$ActionResultImpl implements _ActionResult {
   final String? providerUsed;
   @override
   final String? modelUsed;
+  // REQ.138: derived from IdeaEdit timestamps; stale results stay usable.
+  @override
+  @JsonKey()
+  final bool stale;
+  @override
+  final String? staleReason;
 
   @override
   String toString() {
-    return 'ActionResult(id: $id, actionType: $actionType, version: $version, isCurrent: $isCurrent, targetId: $targetId, output: $output, providerUsed: $providerUsed, modelUsed: $modelUsed)';
+    return 'ActionResult(id: $id, actionType: $actionType, version: $version, isCurrent: $isCurrent, targetId: $targetId, output: $output, providerUsed: $providerUsed, modelUsed: $modelUsed, stale: $stale, staleReason: $staleReason)';
   }
 
   @override
@@ -1148,7 +1275,10 @@ class _$ActionResultImpl implements _ActionResult {
             (identical(other.providerUsed, providerUsed) ||
                 other.providerUsed == providerUsed) &&
             (identical(other.modelUsed, modelUsed) ||
-                other.modelUsed == modelUsed));
+                other.modelUsed == modelUsed) &&
+            (identical(other.stale, stale) || other.stale == stale) &&
+            (identical(other.staleReason, staleReason) ||
+                other.staleReason == staleReason));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1163,6 +1293,8 @@ class _$ActionResultImpl implements _ActionResult {
     const DeepCollectionEquality().hash(_output),
     providerUsed,
     modelUsed,
+    stale,
+    staleReason,
   );
 
   /// Create a copy of ActionResult
@@ -1189,6 +1321,8 @@ abstract class _ActionResult implements ActionResult {
     final Map<String, dynamic>? output,
     final String? providerUsed,
     final String? modelUsed,
+    final bool stale,
+    final String? staleReason,
   }) = _$ActionResultImpl;
 
   factory _ActionResult.fromJson(Map<String, dynamic> json) =
@@ -1210,7 +1344,11 @@ abstract class _ActionResult implements ActionResult {
   @override
   String? get providerUsed;
   @override
-  String? get modelUsed;
+  String? get modelUsed; // REQ.138: derived from IdeaEdit timestamps; stale results stay usable.
+  @override
+  bool get stale;
+  @override
+  String? get staleReason;
 
   /// Create a copy of ActionResult
   /// with the given fields replaced by the non-null parameter values.

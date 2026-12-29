@@ -55,6 +55,24 @@ void main() {
       expect(idea.commentCount, 0);
     });
 
+    test('BUG.186 / REQ.138: parses parent and staleness fields', () {
+      final idea = IdeaSummary.fromJson({
+        'id': 'c1',
+        'reference_code': 'IDEA-3553',
+        'prompt_title': 'Error on Upload',
+        'status': 'BUGFIX',
+        'parent_id': 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+        'parent_reference_code': 'IDEA-11334',
+        'parent_title': 'CSV Visualiser',
+        'child_kind': 'bugfix',
+        'content_edited_at': '2026-12-29T10:00:00+00:00',
+      });
+      expect(idea.parentReferenceCode, 'IDEA-11334');
+      expect(idea.parentTitle, 'CSV Visualiser');
+      expect(idea.childKind, 'bugfix');
+      expect(idea.contentEditedAt, '2026-12-29T10:00:00+00:00');
+    });
+
     test('ignores a non-numeric user_vote instead of throwing', () {
       // Regression: the detail endpoint once sent the viewer's user id here.
       // Casting a UUID to num? crashed the whole detail page.
@@ -84,6 +102,29 @@ void main() {
       expect(detail.actions, hasLength(1));
       expect(detail.actions.single.version, 1);
       expect(detail.editHistory, isEmpty);
+    });
+
+    test('REQ.138: parses stale and stale_reason on action results', () {
+      final detail = IdeaDetail.fromJson({
+        'idea': {'id': 'x', 'reference_code': 'IDEA-1'},
+        'actions': [
+          {
+            'id': 'a1',
+            'action_type': 'PRD_DOC',
+            'version': 1,
+            'stale': true,
+            'stale_reason': 'Idea content was edited after this result was produced.',
+          },
+          {'id': 'a2', 'action_type': 'BUILD_CODE', 'version': 2},
+        ],
+      });
+      expect(detail.actions.first.stale, isTrue);
+      expect(
+        detail.actions.first.staleReason,
+        contains('Idea content was edited'),
+      );
+      expect(detail.actions.last.stale, isFalse);
+      expect(detail.actions.last.staleReason, isNull);
     });
   });
 

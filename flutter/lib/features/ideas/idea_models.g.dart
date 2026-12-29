@@ -18,6 +18,10 @@ _$IdeaSummaryImpl _$$IdeaSummaryImplFromJson(Map<String, dynamic> json) =>
       createdById: json['createdById'] as String?,
       instanceId: json['instanceId'] as String?,
       parentId: json['parentId'] as String?,
+      parentReferenceCode: json['parentReferenceCode'] as String?,
+      parentTitle: json['parentTitle'] as String?,
+      childKind: json['childKind'] as String?,
+      contentEditedAt: json['contentEditedAt'] as String?,
       commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
       upvotes: (json['upvotes'] as num?)?.toInt() ?? 0,
       downvotes: (json['downvotes'] as num?)?.toInt() ?? 0,
@@ -48,6 +52,10 @@ Map<String, dynamic> _$$IdeaSummaryImplToJson(_$IdeaSummaryImpl instance) =>
       'createdById': instance.createdById,
       'instanceId': instance.instanceId,
       'parentId': instance.parentId,
+      'parentReferenceCode': instance.parentReferenceCode,
+      'parentTitle': instance.parentTitle,
+      'childKind': instance.childKind,
+      'contentEditedAt': instance.contentEditedAt,
       'commentCount': instance.commentCount,
       'upvotes': instance.upvotes,
       'downvotes': instance.downvotes,
@@ -70,6 +78,8 @@ _$ActionResultImpl _$$ActionResultImplFromJson(Map<String, dynamic> json) =>
       output: json['output'] as Map<String, dynamic>?,
       providerUsed: json['providerUsed'] as String?,
       modelUsed: json['modelUsed'] as String?,
+      stale: json['stale'] as bool? ?? false,
+      staleReason: json['staleReason'] as String?,
     );
 
 Map<String, dynamic> _$$ActionResultImplToJson(_$ActionResultImpl instance) =>
@@ -82,6 +92,8 @@ Map<String, dynamic> _$$ActionResultImplToJson(_$ActionResultImpl instance) =>
       'output': instance.output,
       'providerUsed': instance.providerUsed,
       'modelUsed': instance.modelUsed,
+      'stale': instance.stale,
+      'staleReason': instance.staleReason,
     };
 
 _$IdeaCommentImpl _$$IdeaCommentImplFromJson(Map<String, dynamic> json) =>

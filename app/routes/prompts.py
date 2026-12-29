@@ -1,5 +1,5 @@
 from flask import Blueprint, current_app, request
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from app.extensions import db
 from app.models import PromptConfig
@@ -273,13 +273,25 @@ def test_prompt_stream(user):
 @token_required
 def list_prompts(user):
     """List all prompt configurations."""
-    page = request.args.get("page", 1, type=int)
-    limit = request.args.get("limit", 20, type=int)
+    page = max(request.args.get("page", 1, type=int) or 1, 1)
+    limit = min(max(request.args.get("limit", 20, type=int) or 20, 1), 100)
     is_active = request.args.get("is_active", type=lambda x: x.lower() == "true")
+    search = (request.args.get("q") or "").strip()
 
     query = apply_scope(PromptConfig.query, PromptConfig, include_unscoped=False)
     if is_active is not None:
         query = query.filter(PromptConfig.is_active == is_active)
+    if search:
+        # REQ.148: case-insensitive keyword search over visible metadata.
+        # prompt_body is encrypted at rest and is not SQL-searchable.
+        like = f"%{search}%"
+        query = query.filter(
+            or_(
+                PromptConfig.title.ilike(like),
+                PromptConfig.provider.ilike(like),
+                PromptConfig.model_name.ilike(like),
+            )
+        )
 
     query = query.order_by(PromptConfig.created_at.desc())
     pagination = query.paginate(page=page, per_page=limit, error_out=False)
