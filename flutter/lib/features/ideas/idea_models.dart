@@ -35,6 +35,12 @@ class IdeaSummary with _$IdeaSummary {
     String? createdById,
     String? instanceId,
     String? parentId,
+    // BUG.186: parent association is already returned by Idea.to_dict().
+    String? parentReferenceCode,
+    String? parentTitle,
+    String? childKind,
+    // REQ.138: last content-affecting IdeaEdit timestamp.
+    String? contentEditedAt,
     @Default(0) int commentCount,
     @Default(0) int upvotes,
     @Default(0) int downvotes,
@@ -63,6 +69,10 @@ class IdeaSummary with _$IdeaSummary {
     createdById: json['created_by_id']?.toString(),
     instanceId: json['instance_id']?.toString(),
     parentId: json['parent_id']?.toString(),
+    parentReferenceCode: json['parent_reference_code']?.toString(),
+    parentTitle: json['parent_title']?.toString(),
+    childKind: json['child_kind']?.toString(),
+    contentEditedAt: json['content_edited_at']?.toString(),
     commentCount: _asIntOr(json['comments_count'], 0),
     upvotes: _asIntOr(json['upvotes_count'], 0),
     downvotes: _asIntOr(json['downvotes_count'], 0),
@@ -130,6 +140,9 @@ class ActionResult with _$ActionResult {
     // returns provider_used/model_used; previously dropped here).
     String? providerUsed,
     String? modelUsed,
+    // REQ.138: derived from IdeaEdit timestamps; stale results stay usable.
+    @Default(false) bool stale,
+    String? staleReason,
   }) = _ActionResult;
 
   factory ActionResult.fromJson(Map<String, dynamic> json) => ActionResult(
@@ -141,6 +154,8 @@ class ActionResult with _$ActionResult {
     output: _asMap(json['output']),
     providerUsed: json['provider_used']?.toString(),
     modelUsed: json['model_used']?.toString(),
+    stale: _asBool(json['stale']) ?? false,
+    staleReason: json['stale_reason']?.toString(),
   );
 }
 

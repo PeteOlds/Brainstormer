@@ -23,7 +23,7 @@ logger = structlog.get_logger()
 # Bumped when matching/execution behaviour changes, stamped into every
 # run message (BUG.113): a run executed by a stale worker is obvious in
 # the UI instead of looking like the new code failed.
-RUNNER_VERSION = "6"
+RUNNER_VERSION = "7"
 
 
 def _now():
@@ -132,6 +132,8 @@ def _parse_api_check(
         token = found.group(0)
         if resource_ids is None:
             return "1"
+        if not resource_ids:
+            return _MISSING_ID
         uuid_ids = [v for v in resource_ids if _UUID_RE.match(str(v))]
         if "uuid" in token.lower():
             if not uuid_ids:
@@ -152,9 +154,9 @@ _NEGATIVE_CHECK_RE = re.compile(
 )
 
 
-def _route_fields(files: list, method: str, path: str) -> list:
-    """Field names read by the generated handler for ``method path``."""
-    fields: list = []
+def _route_handler_bodies(files: list, method: str, path: str) -> list[str]:
+    """Source bodies of generated handlers registered for ``method path``."""
+    bodies: list[str] = []
     route_re = re.compile(
         r"@[\w.]+\.(?:route|post|put|patch|get|delete)\(\s*['\"]"
         + re.escape(path)
@@ -175,17 +177,81 @@ def _route_fields(files: list, method: str, path: str) -> list:
                     continue
             start = match.end()
             nxt = re.search(r"\n(?:@|def |class |if __name__)", content[start:])
-            body = content[start : start + nxt.start()] if nxt else content[start:]
-            for pattern in (
-                r"\bdata(?:\.get\s*\(|\[)\s*['\"]([A-Za-z_]\w*)['\"]",
-                r"\brequest\.json(?:\.get\s*\(|\[)\s*['\"]([A-Za-z_]\w*)['\"]",
-                r"\brequest\.args(?:\.get\s*\(|\[)\s*['\"]([A-Za-z_]\w*)['\"]",
-                r"\brequest\.form(?:\.get\s*\(|\[)\s*['\"]([A-Za-z_]\w*)['\"]",
-            ):
-                for name in re.findall(pattern, body):
-                    if name not in fields:
-                        fields.append(name)
+            bodies.append(
+                content[start : start + nxt.start()] if nxt else content[start:]
+            )
+    return bodies
+
+
+def _route_fields(files: list, method: str, path: str) -> list:
+    """Field names read by the generated handler for ``method path``."""
+    fields: list = []
+    for body in _route_handler_bodies(files, method, path):
+        for pattern in (
+            r"\bdata(?:\.get\s*\(|\[)\s*['\"]([A-Za-z_]\w*)['\"]",
+            r"\brequest\.json(?:\.get\s*\(|\[)\s*['\"]([A-Za-z_]\w*)['\"]",
+            r"\brequest\.args(?:\.get\s*\(|\[)\s*['\"]([A-Za-z_]\w*)['\"]",
+            r"\brequest\.form(?:\.get\s*\(|\[)\s*['\"]([A-Za-z_]\w*)['\"]",
+        ):
+            for name in re.findall(pattern, body):
+                if name not in fields:
+                    fields.append(name)
     return fields
+
+
+def _upload_route_info(files: list, method: str, path: str) -> tuple[str, str] | None:
+    """Detect a ``request.files`` handler; return ``(field_name, kind)``.
+
+    BUG.187: endpoints such as IDEA-5799's ``POST /api/import`` require
+    ``multipart/form-data``. Sending JSON to them returns 400 and leaves no
+    created resource ID for dependent ``/api/table`` and ``/api/graph``
+    checks. Returns ``None`` for handlers that do not read ``request.files``.
+    ``kind`` is ``"csv"`` for text/CSV uploads and ``"image"`` otherwise.
+    """
+    route_path = path.split("?", 1)[0]
+    for body in _route_handler_bodies(files, method, route_path):
+        if "request.files" not in body:
+            continue
+        field = None
+        for pattern in (
+            r"request\.files\.get\s*\(\s*['\"]([^'\"]+)['\"]",
+            r"request\.files\[\s*['\"]([^'\"]+)['\"]",
+            r"['\"]([^'\"]+)['\"]\s+not\s+in\s+request\.files",
+        ):
+            match = re.search(pattern, body)
+            if match:
+                field = match.group(1)
+                break
+        field = field or "file"
+        low = f"{route_path} {field} {body}".lower()
+        kind = "csv" if "csv" in low or ".decode(" in low else "image"
+        return field, kind
+    return None
+
+
+def _multipart_body(field_info: tuple[str, str]) -> tuple[bytes, str]:
+    """Build a small valid multipart/form-data upload body (BUG.187)."""
+    import base64 as _base64
+
+    field, kind = field_info
+    boundary = "----brainstormer-smoke"
+    if kind == "csv":
+        filename, content_type = "smoke.csv", "text/csv"
+        content = b"date,value\n2026-01-01,10\n"
+    else:
+        filename, content_type = "smoke.jpg", "image/jpeg"
+        content = _base64.b64decode(_SMOKE_JPEG_B64)
+    body = (
+        (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{field}"; '
+            f'filename="{filename}"\r\n'
+            f"Content-Type: {content_type}\r\n\r\n"
+        ).encode()
+        + content
+        + f"\r\n--{boundary}--\r\n".encode()
+    )
+    return body, f"multipart/form-data; boundary={boundary}"
 
 
 def _sample_value(name: str, resource_ids: list | None = None) -> object:
@@ -247,6 +313,29 @@ def _sample_payload(
     return {field: _sample_value(field, resource_ids) for field in fields[:10]}
 
 
+def _description_query_params(
+    description: str, resource_ids: list | None = None
+) -> dict:
+    """Query parameters named in a generated check's curl/example URL.
+
+    BUG.187: a check named ``API: GET /api/table`` may carry the real query
+    string (``?id=<id>&filter=1012``) only in its description. Use those
+    parameters, substituting any seeded resource ID for ``<id>`` tokens.
+    """
+    import urllib.parse as _parse
+
+    match = re.search(r"https?://[^\s'\"]+\?([^\s'\"#]+)", description or "")
+    if not match:
+        return {}
+    params: dict = {}
+    for key, value in _parse.parse_qsl(match.group(1), keep_blank_values=True):
+        if not re.fullmatch(r"<[^>]+>|\{[^}]+\}", value):
+            params[key] = value
+        elif "id" in value.lower() or "uuid" in value.lower():
+            params[key] = str(resource_ids[0]) if resource_ids else _MISSING_ID
+    return params
+
+
 def _execute_api_check(app_url, method, path, expected=None, payload=None):
     """Fire one real HTTP request at the smoke app. Returns (ok, evidence)."""
     ok, evidence, _ = _execute_api_check_full(
@@ -290,22 +379,58 @@ def _execute_api_check_full(
         body = _json.loads(raw.decode("utf-8", errors="replace")) if raw else None
     except (ValueError, TypeError):
         body = None
+    ok, evidence = _evaluate_status(method, path, status, expected)
+    return ok, evidence, body
+
+
+def _evaluate_status(
+    method: str, path: str, status: int, expected: int | None
+) -> tuple[bool, str]:
     if expected is not None:
         # BUG.148: a create POST returning 201 Created (or 204) is a
         # success — expecting exactly 200 flagged working endpoints as
         # failed. Other explicit codes stay exact.
         if expected == 200 and method in ("POST", "PUT", "PATCH"):
-            ok = 200 <= status < 300
-            evidence = f"{method} {path} -> {status} (expected 2xx)"
-        else:
-            ok = status == expected
-            evidence = f"{method} {path} -> {status} (expected {expected})"
-    else:
-        # BUG.152: a check with no named status still describes a working
-        # endpoint — a 404/400 must fail, not pass as "under 500".
-        ok = 200 <= status < 400
-        evidence = f"{method} {path} -> {status}"
-    return ok, evidence, body
+            return 200 <= status < 300, f"{method} {path} -> {status} (expected 2xx)"
+        return status == expected, f"{method} {path} -> {status} (expected {expected})"
+    # BUG.152: a check with no named status still describes a working
+    # endpoint — a 404/400 must fail, not pass as "under 500".
+    return 200 <= status < 400, f"{method} {path} -> {status}"
+
+
+def _execute_multipart_check_full(
+    app_url: str,
+    method: str,
+    path: str,
+    expected: int | None = None,
+    field_info: tuple[str, str] | None = None,
+) -> tuple[bool, str, object]:
+    """Submit a multipart upload to a generated ``request.files`` route."""
+    import json as _json
+
+    body, content_type = _multipart_body(field_info or ("file", "image"))
+    req = urllib.request.Request(
+        app_url.rstrip("/") + (path or "/"), data=body, method=method
+    )
+    req.add_header("Content-Type", content_type)
+    status = None
+    raw = b""
+    try:
+        # URL is the supervised app on localhost, never tenant-supplied.
+        with urllib.request.urlopen(req, timeout=10) as res:  # nosec B310
+            status = res.status
+            raw = res.read(65536) if hasattr(res, "read") else b""
+    except urllib.error.HTTPError as e:
+        status = e.code
+        raw = e.read(65536) if hasattr(e, "read") else b""
+    except Exception:
+        return False, f"{method} {path} -> request failed (app not responding)", None
+    try:
+        parsed = _json.loads(raw.decode("utf-8", errors="replace")) if raw else None
+    except (ValueError, TypeError):
+        parsed = None
+    ok, evidence = _evaluate_status(method, path, status, expected)
+    return ok, evidence, parsed
 
 
 def _seed_resource_ids(app_url: str, checks: list, route_files: list) -> list:
@@ -326,10 +451,18 @@ def _seed_resource_ids(app_url: str, checks: list, route_files: list) -> list:
             continue
         if _NEGATIVE_CHECK_RE.search(name or ""):
             continue
-        payload = _sample_payload(
-            route_files, method, path, name or "", description or ""
-        )
-        ok, _, body = _execute_api_check_full(app_url, method, path, payload=payload)
+        field_info = _upload_route_info(route_files, method, path)
+        if field_info is not None:
+            ok, _, body = _execute_multipart_check_full(
+                app_url, method, path, field_info=field_info
+            )
+        else:
+            payload = _sample_payload(
+                route_files, method, path, name or "", description or ""
+            )
+            ok, _, body = _execute_api_check_full(
+                app_url, method, path, payload=payload
+            )
         if not ok or not isinstance(body, dict):
             continue
         for key, value in body.items():
@@ -1095,27 +1228,52 @@ def run_idea_tests(
             method, path, expected = parsed
             covered_routes.add((method, path))
             if _MISSING_ID in path:
-                # REQ.146: the check needs a real UUID that no create
-                # endpoint supplied. Skip honestly instead of failing a
-                # working app on a fabricated ID.
+                # REQ.146 / BUG.187: the check needs a real ID that no
+                # create endpoint supplied. Skip honestly instead of
+                # failing a working app on a fabricated ID.
                 _update_row(
                     r,
                     TestStatus.SKIPPED,
-                    "skipped: no created resource ID available for this check",
+                    "skipped (no created resource ID available)",
                 )
                 continue
             if ready:
-                payload = _sample_payload(
-                    route_files,
-                    method,
-                    path,
-                    r.name or "",
-                    r.description or "",
-                    resource_ids=resource_ids,
-                )
-                ok, evidence = _execute_api_check(
-                    app_url, method, path, expected, payload
-                )
+                field_info = _upload_route_info(route_files, method, path)
+                if field_info is not None:
+                    ok, evidence, _ = _execute_multipart_check_full(
+                        app_url, method, path, expected, field_info=field_info
+                    )
+                else:
+                    payload = _sample_payload(
+                        route_files,
+                        method,
+                        path,
+                        r.name or "",
+                        r.description or "",
+                        resource_ids=resource_ids,
+                    )
+                    # BUG.187: GET checks only need identity/lookup params;
+                    # fabricated values for optional filters or time columns
+                    # cause false 400s on apps seeded from a real upload.
+                    if method == "GET":
+                        payload = {
+                            k: v
+                            for k, v in payload.items()
+                            if k == "id" or k.endswith("_id")
+                        }
+                    payload.update(
+                        _description_query_params(r.description or "", resource_ids)
+                    )
+                    if _MISSING_ID in payload.values():
+                        _update_row(
+                            r,
+                            TestStatus.SKIPPED,
+                            "skipped (no created resource ID available)",
+                        )
+                        continue
+                    ok, evidence = _execute_api_check(
+                        app_url, method, path, expected, payload
+                    )
             else:
                 ok, evidence = False, f"{method} {path} -> app not ready"
             _update_row(r, TestStatus.PASSED if ok else TestStatus.FAILED, evidence)

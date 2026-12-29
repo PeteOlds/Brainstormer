@@ -676,3 +676,130 @@ def test_seed_resource_ids_collects_created_id():
             [],
         )
     assert seed in ids
+
+
+def test_upload_route_info_detects_request_files_handler():
+    files = [
+        {
+            "path": "src/api.py",
+            "content": (
+                '@api.post("/api/import")\n'
+                "def import_csv():\n"
+                '    upload = request.files.get("file")\n'
+                '    text = upload.read().decode("utf-8-sig")\n'
+                "    return jsonify({'id': 'x'}), 201\n"
+                "\n"
+                '@api.get("/api/table")\n'
+                "def table():\n"
+                '    fid = request.args.get("id")\n'
+                "    return jsonify({})\n"
+                "\n"
+                '@api.post("/upload")\n'
+                "def upload_image():\n"
+                "    img = request.files['image']\n"
+                "    return jsonify({'ok': True}), 201\n"
+            ),
+        }
+    ]
+    assert test_tasks._upload_route_info(files, "POST", "/api/import") == (
+        "file",
+        "csv",
+    )
+    assert test_tasks._upload_route_info(files, "POST", "/upload") == ("image", "image")
+    assert test_tasks._upload_route_info(files, "GET", "/api/table") is None
+    assert test_tasks._upload_route_info(files, "POST", "/api/unknown") is None
+
+    body, content_type = test_tasks._multipart_body(("file", "csv"))
+    assert content_type.startswith("multipart/form-data; boundary=")
+    assert b'name="file"; filename="smoke.csv"' in body
+    assert b"date,value" in body
+
+
+def test_description_query_params_substitutes_seeded_ids():
+    seed = "bc7f19c6-e362-46ba-b126-1646fbfb90e2"
+    description = (
+        "curl 'http://localhost:5000/api/table?id=<id>&filter=1012&limit=10' "
+        "must return HTTP 200"
+    )
+    assert test_tasks._description_query_params(description, [seed]) == {
+        "id": seed,
+        "filter": "1012",
+        "limit": "10",
+    }
+    assert test_tasks._description_query_params(description, []) == {
+        "id": test_tasks._MISSING_ID,
+        "filter": "1012",
+        "limit": "10",
+    }
+    assert (
+        test_tasks._description_query_params("Design contract requires GET /api/table.")
+        == {}
+    )
+
+
+def test_seed_resource_ids_sends_multipart_for_upload_handler():
+    seed = "bc7f19c6-e362-46ba-b126-1646fbfb90e2"
+    files = [
+        {
+            "path": "src/api.py",
+            "content": (
+                '@api.post("/api/import")\n'
+                "def import_csv():\n"
+                '    upload = request.files.get("file")\n'
+                '    text = upload.read().decode("utf-8-sig")\n'
+                "    return jsonify({'id': uuid.uuid4()}), 201\n"
+            ),
+        }
+    ]
+    seen = {}
+
+    class _Resp:
+        status = 201
+
+        def read(self, _n=None):
+            return json.dumps({"id": seed}).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    def fake_urlopen(req, timeout=5):
+        seen["content_type"] = req.get_header("Content-type")
+        seen["body"] = req.data
+        seen["url"] = req.full_url
+        return _Resp()
+
+    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        ids = test_tasks._seed_resource_ids(
+            "http://127.0.0.1:5007",
+            [("API: POST /api/import", "returns 201 Created with JSON id")],
+            files,
+        )
+    assert seed in ids
+    assert "multipart/form-data" in seen["content_type"]
+    assert b'name="file"; filename="smoke.csv"' in seen["body"]
+    assert seen["url"] == "http://127.0.0.1:5007/api/import"
+
+
+def test_execute_multipart_check_full_reports_real_status():
+    class _Resp:
+        status = 400
+
+        def read(self, _n=None):
+            return json.dumps({"error": "No CSV file"}).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    with patch("urllib.request.urlopen", return_value=_Resp()):
+        ok, evidence, body = test_tasks._execute_multipart_check_full(
+            "http://127.0.0.1:5007", "POST", "/api/import", 201, ("file", "csv")
+        )
+    assert ok is False
+    assert "400 (expected 201)" in evidence
+    assert body == {"error": "No CSV file"}

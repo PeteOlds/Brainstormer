@@ -1112,6 +1112,19 @@ def get_idea(user, idea_id):
         for a in idea.actions.order_by(SecondaryActionResult.executed_at.desc()).all()
     ]
 
+    # REQ.138: derive staleness of pipeline artefacts from content edits.
+    from app.models.types import ensure_aware
+    from app.services.idea_staleness import (
+        annotate_action_staleness,
+        latest_content_edit,
+    )
+
+    content_edit = latest_content_edit(idea.id)
+    content_edited_at = (
+        ensure_aware(content_edit.edited_at) if content_edit is not None else None
+    )
+    annotate_action_staleness(actions, content_edited_at)
+
     # Running actions (PENDING/RUNNING PromptRuns) so the UI can show
     # "Running..." instead of "No results yet".
     from app.models import PromptRun, PromptRunStatus
@@ -1164,6 +1177,10 @@ def get_idea(user, idea_id):
         )
         if last_run is not None and last_run.duration_seconds is not None:
             payload["idea"]["generation_seconds"] = last_run.duration_seconds
+
+    payload["idea"]["content_edited_at"] = (
+        content_edited_at.isoformat() if content_edited_at else None
+    )
 
     return api_ok(payload)
 

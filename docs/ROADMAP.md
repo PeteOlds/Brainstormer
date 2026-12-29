@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.134.7 · **Date:** 2026-12-29 · **Branch:** `main`
+**Version:** 0.135.0 · **Date:** 2026-12-29 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -63,15 +63,11 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | REQ.073  | planned     | **Guardrails**                                 | Guardrails.                                                                                                                                                                                                                                                                                                                                                 |
 | BUG.115  | in-progress | Review poor success in generating working apps | Slices 1–4 shipped (deps check v0.133.1; verification reliability v0.133.2; provider preflight + boot-repair loop v0.133.3). Remaining: measurement gate only — re-run `scripts/build_funnel_report.py` after ~10 new written builds; close when >80% boot on first verify over a rolling 10-build window.                                                  |
 | REQ.130  | planned     | **Tags on Ideas**                              | Add support for Tags on Ideas<br>An idea can have 1, 1 or many tags<br>A user can search for tags<br>Tags can selected from existing, or new ones added<br><br>The idea is that Tags can allow the user to group related Ideas (by any arbitrary dimension - by Customer, by forecasted release, priority, functional capability)                           |
-| BUG.186  | planned     | **Child ideas parent association**             | Child ideas do not show their link to the parent (IDEA-3553 is a child of IDEA-11334). `Idea.to_dict()` already returns `parent_id`, `parent_reference_code`, `parent_title` and `child_kind`; parse these in the Flutter idea models and show a "Child of IDEA-xxxx: <title>" chip/link on the detail header and list rows.             |
-| BUG.187  | planned     | **Test runner seeds multipart uploads**        | `runner v6` sends JSON to POST create checks, so apps whose import endpoint requires `multipart/form-data` (IDEA-5799 `/api/import`) never get a created resource ID and follow-on checks such as `/api/table` and `/api/graph` fail. Detect a `request.files` handler, seed a small valid file payload, record the returned ID, and mark unseedable dependent checks `SKIPPED (no created resource ID available)` instead of `FAILED`. |
 | REQ.149  | planned     | _(next REQ id — reserve)_                      | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused.                                                                                                                                                                                                                                                  |
 | BUG.188  | planned     | _(next BUG id — reserve)_                      | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused.                                                                                                                                                                                                                                                          |
 | BUG.159  | HOLD        |                                                | Format of all buttons should be consistent - eg Reverify, tail logs, enable one click run are not the same as the other buttons                                                                                                                                                                                                                             |
 | REQ.135  | HOLD        |                                                | Need indicator on a tab that a a task (such as a Build) is still running - there is a popup message, but that then disappears after a few seconds.                                                                                                                                                                                                          |
 | REQ.136  | HOLD        |                                                | An option to allow Instance Administrators to run an AI and assist tuning and setup of:<br>- prompts<br>- jobs (failed, optimal engine, rejection rates, too many similar results)                                                                                                                                                                          |
-| REQ.138  | planned     | **Edit idea content → stale pipeline**         | Editing an idea's content marks downstream Brief/Design/Build results as "Stale" (until redone) while keeping them usable. Staleness is derived from content-affecting `IdeaEdit` timestamps vs current artefact `executed_at`; no schema change. Design: `docs/design/REQ.138-stale-pipeline-after-edit.md`.                                                   |
-| REQ.148  | planned     | **Update Prompts list**                        | Search keywords/providers/models and filter by active/paused on the Prompts page; expand the top line with lifetime runs/failures and 7-day discard rate (eg "Potential Applications — 163 runs / 3 failures (87% discarded, 7d)"). Design: `docs/design/REQ.148-prompts-list.md`.                                                                             |
 
 ---
 
@@ -108,6 +104,10 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 - **BUG.182** — Verification recognises a built JS frontend (`dist/index.html`) as the designed screen. *(v0.134.5)*
 - **BUG.183** — Built frontend detection also checks the workdir, because `dist/` is excluded from repo snapshots. *(v0.134.6)*
 - **REQ.146** — Bootability preflight, automatic frontend builds, plain port-conflict diagnosis and seeded test-runner fixtures harden generated apps against recurring false results. Design: `docs/design/REQ.146-build-hardening.md`. *(v0.134.7)*
+- **BUG.186** — Child ideas show their parent association (`Child of IDEA-xxxx: <title>`) in the detail heading and list rows. *(v0.135.0)*
+- **BUG.187** — `runner v7` seeds multipart uploads and real description query parameters so file-import apps get created resource IDs for follow-on checks. *(v0.135.0)*
+- **REQ.138** — Editing idea content marks downstream Brief/Design/Build results as Stale (derived from `IdeaEdit` timestamps) while keeping them usable. Design: `docs/design/REQ.138-stale-pipeline-after-edit.md`. *(v0.135.0)*
+- **REQ.148** — Prompts list gains keyword/provider/model search, active/paused filtering, server-side pagination, and lifetime runs/failures plus 7-day discard rate on each row. Design: `docs/design/REQ.148-prompts-list.md`. *(v0.135.0)*
 
 - **REQ.142** — Contract-first builds: typed Design endpoint_specs are enforced in BUILD_CODE; missing contracted routes reject the preview, and contract-derived checks are seeded and never dropped. Design: `docs/design/REQ.142-contract-first-builds.md`. *(v0.133.44)*
 
@@ -417,10 +417,10 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **RM-072** — Required CI guardrail ensuring Flutter's `kAppVersion` matches the backend `VERSION` file. *(v0.109.2)*
 - **RM042** — RM042: full run from Spark to Build preview (instance admin only). *(v0.96.7)*
 - **RM050** — HOLD. *(outstanding)*
-- **BUG.186** — Child ideas show their parent association (`IDEA-xxxx: <title>`) in the Flutter idea detail and list views; backend already returns `parent_reference_code` and `parent_title`. *(planned)*
-- **BUG.187** — Test runner seeds multipart upload endpoints so generated apps with file-import APIs get real resource IDs for follow-on checks; unseedable dependent checks are skipped with a reason. *(planned)*
-- **REQ.138** — Editing idea content marks downstream Brief/Design/Build results as Stale (derived from `IdeaEdit` timestamps) while keeping them usable. Design: `docs/design/REQ.138-stale-pipeline-after-edit.md`. *(planned)*
-- **REQ.148** — Prompts list gains keyword/provider/model search, active/paused filtering, and lifetime runs/failures plus 7-day discard rate on each row. Design: `docs/design/REQ.148-prompts-list.md`. *(planned)*
+- **BUG.186** — Child ideas show their parent association (`Child of IDEA-xxxx: <title>`) in the Flutter idea detail heading and list rows; backend already returns `parent_reference_code` and `parent_title`. *(v0.135.0)*
+- **BUG.187** — `runner v7` seeds multipart upload endpoints and description query parameters so generated apps with file-import APIs get real resource IDs for follow-on checks; unseedable dependent checks are skipped with a reason. *(v0.135.0)*
+- **REQ.138** — Editing idea content marks downstream Brief/Design/Build results as Stale (derived from `IdeaEdit` timestamps) while keeping them usable. Design: `docs/design/REQ.138-stale-pipeline-after-edit.md`. *(v0.135.0)*
+- **REQ.148** — Prompts list gains keyword/provider/model search, active/paused filtering, server-side pagination, and lifetime runs/failures plus 7-day discard rate on each row. Design: `docs/design/REQ.148-prompts-list.md`. *(v0.135.0)*
 
 ## Additional comments
 

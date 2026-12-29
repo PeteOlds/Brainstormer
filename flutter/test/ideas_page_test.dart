@@ -109,4 +109,30 @@ void main() {
     expect(find.byKey(const Key('ideas_select_toggle')), findsNothing);
     expect(find.byKey(const Key('idea_select_i1')), findsNothing);
   });
+
+  testWidgets('BUG.186: child ideas show their parent chip in the list',
+      (tester) async {
+    final store = FakeAuthStore();
+    final client = ApiClient(
+      baseUrl: 'http://x',
+      store: store,
+      httpClient: MockClient((_) async => _ok({
+            'ideas': [
+              {
+                ..._idea('i2', 'IDEA-3553'),
+                'parent_id': 'i1',
+                'parent_reference_code': 'IDEA-11334',
+                'parent_title': 'CSV Visualiser',
+                'child_kind': 'bugfix',
+              },
+            ],
+            'total': 1,
+            'pages': 1,
+          })),
+    );
+    await tester.pumpWidget(_harness(client, store));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('idea_parent_chip_i2')), findsOneWidget);
+    expect(find.text('Child of IDEA-11334: CSV Visualiser'), findsOneWidget);
+  });
 }

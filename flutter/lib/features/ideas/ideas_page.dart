@@ -588,6 +588,23 @@ class _IdeaCard extends ConsumerWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             StatusPill(status: idea.status),
+            // BUG.186: show the parent association on child ideas.
+            if (idea.parentReferenceCode != null)
+              ActionChip(
+                key: Key('idea_parent_chip_${idea.id}'),
+                visualDensity: VisualDensity.compact,
+                label: Text(
+                  'Child of ${idea.parentReferenceCode}: '
+                  '${idea.parentTitle ?? ''}'.trim(),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                onPressed: idea.parentId == null
+                    ? null
+                    : () => Navigator.of(context).pushNamed(
+                        '/ideas/detail',
+                        arguments: idea.parentId,
+                      ),
+              ),
             Text('💬 ${idea.commentCount}'),
             if (idea.analysisCount > 0)
               const SizedBox(

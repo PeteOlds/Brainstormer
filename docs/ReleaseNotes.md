@@ -25,6 +25,40 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.135.0 — 2026-12-29
+
+### Features
+
+- **REQ.138 — Edit idea content → stale pipeline.**
+  - **What changed:** added the pure helper `app/services/idea_staleness.py` and annotated `GET /api/v1/ideas/<uuid:idea_id>` with `stale`/`stale_reason` on current `PRD_DOC`, `DESIGN_DOC` and `BUILD_CODE` results plus `content_edited_at` on the idea. Staleness compares the newest content-affecting `IdeaEdit.edited_at` (`raw_content`, `prompt_title`, `structured_content.*`, including prefixed chat/guided-refine edits) against `executed_at` with a 1-second tie tolerance; a stale current Brief also marks downstream Design/Build results stale. Flutter parses the fields, marks affected Brief/Design/Build tabs with ` •`, and shows a "Stale — based on an earlier version of this idea" banner with a Regenerate button. Design: `docs/design/REQ.138-stale-pipeline-after-edit.md`.
+  - **Why:** after an admin edited an idea's content, previously generated Brief/Design/Build artefacts still presented themselves as current, so old output could be shown as if it matched the new text.
+  - **What you now see:** a dot on stale tabs and a non-blocking banner with a Regenerate action on the affected version; View details, Copy MD, Confirm and Start stay enabled so stale artefacts remain usable.
+  - **Migration/configuration:** no schema change or migration; restart web and workers, then rebuild the Flutter web bundle. Staleness is derived at read time, so no backfill is needed.
+  - **Verification:** new integration tests for content vs comment-flag edits, regeneration clearing staleness, and same-second ties; Flutter model and banner tests; full pytest, Flutter tests and guardrails.
+
+- **REQ.148 — Update Prompts list.**
+  - **What changed:** `GET /api/v1/prompts` gained case-insensitive `q` search over `title`, `provider` and `model_name` (composable with `is_active`) and a capped `limit`; Flutter added a debounced search box, an All/Active/Paused filter, server-side `total`/`pages` pagination controls, and row summaries showing `<title> — N runs / F failures` plus `D% discarded (7d)` from one batched `/api/v1/admin/prompts/health` call per refresh (admin only). Design: `docs/design/REQ.148-prompts-list.md`.
+  - **Why:** the Prompts page had no keyword search or active-state filter wired to the UI and showed no run, failure or discard counts, so tuning underperforming prompts required opening each prompt individually.
+  - **What you now see:** each row reads `Potential Applications — 163 runs / 3 failures` with `87% discarded (7d)` in the subtitle when available; zero-run prompts show `0 runs / 0 failures` with no discard percentage. Lifetime and 7-day windows are labelled explicitly.
+  - **Migration/configuration:** no schema change; restart web and workers, then rebuild the Flutter web bundle. `prompt_body` is encrypted at rest and is intentionally not searchable.
+  - **Verification:** new integration tests for `q` over title/provider/model, composition with `is_active` and server-side pagination; Flutter repository and widget tests including non-admin read-only access; full pytest, Flutter tests and guardrails.
+
+### Bug fixes
+
+- **BUG.186 — Child ideas show their parent association.**
+  - **What changed:** Flutter `IdeaSummary` now parses `parent_id`, `parent_reference_code`, `parent_title` and `child_kind` already returned by `Idea.to_dict()`, and renders a "Child of IDEA-xxxx: <title>" chip linking to the parent on the idea detail heading and list rows.
+  - **Why:** child ideas such as IDEA-3553 (a bugfix of IDEA-11334) gave no visual indication of their parent, so the parent context was only available through the API.
+  - **What you now see:** a `Child of IDEA-11334: CSV Visualiser` chip on the detail header and on the child's list card; tapping it opens the parent idea.
+  - **Migration/configuration:** none; rebuild the Flutter web bundle.
+  - **Verification:** Flutter widget tests for the detail heading and list card, model parsing tests, Flutter analyze/test suite and full pytest.
+
+- **BUG.187 — Test runner seeds multipart uploads.**
+  - **What changed:** bumped `RUNNER_VERSION` to `"7"`. `app/tasks/test_tasks.py` detects `request.files` handlers in generated source, sends a small valid multipart CSV or JPEG payload during fixture seeding, records the created resource ID, and sends multipart for matching checks. GET checks now use only identity parameters plus real query parameters extracted from the check description (substituting seeded UUIDs for `<id>` tokens), and skip with `skipped (no created resource ID available)` when no resource ID could be created.
+  - **Why:** `runner v6` sent JSON to POST create checks, so apps whose import endpoint requires `multipart/form-data` (IDEA-5799 `/api/import`) never received a created resource ID and follow-on checks such as `/api/table` and `/api/graph` failed with fabricated IDs or bogus filter values.
+  - **What you now see:** the Test tab seeds a real upload and passes the returned UUID into follow-on checks; unseedable checks are honestly marked SKIPPED rather than false FAILED.
+  - **Migration/configuration:** restart the worker containers so they load `runner v7`; no schema change. Re-run Tests on an existing generated app to replace v6 results.
+  - **Verification:** new unit tests for `request.files` detection, multipart body/seeding, description query-parameter substitution and status reporting; full pytest and guardrails; live IDEA-5799 Tests re-run.
+
 ## v0.134.7 — 2026-12-22
 
 ### Features
