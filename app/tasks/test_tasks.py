@@ -23,7 +23,7 @@ logger = structlog.get_logger()
 # Bumped when matching/execution behaviour changes, stamped into every
 # run message (BUG.113): a run executed by a stale worker is obvious in
 # the UI instead of looking like the new code failed.
-RUNNER_VERSION = "7"
+RUNNER_VERSION = "8"
 
 
 def _now():
@@ -237,7 +237,9 @@ def _multipart_body(field_info: tuple[str, str]) -> tuple[bytes, str]:
     boundary = "----brainstormer-smoke"
     if kind == "csv":
         filename, content_type = "smoke.csv", "text/csv"
-        content = b"date,value\n2026-01-01,10\n"
+        # Common sensor columns used by generated CSV/graph apps (BUG.187);
+        # still just a valid header + one numeric row for any CSV importer.
+        content = b"time,temperature,pressure\n2026-01-01T00:00:00,10.5,1012\n"
     else:
         filename, content_type = "smoke.jpg", "image/jpeg"
         content = _base64.b64decode(_SMOKE_JPEG_B64)

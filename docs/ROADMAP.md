@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.135.0 · **Date:** 2026-12-29 · **Branch:** `main`
+**Version:** 0.135.1 · **Date:** 2026-12-29 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -105,7 +105,7 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 - **BUG.183** — Built frontend detection also checks the workdir, because `dist/` is excluded from repo snapshots. *(v0.134.6)*
 - **REQ.146** — Bootability preflight, automatic frontend builds, plain port-conflict diagnosis and seeded test-runner fixtures harden generated apps against recurring false results. Design: `docs/design/REQ.146-build-hardening.md`. *(v0.134.7)*
 - **BUG.186** — Child ideas show their parent association (`Child of IDEA-xxxx: <title>`) in the detail heading and list rows. *(v0.135.0)*
-- **BUG.187** — `runner v7` seeds multipart uploads and real description query parameters so file-import apps get created resource IDs for follow-on checks. *(v0.135.0)*
+- **BUG.187** — `runner v7` seeds multipart uploads and real description query parameters so file-import apps get created resource IDs for follow-on checks; `runner v8` widens the CSV smoke fixture to `time,temperature,pressure` for generated graph checks. *(v0.135.1)*
 - **REQ.138** — Editing idea content marks downstream Brief/Design/Build results as Stale (derived from `IdeaEdit` timestamps) while keeping them usable. Design: `docs/design/REQ.138-stale-pipeline-after-edit.md`. *(v0.135.0)*
 - **REQ.148** — Prompts list gains keyword/provider/model search, active/paused filtering, server-side pagination, and lifetime runs/failures plus 7-day discard rate on each row. Design: `docs/design/REQ.148-prompts-list.md`. *(v0.135.0)*
 
@@ -418,7 +418,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **RM042** — RM042: full run from Spark to Build preview (instance admin only). *(v0.96.7)*
 - **RM050** — HOLD. *(outstanding)*
 - **BUG.186** — Child ideas show their parent association (`Child of IDEA-xxxx: <title>`) in the Flutter idea detail heading and list rows; backend already returns `parent_reference_code` and `parent_title`. *(v0.135.0)*
-- **BUG.187** — `runner v7` seeds multipart upload endpoints and description query parameters so generated apps with file-import APIs get real resource IDs for follow-on checks; unseedable dependent checks are skipped with a reason. *(v0.135.0)*
+- **BUG.187** — `runner v8` seeds multipart upload endpoints (CSV `time,temperature,pressure`) and description query parameters so generated apps with file-import APIs get real resource IDs for follow-on checks; unseedable dependent checks are skipped with a reason. *(v0.135.1)*
 - **REQ.138** — Editing idea content marks downstream Brief/Design/Build results as Stale (derived from `IdeaEdit` timestamps) while keeping them usable. Design: `docs/design/REQ.138-stale-pipeline-after-edit.md`. *(v0.135.0)*
 - **REQ.148** — Prompts list gains keyword/provider/model search, active/paused filtering, server-side pagination, and lifetime runs/failures plus 7-day discard rate on each row. Design: `docs/design/REQ.148-prompts-list.md`. *(v0.135.0)*
 
