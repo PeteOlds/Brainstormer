@@ -167,6 +167,7 @@ services:
       - DATABASE_URL=postgresql://app:${DB_PASSWORD}@postgres:5432/brainstormer
       - REDIS_URL=redis://redis:6379
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - FERNET_KEY=${FERNET_KEY}
       - FLASK_ENV=production
       - SECRET_KEY=${SECRET_KEY}
       - CELERY_BROKER_URL=redis://redis:6379/0

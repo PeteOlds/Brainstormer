@@ -595,6 +595,8 @@ def push_release_to_github_route(user, release_id):
     from app.tasks import enqueue_generation
     from app.tasks.github_tasks import push_release_to_github
 
+    release.github_error = None
+    db.session.commit()
     result = enqueue_generation(
         push_release_to_github, [str(release.id)], {}, provider="github"
     )

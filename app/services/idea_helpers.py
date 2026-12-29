@@ -43,8 +43,6 @@ def _get_user_vote(user_id: uuid.UUID, idea_id: uuid.UUID) -> int | None:
 
 def _maybe_push_on_scale(idea):
     """Auto-push to GitHub when an idea enters Scale, if GitHub is configured."""
-    from app.models import InstanceGitHubConfig
-
     if idea.status.value != "SCALE" or not idea.instance_id:
         return
 

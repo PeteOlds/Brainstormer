@@ -239,3 +239,198 @@ class TestPatHandling:
         assert token not in str(excinfo.value)
         assert "***" in str(excinfo.value)
         assert token not in " ".join(run.call_args[0][0])
+
+
+class TestBug189Reliability:
+    """BUG.189: prefix parsing, clean sync, target resolution, empty repos, errors."""
+
+    @staticmethod
+    def _fixtures(app, tmp_path):
+        from app.extensions import db
+        from app.models import (
+            Idea,
+            Instance,
+            InstanceBuildTarget,
+            InstanceGitHubConfig,
+            Release,
+        )
+
+        instance = Instance(number=998, name="Push Test")
+        db.session.add(instance)
+        db.session.flush()
+        idea = Idea(
+            instance_id=instance.id,
+            reference_code="IDEA-9988",
+            prompt_title="Pushable app",
+            raw_content="A build to push",
+        )
+        db.session.add(idea)
+        db.session.flush()
+        src = tmp_path / "build"
+        (src / "app").mkdir(parents=True)
+        (src / "app" / "app.py").write_text("print('hi')")
+        target = InstanceBuildTarget(
+            instance_id=instance.id, name="IDEA-9988", path=str(src)
+        )
+        db.session.add(target)
+        db.session.flush()
+        config = InstanceGitHubConfig(
+            instance_id=instance.id, repo="owner/repo", branch="main", pat="ghp_secret"
+        )
+        db.session.add(config)
+        release = Release(
+            instance_id=instance.id,
+            parent_idea_id=idea.id,
+            build_target_id=target.id,
+            name="R1",
+            status="done",
+        )
+        db.session.add(release)
+        db.session.commit()
+        return instance, idea, target, config, release, src
+
+    def test_sync_dir_ignores_artefacts_and_keeps_agent_config(self, tmp_path):
+        from app.tasks.github_tasks import _sync_dir
+
+        src = tmp_path / "src"
+        dst = tmp_path / "dst"
+        keep = ["app.py", ".opencode/agent/reviewer.md", "AGENTS.md"]
+        for rel in keep + [
+            ".git/HEAD",
+            ".venv/bin/python",
+            "node_modules/pkg/index.js",
+            "__pycache__/app.cpython-312.pyc",
+            "logs/run.log",
+            "data.db",
+            "sqlite.db",
+            ".opencode/worktrees/wt/app.py",
+        ]:
+            p = src / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("x")
+        (dst / "stale.py").parent.mkdir(parents=True, exist_ok=True)
+        (dst / "stale.py").write_text("old")
+
+        _sync_dir(str(src), str(dst))
+
+        for rel in keep:
+            assert (dst / rel).is_file(), rel
+        assert not (dst / "stale.py").exists()
+        for rel in [
+            ".git/HEAD",
+            ".venv/bin/python",
+            "node_modules/pkg/index.js",
+            "__pycache__/app.cpython-312.pyc",
+            "logs/run.log",
+            "data.db",
+            "sqlite.db",
+            ".opencode/worktrees/wt/app.py",
+        ]:
+            assert not (dst / rel).exists(), rel
+
+    def test_idea_prefix_resolves_target_and_pushes(self, app, tmp_path):
+        from app.tasks.github_tasks import push_release_to_github
+
+        with app.app_context():
+            _inst, idea, _target, _config, _release, _src = self._fixtures(
+                app, tmp_path
+            )
+            with patch(
+                "app.tasks.github_tasks._run_git", return_value="deadbeef"
+            ) as git:
+                push_release_to_github(f"idea:{idea.id}")
+
+        calls = [" ".join(c[0][0]) for c in git.call_args_list]
+        assert any(c.startswith("clone --depth 1 --branch main") for c in calls)
+        assert any(c.startswith("push origin HEAD:main") for c in calls)
+
+    def test_release_uses_stored_build_target_and_clears_error(self, app, tmp_path):
+        from app.extensions import db
+        from app.tasks.github_tasks import push_release_to_github
+
+        with app.app_context():
+            _inst, _idea, _target, _config, release, src = self._fixtures(app, tmp_path)
+            (src / "app" / "extra.py").write_text("extra")
+            release.github_error = "previous failure"
+            db.session.commit()
+            with patch("app.tasks.github_tasks._run_git", return_value="abc123") as git:
+                push_release_to_github(str(release.id))
+
+            # BaseTask pushes its own app context, so refresh from the DB.
+            db.session.expire_all()
+            release = db.session.get(type(release), release.id)
+            assert release.github_sha == "abc123"
+            assert release.github_error is None
+            assert any("commit -m" in " ".join(c[0][0]) for c in git.call_args_list)
+
+    def test_failure_persists_scrubbed_error_on_release(self, app, tmp_path):
+        from app.extensions import db
+        from app.tasks.github_tasks import push_release_to_github
+
+        def _git(args, **kwargs):
+            if args[0] == "clone":
+                raise RuntimeError("fatal: Authentication failed for ghp_secret")
+            return ""
+
+        with app.app_context():
+            _inst, _idea, _target, _config, release, _src = self._fixtures(
+                app, tmp_path
+            )
+            with patch("app.tasks.github_tasks._run_git", side_effect=_git):
+                push_release_to_github(str(release.id))
+
+            db.session.expire_all()
+            release = db.session.get(type(release), release.id)
+            assert release.github_sha is None
+            assert release.github_error
+            assert "ghp_secret" not in release.github_error
+            assert "***" in release.github_error
+            assert "github_error" in release.to_dict()
+
+    def test_empty_repo_fallback_inits_and_adds_remote(self, tmp_path):
+        from app.tasks.github_tasks import _clone_or_init
+
+        calls = []
+
+        def _git(args, **kwargs):
+            calls.append(args)
+            if args[0] == "clone":
+                raise RuntimeError(
+                    "fatal: Remote branch main not found in upstream origin"
+                )
+            return ""
+
+        with patch("app.tasks.github_tasks._run_git", side_effect=_git):
+            work = _clone_or_init(
+                str(tmp_path), "https://github.com/owner/repo.git", "main", "ghp_secret"
+            )
+
+        assert work.endswith("repo")
+        assert ["init"] in calls
+        assert ["checkout", "-b", "main"] in calls
+        assert ["remote", "add", "origin", "https://github.com/owner/repo.git"] in calls
+
+    def test_auth_failure_does_not_trigger_empty_repo_fallback(self, tmp_path):
+        from app.tasks.github_tasks import _clone_or_init
+
+        with patch(
+            "app.tasks.github_tasks._run_git",
+            side_effect=RuntimeError("fatal: Authentication failed"),
+        ):
+            with pytest.raises(RuntimeError, match="Authentication failed"):
+                _clone_or_init(
+                    str(tmp_path),
+                    "https://github.com/owner/repo.git",
+                    "main",
+                    "ghp_secret",
+                )
+
+    def test_parse_release_id_handles_both_forms(self):
+        from app.tasks.github_tasks import _parse_release_id
+
+        uid = "123e4567-e89b-12d3-a456-426614174000"
+        assert str(_parse_release_id(f"idea:{uid}")[0]) == uid
+        assert _parse_release_id(f"idea:{uid}")[1] is None
+        assert str(_parse_release_id(uid)[1]) == uid
+        assert _parse_release_id("idea:not-a-uuid") == (None, None)
+        assert _parse_release_id("garbage") == (None, None)

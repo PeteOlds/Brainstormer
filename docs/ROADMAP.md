@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.135.1 · **Date:** 2026-12-30 · **Branch:** `main`
+**Version:** 0.135.2 · **Date:** 2026-12-30 · **Branch:** `fix/BUG.189-github-push`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -51,7 +51,6 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
-| BUG.189 | planned | **GitHub push works end-to-end** | Prerequisite: fix `idea:<uuid>` parsing, register `github_tasks`, move routing to `default` (+ `FERNET_KEY`), install `git`/`ca-certificates`, ignore build artefacts on sync, use `resolve_build_target`, support empty GitHub repos and surface scrubbed errors. Design: `docs/design/BUG.189-github-push-reliability.md`. |
 | REQ.149 | planned | **Agentic guardrails in generated apps** | Server-derived contract-backed `AGENTS.md`, `.gitignore`, `opencode.json` V2 permissions and read-only `.opencode/agent/{reviewer,explorer}.md` in every preview/write/repair; never model prose. Design: `docs/design/REQ.149-agentic-guardrails-in-generated-apps.md`. |
 | REQ.152 | planned | **Local Git checkpoints and observable proof gates** | `git init`/commit/`verified-vN` tags in `build_root`, rollback on failed child, and release `test` phase waits for healthy verification plus a completed post-write `TestRun` with zero failures. Design: `docs/design/REQ.152-checkpoints-and-proof-gates.md`. |
 | REQ.150 | planned | **Scoped slice planning and repo discovery** | Typed `file_plan` + `non_goals` on DESIGN_DOC (legacy-safe), targeted `scoped_repo_context()` with compact repo map, and rejection of incremental previews that drop working contracted routes. Design: `docs/design/REQ.150-scoped-slice-planning.md`. |
@@ -118,7 +117,7 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 - **REQ.142** — Contract-first builds: typed Design endpoint_specs are enforced in BUILD_CODE; missing contracted routes reject the preview, and contract-derived checks are seeded and never dropped. Design: `docs/design/REQ.142-contract-first-builds.md`. *(v0.133.44)*
 - **BUG.188** — Using Chat to ask AI a question on IDEA-11892 resulted in an answer being generated and then lost without a trace. *(outstanding)*
-- **BUG.189** — GitHub push works end-to-end: `idea:<uuid>` parsing, task registration and routing, `git` in the image, clean file sync, target resolution, empty-repo fallback and visible scrubbed errors. Design: `docs/design/BUG.189-github-push-reliability.md`. *(outstanding)*
+- **BUG.189** — GitHub push works end-to-end: `idea:<uuid>` parsing, task registration and routing to `default`, `git`/`ca-certificates` in the image, clean file sync, shared target resolution, empty-repo fallback and visible scrubbed `github_error`. Design: `docs/design/BUG.189-github-push-reliability.md`. *(v0.135.2)*
 - **REQ.149** — Agentic guardrails in every generated app: contract-backed `AGENTS.md`, `.gitignore`, `opencode.json` V2 permissions and read-only `.opencode/agent/{reviewer,explorer}.md`. Design: `docs/design/REQ.149-agentic-guardrails-in-generated-apps.md`. *(outstanding)*
 - **REQ.150** — Scoped slice planning and repo discovery: typed `file_plan`/`non_goals` on DESIGN_DOC, `scoped_repo_context()` and preservation of working contracted routes. Design: `docs/design/REQ.150-scoped-slice-planning.md`. *(outstanding)*
 - **REQ.151** — Adversarial diff reviewer gate before write: `BUILD_AUDIT` on the `analysis` role/queue with bounded diff, ordered findings, one regeneration cap and real test evidence in `BUILD_REVIEW`. Design: `docs/design/REQ.151-adversarial-diff-review.md`. *(outstanding)*

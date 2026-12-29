@@ -50,7 +50,7 @@ def enqueue_generation(task, args, kwargs, provider, queue=None):
     """Enqueue a generation task on the right queue.
 
     Ollama/fast traffic keeps the legacy ``.delay()`` path (static task
-    routes -> ``ollama``/``github``), so existing mocks stay valid.
+    routes -> ``ollama``/``default``), so existing mocks stay valid.
     OpenCode runs go to the dedicated serial ``opencode`` queue with its
     longer time limits. REQ.134: the code role routes to the serial
     ``code`` queue (provider-agnostic) so builds do not block the fast
@@ -112,7 +112,7 @@ def init_celery(app):
             "app.tasks.maintenance_tasks.*": {"queue": "default"},
             "app.tasks.supervision_tasks.*": {"queue": "supervision"},
             "app.tasks.release_tasks.*": {"queue": "default"},
-            "app.tasks.github_tasks.*": {"queue": "github"},
+            "app.tasks.github_tasks.*": {"queue": "default"},
             "app.tasks.test_tasks.*": {"queue": "default"},
         },
         beat_schedule={
@@ -138,13 +138,13 @@ def init_celery(app):
             "default": {"exchange": "default", "routing_key": "default"},
             "opencode": {"exchange": "opencode", "routing_key": "opencode"},
             "supervision": {"exchange": "supervision", "routing_key": "supervision"},
-            "github": {"exchange": "github", "routing_key": "github"},
             "dlq": {"exchange": "dlq", "routing_key": "dlq"},
         },
         task_ignore_result=False,
     ),
 
     # Import tasks to register them
+    from . import github_tasks  # noqa: F401
     from . import maintenance_tasks  # noqa: F401
     from . import ollama_tasks  # noqa: F401
     from . import release_tasks  # noqa: F401

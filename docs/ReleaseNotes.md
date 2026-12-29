@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.135.2 — 2026-12-30
+
+### Bug fixes
+
+- **BUG.189 — GitHub push works end-to-end.**
+  - **What changed:** Root cause was six independent defects across the push path: `uuid.UUID()` ran before `idea:<uuid>` prefix parsing; `github_tasks` was never imported during Celery init; tasks routed to an unconsumed `github` queue without `FERNET_KEY`; the container image lacked `git` and `ca-certificates`; `_sync_dir()` copied `.venv/`, `node_modules/`, `__pycache__/`, `*.db` and logs; and target resolution ignored `Release.build_target_id` / `resolve_build_target()`, failed on empty GitHub repos and hid errors in worker logs. Prefix parsing now runs first, `github_tasks` registers and routes to `default`, `worker-default` gets `FERNET_KEY`, the image installs `git`/`ca-certificates`, sync uses a shared artefact ignore set (including local `.git` checkpoints), target resolution goes through `resolve_build_target()`, empty repos fall back to `git init`, and a scrubbed plain-language `github_error` is stored on the release and cleared on success.
+  - **Why:** Auto-push on entering Scale always exited with `github_bad_id`, and manual release pushes were never consumed by a worker — so pushes silently did nothing, leaving generated apps off GitHub with no visible reason.
+  - **What you now see:** Release pushes and Scale auto-pushes actually commit and push the build repo, including to an empty GitHub repo; failures appear as a plain-language reason via `/api/v1/releases` (`github_error`), with the PAT removed from errors and logs.
+  - **Migration/configuration:** Run `flask db upgrade` (revision `zg9h8i7j6k5l` adds nullable `releases.github_error`), rebuild the worker/web images with the new `Dockerfile` (`git` and `ca-certificates`), and set `FERNET_KEY` in the environment for `worker-default`. The dead `github` queue is removed from `task_queues`; no new worker container is needed.
+  - **Verification:** `pytest` full suite (80%+ coverage gate) plus new unit tests for both id forms, task registration/routing, ignore rules, target resolution, empty-repo fallback and scrubbed error persistence; `check_version_sync.py`, `check_no_external_calls.py`, `check_no_secrets.py`, and `check_no_credentials_in_config.py` pass.
+
 ## v0.135.1 — 2026-12-29
 
 ### Bug fixes
