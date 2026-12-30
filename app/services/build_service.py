@@ -8,6 +8,7 @@ and link escapes are refused, not just normalized.
 """
 
 import os
+import re
 import socket
 from collections.abc import Iterable
 from typing import Any
@@ -310,21 +311,8 @@ _SNAPSHOT_PRIORITY = (
 )
 
 
-def existing_repo_snapshot(
-    root: str,
-    max_files: int = SNAPSHOT_MAX_FILES,
-    max_chars: int = SNAPSHOT_MAX_CHARS,
-) -> str:
-    """Text snapshot of an existing build repo, for BUILD_CODE context.
-
-    Returns '' when the root has no readable text files. Skips VCS data,
-    virtualenvs, dependency trees and build output, plus binaries and
-    oversized files. Deterministic ordering keeps prompts cache-friendly.
-    Never raises: a context problem must not block a build.
-    """
-    base = (root or "").strip()
-    if not base or not os.path.isdir(base):
-        return ""
+def _repo_text_candidates(base: str) -> list[tuple[str, str]]:
+    """Deterministic ``(rel, full)`` list of readable text files in a build repo."""
     candidates = []
     try:
         for dirpath, dirnames, filenames in os.walk(base):
@@ -356,6 +344,26 @@ def existing_repo_snapshot(
                 candidates.append((rel, full))
     except OSError as exc:
         logger.warning("repo_snapshot_walk_failed", path=base, error=str(exc)[:200])
+    return candidates
+
+
+def existing_repo_snapshot(
+    root: str,
+    max_files: int = SNAPSHOT_MAX_FILES,
+    max_chars: int = SNAPSHOT_MAX_CHARS,
+) -> str:
+    """Text snapshot of an existing build repo, for BUILD_CODE context.
+
+    Returns '' when the root has no readable text files. Skips VCS data,
+    virtualenvs, dependency trees and build output, plus binaries and
+    oversized files. Deterministic ordering keeps prompts cache-friendly.
+    Never raises: a context problem must not block a build.
+    """
+    base = (root or "").strip()
+    if not base or not os.path.isdir(base):
+        return ""
+    candidates = _repo_text_candidates(base)
+    if not candidates:
         return ""
 
     def _rank(item):
@@ -405,6 +413,107 @@ def existing_repo_snapshot(
             f"\n({skipped_large} large file(s) truncated to keep the prompt in budget.)"
         )
     return header + note + "\n\n" + "\n".join(chunks)
+
+
+SCOPED_FULL_CHARS = 12000
+SCOPED_MAP_CHARS = 4000
+_SCOPE_PREAMBLE = (
+    "Only change files listed in the slice plan or required by an import. "
+    "Treat the repo map as read-only context; keep its routes intact."
+)
+_MAP_SYMBOL_RE = re.compile(
+    r"^\s*(?:@[\w.]+\.route\([^\n]*|@[\w.]+\.(?:get|post|put|patch|delete)\([^\n]*"
+    r"|class\s+\w+|def\s+\w+|(?:app|router)\.(?:get|post|put|patch|delete)\([^\n]*)",
+    re.MULTILINE,
+)
+
+
+def scoped_repo_context(
+    build_root: str,
+    design: dict | None = None,
+    max_full_chars: int = SCOPED_FULL_CHARS,
+    max_map_chars: int = SCOPED_MAP_CHARS,
+) -> str:
+    """Targeted BUILD_CODE context from a Design's ``file_plan`` (REQ.150).
+
+    Full content for files marked ``modify`` plus their 1-hop local import
+    graph; a compact read-only map (path, routes, class/function names) for
+    everything else. Falls back to ``existing_repo_snapshot()`` with the same
+    read-only instruction when no modify plan is available.
+    """
+    base = (build_root or "").strip()
+    if not base or not os.path.isdir(base):
+        return ""
+    design = design if isinstance(design, dict) else {}
+    plan = design.get("file_plan") or []
+    modify_paths = {
+        str(item.get("path") or "").replace("\\", "/").lstrip("./").strip()
+        for item in plan
+        if isinstance(item, dict)
+        and str(item.get("action") or "modify").strip().lower() == "modify"
+        and str(item.get("path") or "").strip()
+    }
+    if not modify_paths:
+        fallback = existing_repo_snapshot(base)
+        return fallback + "\n\n" + _SCOPE_PREAMBLE if fallback else ""
+
+    candidates = _repo_text_candidates(base)
+    if not candidates:
+        return ""
+    contents: dict[str, str] = {}
+    for rel, full in candidates:
+        try:
+            with open(full, "r", encoding="utf-8", errors="replace") as fh:
+                text = fh.read(SNAPSHOT_MAX_FILE_CHARS + 1)
+        except OSError:
+            continue
+        contents[rel] = (
+            text[:SNAPSHOT_MAX_FILE_CHARS].rstrip() + "\n… (truncated)"
+            if len(text) > SNAPSHOT_MAX_FILE_CHARS
+            else text
+        )
+    files = [{"path": rel, "content": text} for rel, text in contents.items()]
+
+    from app.services.build_manifest_checks import local_import_graph
+
+    full_paths: list[str] = []
+    for planned in sorted(modify_paths):
+        if planned not in contents:
+            continue
+        for path in local_import_graph(planned, files, max_hops=1):
+            if path not in full_paths:
+                full_paths.append(path)
+
+    sections = ["### SCOPED REPO CONTEXT (slice plan)\n" + _SCOPE_PREAMBLE]
+    used = 0
+    full_chunks: list[str] = []
+    for rel in full_paths:
+        block = f"--- {rel} ---\n{contents[rel].rstrip()}\n"
+        if used + len(block) > max_full_chars and full_chunks:
+            break
+        if used + len(block) > max_full_chars:
+            block = block[: max_full_chars - used].rstrip() + "\n… (truncated)"
+        full_chunks.append(block)
+        used += len(block)
+    if full_chunks:
+        sections.append(
+            "#### Planned files and direct imports\n" + "\n".join(full_chunks)
+        )
+
+    map_lines = []
+    for rel, text in contents.items():
+        if rel in full_paths:
+            continue
+        symbols = [
+            " ".join(line.split())[:140] for line in _MAP_SYMBOL_RE.findall(text)
+        ][:6]
+        map_lines.append("- " + rel + (": " + " | ".join(symbols) if symbols else ""))
+    map_text = "\n".join(map_lines)
+    if map_text:
+        if len(map_text) > max_map_chars:
+            map_text = map_text[:max_map_chars].rstrip() + "\n… (map truncated)"
+        sections.append("#### COMPACT REPO MAP (read-only context)\n" + map_text)
+    return "\n\n".join(sections)
 
 
 def existing_repo_files(

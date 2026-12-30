@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.138.0 — 2026-12-30
+
+### Features
+
+- **REQ.150 — Scoped slice planning and targeted repo discovery.**
+  - **What changed:** `DesignDocOutput` gains optional `file_plan` (`path`, `action: create|modify`, `purpose`, max 15) and `non_goals` (max 8), rendered into the Design contract (`### Slice plan` / `### Non-goals`) and generated `AGENTS.md` (`render_compact_contract`); legacy designs without them still validate and render. `design_doc.txt` emits the new fields and `build_code.txt` names the slice plan, non-goals and `USER REQUIREMENTS` as authoritative scope, forbidding rewrites outside the slice without an import need. New `scoped_repo_context()` gives full content for `modify` targets plus their 1-hop local import graph (12,000-char budget) and a compact read-only repo map of routes/symbols for other files (4,000-char budget), falling back to `existing_repo_snapshot()` with the same read-only preamble when no plan is present. `check_manifest_files()` now rejects incremental previews whose merged tree drops a previously working contracted route, naming the route and feeding the existing lint-retry loop.
+  - **Why:** BUILD_CODE previously received up to 38,000 chars of raw repo snapshot plus idea context in one prompt; on incremental and release builds this burned context on untouched files and encouraged small models to restate or rewrite working screens.
+  - **What you now see:** New designs plan their file slice and non-goals; coding prompts receive only planned files with their direct imports plus a compact read-only map; an incremental preview that removes a working contracted route is rejected with the exact route named, and the model gets a retry with that reason.
+  - **Migration/configuration:** None. Stored designs without `file_plan`/`non_goals` use the legacy snapshot fallback unchanged; no schema migration.
+  - **Verification:** Updated `tests/unit/test_design_contract.py` and `tests/unit/test_build_manifest_checks.py`, new `tests/unit/test_scoped_repo_context.py`; full `pytest` suite (80.29% coverage), `black`, `isort`, `check_types.py` and guardrail scripts pass.
+
 ## v0.137.0 — 2026-12-30
 
 ### Features

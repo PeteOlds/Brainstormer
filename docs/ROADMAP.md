@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.137.0 · **Date:** 2026-12-30 · **Branch:** `feat/REQ.152-checkpoints-proof-gates`
+**Version:** 0.138.0 · **Date:** 2026-12-30 · **Branch:** `feat/REQ.150-scoped-slice-planning`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -51,7 +51,6 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
-| REQ.150 | planned | **Scoped slice planning and repo discovery** | Typed `file_plan` + `non_goals` on DESIGN_DOC (legacy-safe), targeted `scoped_repo_context()` with compact repo map, and rejection of incremental previews that drop working contracted routes. Design: `docs/design/REQ.150-scoped-slice-planning.md`. |
 | REQ.151 | planned | **Adversarial diff reviewer gate before write** | `BUILD_AUDIT` on the `analysis` role/queue with a bounded unified diff; `block` triggers one regeneration, `warn` findings show on the Build preview card, timeout fails open. `BUILD_REVIEW` gains real test evidence. Design: `docs/design/REQ.151-adversarial-diff-review.md`. |
 | REQ.153 | planned | **OpenCode worktree mode for builds** | Blocked on RM-004: isolated `git worktree` per `BUILD_CODE` preview with `@explorer`/`@reviewer`, permissions and harvest back into the existing preview/write contract; falls back to JSON mode. Design: `docs/design/REQ.153-opencode-worktree-builds.md`. |
 
@@ -117,7 +116,7 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 - **BUG.188** — Using Chat to ask AI a question on IDEA-11892 resulted in an answer being generated and then lost without a trace. *(outstanding)*
 - **BUG.189** — GitHub push works end-to-end: `idea:<uuid>` parsing, task registration and routing to `default`, `git`/`ca-certificates` in the image, clean file sync, shared target resolution, empty-repo fallback and visible scrubbed `github_error`. Design: `docs/design/BUG.189-github-push-reliability.md`. *(v0.135.2)*
 - **REQ.149** — Agentic guardrails in every generated app: contract-backed `AGENTS.md`, `.gitignore`, `opencode.json` V2 ordered `permissions` and read-only `.opencode/agent/{reviewer,explorer}.md`. Design: `docs/design/REQ.149-agentic-guardrails-in-generated-apps.md`. *(v0.136.0)*
-- **REQ.150** — Scoped slice planning and repo discovery: typed `file_plan`/`non_goals` on DESIGN_DOC, `scoped_repo_context()` and preservation of working contracted routes. Design: `docs/design/REQ.150-scoped-slice-planning.md`. *(outstanding)*
+- **REQ.150** — Scoped slice planning and repo discovery: typed `file_plan`/`non_goals` on DESIGN_DOC, `scoped_repo_context()` and preservation of working contracted routes. Design: `docs/design/REQ.150-scoped-slice-planning.md`. *(v0.138.0)*
 - **REQ.151** — Adversarial diff reviewer gate before write: `BUILD_AUDIT` on the `analysis` role/queue with bounded diff, ordered findings, one regeneration cap and real test evidence in `BUILD_REVIEW`. Design: `docs/design/REQ.151-adversarial-diff-review.md`. *(outstanding)*
 - **REQ.152** — Local Git checkpoints in `build_root` (`verified-vN` tags and rollback) plus release proof gates that wait for healthy verification and passing post-write tests. Design: `docs/design/REQ.152-checkpoints-and-proof-gates.md`. *(v0.137.0)*
 - **REQ.153** — Native OpenCode worktree mode for `BUILD_CODE` with `@explorer`/`@reviewer`, permissioned execution and harvest back into the preview/write contract; blocked on RM-004. Design: `docs/design/REQ.153-opencode-worktree-builds.md`. *(outstanding)*

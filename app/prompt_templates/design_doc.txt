@@ -30,10 +30,14 @@ ${SUPPORTING_MATERIAL}
   ],
   "endpoint_specs": [
     {"method": "GET|POST|PUT|PATCH|DELETE", "path": "/api/...", "request": "string", "response": "string", "auth": "string"}
-  ]
+  ],
+  "file_plan": [
+    {"path": "relative/path/to/file.py", "action": "create|modify", "purpose": "one-line reason"}
+  ],
+  "non_goals": ["short thing explicitly out of scope for this slice"]
 }
 
-The three `*_specs` arrays are the build contract: keep each entry short and concrete, name real screens/entities/endpoints, and do not invent fields the Brief does not describe. The flat string sections may be brief summaries; they are filled from the arrays when omitted.
+The three `*_specs` arrays are the build contract: keep each entry short and concrete, name real screens/entities/endpoints, and do not invent fields the Brief does not describe. The flat string sections may be brief summaries; they are filled from the arrays when omitted. Use `file_plan` (up to 15 entries) to name the exact files the coding step should create or modify, and `non_goals` (up to 8) for things this slice must not touch; leave both empty only for a brand-new app with no existing repo.
 
 
 ### AUTONOMOUS RUNS

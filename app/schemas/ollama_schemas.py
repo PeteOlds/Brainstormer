@@ -297,6 +297,14 @@ def endpoints_to_text(specs: List[EndpointSpec]) -> str:
     return "\n".join(lines)
 
 
+class FilePlanEntry(BaseModel):
+    """One file an incremental slice intends to create or modify (REQ.150)."""
+
+    path: str = Field(..., min_length=1, max_length=200)
+    action: str = Field(default="modify")  # "create" or "modify"
+    purpose: str = Field(default="", max_length=240)
+
+
 class DesignDocOutput(BaseModel):
     """Design document — build-ready blueprint derived from the PRD.
 
@@ -316,6 +324,9 @@ class DesignDocOutput(BaseModel):
     screen_specs: List[ScreenSpec] = Field(default_factory=list, max_length=20)
     entity_specs: List[EntitySpec] = Field(default_factory=list, max_length=20)
     endpoint_specs: List[EndpointSpec] = Field(default_factory=list, max_length=30)
+    # REQ.150: optional slice boundary, legacy-safe (defaults empty).
+    file_plan: List[FilePlanEntry] = Field(default_factory=list, max_length=15)
+    non_goals: List[str] = Field(default_factory=list, max_length=8)
 
     @model_validator(mode="after")
     def _sync_legacy_summaries(self):

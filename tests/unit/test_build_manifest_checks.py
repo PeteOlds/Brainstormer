@@ -156,6 +156,76 @@ def test_node_stack_detected():
     assert "npm start" in content
 
 
+def test_incremental_preview_cannot_drop_working_contracted_route():
+    """REQ.150: a slice that removes a working contracted route is rejected."""
+    from app.services.build_manifest_checks import (
+        BuildManifestError,
+        ensure_manifest_files,
+    )
+
+    existing = [
+        {
+            "path": "app.py",
+            "content": (
+                "from flask import Flask\n"
+                "app = Flask(__name__)\n"
+                "@app.route('/')\n"
+                "def home():\n    return 'ok'\n"
+                "@app.route('/api/items')\n"
+                "def items():\n    return {'items': []}\n"
+            ),
+        },
+        {"path": "AGENTS.md", "content": "# AGENTS.md\n"},
+    ]
+    # Valid slice: changes home(), keeps /api/items in the merged app.
+    valid = [
+        {
+            "path": "app.py",
+            "content": (
+                "from flask import Flask\n"
+                "app = Flask(__name__)\n"
+                "@app.route('/')\n"
+                "def home():\n    return 'new home'\n"
+                "@app.route('/api/items')\n"
+                "def items():\n    return {'items': []}\n"
+            ),
+        },
+        {"path": "AGENTS.md", "content": "# AGENTS.md\n"},
+    ]
+    ensure_manifest_files(
+        valid,
+        require_agents_md=True,
+        contract_routes=[("GET", "/"), ("GET", "/api/items")],
+        existing_routes=[("GET", "/"), ("GET", "/api/items")],
+        existing_files=existing,
+    )
+    # Preview overwrites app.py and drops the contracted /api/items route.
+    broken = [
+        {
+            "path": "app.py",
+            "content": (
+                "from flask import Flask\n"
+                "app = Flask(__name__)\n"
+                "@app.route('/')\n"
+                "def home():\n    return 'new home'\n"
+            ),
+        }
+    ]
+    try:
+        ensure_manifest_files(
+            broken,
+            require_agents_md=True,
+            contract_routes=[("GET", "/"), ("GET", "/api/items")],
+            existing_routes=[("GET", "/"), ("GET", "/api/items")],
+            existing_files=existing,
+        )
+    except BuildManifestError as exc:
+        assert "GET /api/items" in str(exc)
+        assert "drops working contracted route" in str(exc)
+    else:
+        raise AssertionError("expected BuildManifestError")
+
+
 def test_existing_repo_modules_exempt_local_import_on_confirm():
     """BUG.127: `from app import db` with src/app.py already in the
     target repo must not be rejected as an unmapped package."""

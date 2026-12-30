@@ -239,8 +239,10 @@ def _entry_path(files: list) -> str | None:
     return min(candidates, key=lambda p: (p.count("/"), len(p)))
 
 
-def _local_graph(entry: str, files: list) -> list[str]:
-    """Contents of ``entry`` plus every manifest module it imports."""
+def local_import_graph(
+    entry: str, files: list, max_hops: int | None = None
+) -> list[str]:
+    """Paths of ``entry`` plus local modules it imports (BFS, bounded hops)."""
     import ast
 
     contents = {
@@ -259,16 +261,17 @@ def _local_graph(entry: str, files: list) -> list[str]:
 
     seen: set[str] = set()
     ordered: list[str] = []
-    queue = [entry]
+    queue = [(entry, 0)]
     while queue:
-        path = queue.pop(0)
+        path, hops = queue.pop(0)
         if path in seen or path not in contents:
             continue
         seen.add(path)
-        content = contents[path] or ""
-        ordered.append(content)
+        ordered.append(path)
+        if max_hops is not None and hops >= max_hops:
+            continue
         try:
-            tree = ast.parse(content)
+            tree = ast.parse(contents[path] or "")
         except SyntaxError:
             continue
         for node in ast.walk(tree):
@@ -287,8 +290,21 @@ def _local_graph(entry: str, files: list) -> list[str]:
             for module in targets:
                 local = by_module.get(module)
                 if local and local not in seen:
-                    queue.append(local)
+                    queue.append((local, hops + 1))
     return ordered
+
+
+def _local_graph(entry: str, files: list) -> list[str]:
+    """Contents of ``entry`` plus every manifest module it imports."""
+    contents = {
+        _entry_field(entry_file, "path").replace("\\", "/"): _entry_field(
+            entry_file, "content"
+        )
+        for entry_file in files or []
+    }
+    return [
+        contents[path] for path in local_import_graph(entry, files) if path in contents
+    ]
 
 
 def ui_wiring_problems(
@@ -374,6 +390,9 @@ def check_manifest_files(
     design: dict | None = None,
     existing_ui: bool = False,
     start_command: str | None = None,
+    contract_routes: list | None = None,
+    existing_routes: list | None = None,
+    existing_files: list[dict] | None = None,
 ) -> list[str]:
     """Return human-readable problems; empty list means the manifest is OK."""
     problems: list[str] = []
@@ -427,6 +446,44 @@ def check_manifest_files(
 
     if require_agents_md and "AGENTS.md" not in paths:
         problems.append("AGENTS.md is missing from the build manifest")
+
+    # REQ.150: an incremental slice must not drop a contracted route that
+    # already worked in the repo. Compare routes of the *merged* tree so a
+    # preview containing only changed files is judged fairly.
+    if contract_routes:
+        from app.services.build_tests import _normalise_path, _routes
+
+        if existing_routes is None:
+            if existing_files:
+                existing_routes = _routes(existing_files)
+            else:
+                existing_routes = []
+        working = {(m, _normalise_path(p)) for m, p in existing_routes}
+        required = [
+            (m, _normalise_path(p))
+            for m, p in contract_routes
+            if (m, _normalise_path(p)) in working
+        ]
+        if required:
+            merged = {
+                str(entry.get("path")): entry
+                for entry in existing_files or []
+                if isinstance(entry, dict)
+            }
+            merged.update(
+                {
+                    str(entry.get("path")): entry
+                    for entry in files or []
+                    if isinstance(entry, dict)
+                }
+            )
+            have = {(m, _normalise_path(p)) for m, p in _routes(list(merged.values()))}
+            dropped = [f"{m} {p}" for m, p in required if (m, p) not in have]
+            if dropped:
+                problems.append(
+                    "incremental preview drops working contracted route(s): "
+                    + ", ".join(dropped[:6])
+                )
 
     # BUG.128: a manifest with no runnable entry point can never boot.
     # Confirm-write supplies existing repo paths (files not restated in
@@ -493,6 +550,9 @@ def ensure_manifest_files(
     design: dict | None = None,
     existing_ui: bool = False,
     start_command: str | None = None,
+    contract_routes: list | None = None,
+    existing_routes: list | None = None,
+    existing_files: list[dict] | None = None,
 ) -> None:
     """Raise BuildManifestError with all problems joined into one message."""
     problems = check_manifest_files(
@@ -502,6 +562,9 @@ def ensure_manifest_files(
         design=design,
         existing_ui=existing_ui,
         start_command=start_command,
+        contract_routes=contract_routes,
+        existing_routes=existing_routes,
+        existing_files=existing_files,
     )
     if problems:
         raise BuildManifestError("; ".join(problems))
