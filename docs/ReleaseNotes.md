@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.140.0 — 2026-12-30
+
+### Features
+
+- **REQ.153 — Native OpenCode worktree mode for BUILD_CODE.**
+  - **What changed:** New `app/services/opencode_worktree.py` runs `BUILD_CODE` inside an isolated `git worktree` of the target `build_root` when `workspace == "repo"` and the run is local: a baseline local commit is created if needed, REQ.149's `AGENTS.md`, `.gitignore`, V2 `opencode.json` and read-only `@explorer`/`@reviewer` agent files are pre-populated in the worktree only, and OpenCode runs under the curated `_clean_env()` (no `SECRET_KEY`, `FERNET_KEY` or `DATABASE_URL`). Changed non-ignored files are harvested via `git status --porcelain` into a `BuildCodeOutput` manifest, patched into the existing `_finalise_build()` mechanical checks, contract route gate, REQ.151 audit and human **Write files** confirmation. Worktree and temp directories are always removed, leaving `build_root` untouched until confirmation. Added `OPENCODE_WORKTREE_ENABLED` (default on) and `OPENCODE_WORKTREE_ATTACH` (default off) in `app/config.py`, threaded through `llm_backends.generate_for_prompt()` and `opencode_backend.opencode_generate()`. Attached runs, missing git, or empty harvests log `opencode_worktree_fallback` and use the existing single-shot JSON path. `docs/opencode-workflow.md` now points to generated-app agentic config.
+  - **Why:** Single-shot `opencode run --format json` forced a 60 KB manifest out of an agentic CLI with no repo tools, diff visibility or role-separated subagents, while Brainstormer's own OpenCode builds could not use the guardrails shipped to generated apps.
+  - **What you now see:** With a local repo workspace configured, OpenCode builds explore and review their own isolated worktree using `@explorer` and `@reviewer`; you still see the normal Build preview and click **Write files** to commit changes into the real `build_root`. Attached-server runs keep working via the JSON fallback until shared-workspace auth (RM-004) is confirmed.
+  - **Migration/configuration:** Set `OPENCODE_WORKSPACE_DIR` to a worker-visible build workspace and use `workspace=repo`. No schema migration, no new queue (the `opencode` serial queue is unchanged). Keep `OPENCODE_WORKTREE_ATTACH=0` until RM-004 is verified; set `OPENCODE_WORKTREE_ENABLED=0` to force the JSON path.
+  - **Verification:** New `tests/unit/test_opencode_worktree.py` covering config gating, guardrail pre-population, cleanup on exit, harvesting, secret-free subprocess env and JSON fallback; full `pytest` suite (80.30% coverage), `black`, `isort`, `check_types.py` and guardrail scripts pass.
+
 ## v0.139.0 — 2026-12-30
 
 ### Features

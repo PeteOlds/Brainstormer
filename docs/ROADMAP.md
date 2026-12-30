@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.139.0 · **Date:** 2026-12-30 · **Branch:** `feat/REQ.151-adversarial-diff-review`
+**Version:** 0.140.0 · **Date:** 2026-12-30 · **Branch:** `feat/REQ.153-opencode-worktree-builds`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -51,7 +51,6 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
-| REQ.153 | planned | **OpenCode worktree mode for builds** | Blocked on RM-004: isolated `git worktree` per `BUILD_CODE` preview with `@explorer`/`@reviewer`, permissions and harvest back into the existing preview/write contract; falls back to JSON mode. Design: `docs/design/REQ.153-opencode-worktree-builds.md`. |
 
 ## Release Unassigned — no phase
 
@@ -118,7 +117,7 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 - **REQ.150** — Scoped slice planning and repo discovery: typed `file_plan`/`non_goals` on DESIGN_DOC, `scoped_repo_context()` and preservation of working contracted routes. Design: `docs/design/REQ.150-scoped-slice-planning.md`. *(v0.138.0)*
 - **REQ.151** — Adversarial diff reviewer gate before write: `BUILD_AUDIT` on the `analysis` role/queue with bounded diff, ordered findings, one regeneration cap and real test evidence in `BUILD_REVIEW`. Design: `docs/design/REQ.151-adversarial-diff-review.md`. *(v0.139.0)*
 - **REQ.152** — Local Git checkpoints in `build_root` (`verified-vN` tags and rollback) plus release proof gates that wait for healthy verification and passing post-write tests. Design: `docs/design/REQ.152-checkpoints-and-proof-gates.md`. *(v0.137.0)*
-- **REQ.153** — Native OpenCode worktree mode for `BUILD_CODE` with `@explorer`/`@reviewer`, permissioned execution and harvest back into the preview/write contract; blocked on RM-004. Design: `docs/design/REQ.153-opencode-worktree-builds.md`. *(outstanding)*
+- **REQ.153** — Native OpenCode worktree mode for local `BUILD_CODE` runs with `@explorer`/`@reviewer`, permissioned execution and harvest back into the preview/write contract; attached runs fall back to JSON mode until RM-004 is verified. Design: `docs/design/REQ.153-opencode-worktree-builds.md`. *(v0.140.0)*
 
 ## Agentic-readiness design notes
 

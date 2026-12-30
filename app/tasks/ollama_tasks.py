@@ -1593,6 +1593,8 @@ def run_secondary_action(
                     options=options,
                     timeout=600.0,
                     run_id=run_id,
+                    action_type=action_type,
+                    build_root=build_root if action_type == "BUILD_CODE" else None,
                 )
             except BudgetExhausted as e:
                 retry_after = getattr(e, "retry_after", None)
