@@ -715,11 +715,24 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     except BuildError as exc:
         _record_failure(run_id, str(exc))
         return
+    # REQ.152: local Git checkpoint of the exact files just written. Git
+    # absence degrades to a warning rather than failing the build.
+    from app.services.build_git import checkpoint_write
+
+    checkpoint_sha = checkpoint_write(
+        str(build_root), build_target.name, preview.version
+    )
+    checkpoint_note = (
+        f"local git checkpoint: {checkpoint_sha}"
+        if checkpoint_sha
+        else "local git checkpoint unavailable (git not installed or repo unusable)"
+    )
     report = [f"wrote {w['path']} ({w['bytes']} B)" for w in written]
     report += [f"skipped {s['path']}: {s['reason']}" for s in skipped]
     report += port_report
     if scaffold_note:
         report.append(scaffold_note)
+    report.append(checkpoint_note)
     report += [f"dependency warning: {warning}" for warning in write_warnings]
     # REQ.146: a JS frontend is not complete until its bundle exists. Build
     # it when Node is available; otherwise record the exact manual step.

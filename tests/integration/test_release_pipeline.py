@@ -9,6 +9,8 @@ writes, status moves and test seeding all run.
 import json
 import uuid
 
+import pytest
+
 from app.extensions import db
 from app.models import (
     Idea,
@@ -185,6 +187,22 @@ def _seed(app, tmp_path, statuses=("SPARK", "SPARK"), name="Release 1.1"):
         return str(inst.id), str(parent.id), str(release.id), [str(k.id) for k in kids]
 
 
+@pytest.fixture()
+def healthy_proof(monkeypatch):
+    """Stub observable proof for pipeline orchestration tests.
+
+    Live boot verification and auto tests are exercised elsewhere; here the
+    state machine must advance without depending on a local venv or port.
+    """
+    import app.services.release_pipeline as rp
+
+    monkeypatch.setattr(
+        rp,
+        "_proof_state",
+        lambda child, build_row: ("passed", None, {"verification": "healthy"}),
+    )
+
+
 def _run_until_done(release_id, limit=40):
     for _ in range(limit):
         if not advance_release(release_id):
@@ -192,7 +210,9 @@ def _run_until_done(release_id, limit=40):
     return False
 
 
-def test_full_release_runs_every_phase(celery_app, tmp_path, monkeypatch):
+def test_full_release_runs_every_phase(
+    celery_app, tmp_path, monkeypatch, healthy_proof
+):
     monkeypatch.setattr("app.tasks.ollama_tasks.OllamaClient", FakeOllama)
     celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
     _, _, rid, kid_ids = _seed(celery_app, tmp_path)
@@ -237,7 +257,9 @@ def test_full_release_runs_every_phase(celery_app, tmp_path, monkeypatch):
         assert "# sentinel-first-build" in FakeOllama.build_prompts[1]
 
 
-def test_existing_build_is_not_rebuilt(celery_app, tmp_path, monkeypatch):
+def test_existing_build_is_not_rebuilt(
+    celery_app, tmp_path, monkeypatch, healthy_proof
+):
     monkeypatch.setattr("app.tasks.ollama_tasks.OllamaClient", FakeOllama)
     celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
     _, _, rid, kid_ids = _seed(celery_app, tmp_path, statuses=("SHIP",))
@@ -279,7 +301,9 @@ def test_existing_build_is_not_rebuilt(celery_app, tmp_path, monkeypatch):
         assert builds[0].result_data["written"] is True
 
 
-def test_stop_keeps_finished_work_and_halts(celery_app, tmp_path, monkeypatch):
+def test_stop_keeps_finished_work_and_halts(
+    celery_app, tmp_path, monkeypatch, healthy_proof
+):
     monkeypatch.setattr("app.tasks.ollama_tasks.OllamaClient", FakeOllama)
     celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
     _, _, rid, _ = _seed(celery_app, tmp_path)
@@ -294,7 +318,9 @@ def test_stop_keeps_finished_work_and_halts(celery_app, tmp_path, monkeypatch):
         assert release.status == "in_progress"
 
 
-def test_failure_does_not_stop_other_children(celery_app, tmp_path, monkeypatch):
+def test_failure_does_not_stop_other_children(
+    celery_app, tmp_path, monkeypatch, healthy_proof
+):
     from app.services import release_pipeline as rp
 
     monkeypatch.setattr("app.tasks.ollama_tasks.OllamaClient", FakeOllama)
@@ -341,7 +367,9 @@ def test_failure_does_not_stop_other_children(celery_app, tmp_path, monkeypatch)
         assert other["build"] == "done"
 
 
-def test_child_builds_into_the_parents_repo(celery_app, tmp_path, monkeypatch):
+def test_child_builds_into_the_parents_repo(
+    celery_app, tmp_path, monkeypatch, healthy_proof
+):
     """A release shares the parent app's repo, not a repo per release."""
     monkeypatch.setattr("app.tasks.ollama_tasks.OllamaClient", FakeOllama)
     celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)

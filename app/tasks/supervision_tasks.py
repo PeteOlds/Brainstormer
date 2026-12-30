@@ -638,6 +638,27 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
             logger.warning("verification_notify_failed", idea_id=str(idea.id))
         _maybe_queue_boot_repair(idea, target, version_row, verification)
     if state == "healthy":
+        # REQ.152: tag the healthy tree so failures can roll back to it.
+        from app.services.build_git import tag_verified, verified_versions
+
+        safe_root = None
+        try:
+            from app.services.build_service import resolve_target
+
+            safe_root = resolve_target(target)
+        except Exception:
+            logger.warning("build_tag_invalid_root", target_id=str(target.id))
+        if safe_root:
+            tag_verified(safe_root, version_row.version or 1)
+            versions = verified_versions(safe_root)
+            verification["last_verified"] = (
+                f"verified-v{versions[0]}" if versions else None
+            )
+            version_row.result_data = {
+                **(version_row.result_data or {}),
+                "verification": verification,
+            }
+            db.session.commit()
         # BUG.122: tests are seeded on write but were only ever run when a
         # user pressed Run. Enqueue exactly one auto run per written
         # version, so the Test tab fills in without manual action.

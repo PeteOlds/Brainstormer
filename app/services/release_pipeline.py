@@ -11,8 +11,10 @@ A short Celery tick advances a persisted state machine:
   release repo (two manifests writing the same file concurrently would
   interleave), and a child that already has a current written build is
   left alone;
-- the test phase only has to confirm the build seeded its checklist —
-  running the checks stays a human decision;
+- a write stays ``verifying`` until its boot verification is healthy and
+  the post-write ``auto-verify`` TestRun completed with zero failed checks
+  (REQ.152); a failed child rolls back to its last verified checkpoint and
+  reports a plain reason without blocking the other children;
 - at the end the release is marked done and its children stay at SHIP.
 
 Failures never stop the release: the child is marked failed with the
@@ -353,10 +355,15 @@ def _process_build(release, children, state, pending: list):
             entry["reason"] = "The build run disappeared."
             entry["run_ids"].pop(key, None)
         elif run.status.value == "SUCCESS":
-            entry["build"] = "preview_ready" if build_state == "running" else "done"
+            # REQ.152: a write is only "done" once its verification and
+            # automatic test run pass the proof gate.
+            entry["build"] = (
+                "preview_ready" if build_state == "running" else "verifying"
+            )
+            entry["test"] = "testing"
             entry["run_ids"].pop(key, None)
             if build_state == "writing":
-                _report(state, f"{child.reference_code}: build written")
+                _report(state, f"{child.reference_code}: build written, verifying")
         elif run.status.value == "FAILED":
             _mark_failed(entry, run, "build")
             entry["run_ids"].pop(key, None)
@@ -468,24 +475,165 @@ def _seed_build_tests(child) -> int:
     return stats["created"] + stats["updated"] + stats["removed"] + (0 if tests else 1)
 
 
-def _process_test(children, state):
+def _proof_state(child, build_row):
+    """Observable proof for a written build: verification + auto test run.
+
+    Returns ``(status, reason, evidence)`` where status is ``waiting``,
+    ``passed`` or ``failed``. ``passed`` requires a healthy verification
+    and a completed post-write ``auto-verify`` TestRun with zero failed
+    checks (contract-derived checks are included).
+    """
+    from app.models.idea_test import IdeaTest, TestRun, TestRunStatus, TestStatus
+    from app.models.types import ensure_aware
+
+    data = build_row.result_data if isinstance(build_row.result_data, dict) else {}
+    verification = data.get("verification") or {}
+    vstate = str(verification.get("state") or "pending")
+    evidence: dict = {
+        "verification": vstate,
+        "verification_message": str(verification.get("message") or "")[:300],
+        "test_run": None,
+        "counts": {},
+    }
+    if vstate == "failed":
+        return (
+            "failed",
+            f"Verification failed: {evidence['verification_message'] or 'the app did not boot'}.",
+            evidence,
+        )
+    if vstate != "healthy":
+        return "waiting", None, evidence
+
+    written_at = ensure_aware(build_row.executed_at)
+    runs = (
+        TestRun.query.filter_by(idea_id=child.id, triggered_by="auto-verify")
+        .order_by(TestRun.started_at.desc())
+        .all()
+    )
+    run = next(
+        (
+            r
+            for r in runs
+            if r.started_at is None or ensure_aware(r.started_at) >= written_at
+        ),
+        None,
+    )
+    if run is None:
+        return "waiting", None, evidence
+    run_status = run.status.value if hasattr(run.status, "value") else str(run.status)
+    evidence["test_run"] = run_status
+    evidence["test_message"] = str(run.message or "")[:300]
+    if run_status == TestRunStatus.FAILED.value:
+        return (
+            "failed",
+            f"Automatic tests did not complete: {evidence['test_message'] or 'test run failed'}.",
+            evidence,
+        )
+    if run_status != TestRunStatus.COMPLETED.value:
+        return "waiting", None, evidence
+
+    rows = IdeaTest.query.filter_by(idea_id=child.id).all()
+    counts = {
+        state.value: sum(1 for r in rows if r.status == state)
+        for state in (
+            TestStatus.PASSED,
+            TestStatus.FAILED,
+            TestStatus.SKIPPED,
+            TestStatus.NOT_RUN,
+        )
+    }
+    evidence["counts"] = counts
+    failed_names = [r.name for r in rows if r.status == TestStatus.FAILED][:4]
+    if counts[TestStatus.FAILED.value]:
+        detail = ", ".join(failed_names) or "see the Tests tab"
+        return (
+            "failed",
+            f"{counts[TestStatus.FAILED.value]} check(s) failed ({detail}).",
+            evidence,
+        )
+    return "passed", None, evidence
+
+
+def _rollback_failed_child(release, child, state):
+    """Restore the last verified tree for a child that failed its proof gate."""
+    from app.services.build_git import rollback_to_verified
+    from app.services.build_service import resolve_target
+
+    target, _reason = _resolve_target(release, child)
+    if target is None:
+        return False
+    try:
+        restored = rollback_to_verified(resolve_target(target))
+    except Exception as exc:
+        logger.warning(
+            "release_rollback_error", idea_id=str(child.id), error=str(exc)[:200]
+        )
+        return False
+    if restored:
+        state["children"][str(child.id)]["rolled_back"] = True
+        _report(
+            state, f"{child.reference_code}: rolled back to last verified checkpoint"
+        )
+    return restored
+
+
+def _process_test(release, children, state):
     for child in children:
         entry = state["children"][str(child.id)]
-        if entry["test"] in TERMINAL:
+        if entry["test"] in TERMINAL and entry["build"] in TERMINAL:
             continue
-        if entry["build"] != "done":
+        if entry["build"] in ("pending", "preview_ready", "running", "writing"):
+            continue
+        if entry["build"] == "failed" or entry["build"] == "skipped":
             entry["test"] = "skipped"
             entry["reason"] = entry.get("reason") or "No build to test."
             continue
+        if entry["build"] not in ("done", "verifying"):
+            continue
+        build_row = _existing_current(child.id, "BUILD_CODE")
+        if build_row is None or not build_row.result_data.get("written"):
+            entry["build"] = "failed"
+            entry["test"] = "failed"
+            entry["reason"] = "The written build is no longer available."
+            continue
         try:
-            _seed_build_tests(child)
-            entry["test"] = "done"
+            proof, reason, evidence = _proof_state(child, build_row)
+            entry["proof"] = evidence
         except Exception as exc:
             logger.exception(
-                "release_test_seed_failed", idea_id=str(child.id), error=str(exc)
+                "release_proof_error", idea_id=str(child.id), error=str(exc)
             )
+            proof, reason, evidence = "waiting", None, {}
+        if proof == "waiting":
+            if entry["build"] == "verifying":
+                entry["test"] = "testing"
+            elif entry["test"] == "pending":
+                entry["test"] = "testing"
+            continue
+        if proof == "failed":
+            entry["build"] = "failed"
             entry["test"] = "failed"
-            entry["reason"] = "Build written but its test checklist could not be saved."
+            entry["reason"] = reason
+            _rollback_failed_child(release, child, state)
+            continue
+        # Proof passed: seed checks (idempotent) and mark both phases done.
+        if entry["build"] == "verifying":
+            try:
+                _seed_build_tests(child)
+            except Exception as exc:
+                logger.exception(
+                    "release_test_seed_failed", idea_id=str(child.id), error=str(exc)
+                )
+                entry["build"] = "failed"
+                entry["test"] = "failed"
+                entry["reason"] = (
+                    "Build written but its test checklist could not be saved."
+                )
+                _rollback_failed_child(release, child, state)
+                continue
+            entry["build"] = "done"
+        entry["test"] = "done"
+        entry["reason"] = None
     db.session.flush()
 
 
@@ -613,6 +761,8 @@ def start_release_pipeline(release, user=None, force=False, target_phase=None):
             if force or entry[phase] in ("failed", "skipped"):
                 entry[phase] = "pending"
                 entry["reason"] = None
+                entry.pop("proof", None)
+                entry.pop("rolled_back", None)
                 entry["run_ids"].pop(phase, None)
                 entry["run_ids"].pop("build_confirm", None)
     state["report"] = []
@@ -713,8 +863,9 @@ def advance_release(release_id) -> bool:
             _process_docs(release, children, phase, state, pending)
         elif phase == "build":
             _process_build(release, children, state, pending)
+            _process_test(release, children, state)
         else:
-            _process_test(children, state)
+            _process_test(release, children, state)
 
         _save(release, state)
         db.session.commit()
