@@ -68,7 +68,7 @@ Enum values (`ideastatus`, `actiontype`) need `ALTER TYPE ... ADD VALUE` via psq
 - Tests use in-memory SQLite and eager Celery.
 - Auth tests use headers, so cookie navigation is not covered.
 - SQLite masks Postgres enum/column gaps; verify prod schema after migration/task changes.
-- `tests/ui/` is API-only despite its name. Verify template changes in headless Chromium; an HTTP 200 is not UI proof.
+- `tests/ui/` contains API tests plus `test_flutter_shell.py`, a headless Chromium smoke suite that runs in CI `guardrails` after `./scripts/build_web.sh` (it skips when `flutter/build/web` is absent). An HTTP 200 is not UI proof.
 - Pagination is server-side: use `total`/`pages`, never re-slice.
 - Do not touch real Redis in tests.
 
