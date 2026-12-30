@@ -54,6 +54,13 @@ jobs:
           DATABASE_URL: sqlite:////tmp/ci.db
           GITHUB_TEST_PAT: ${{ secrets.CI_TEST_PAT }}
         run: pytest
+      # Must run before Browser UI tests: tests/ui/test_flutter_shell.py is
+      # skipped unless flutter/build/web exists, so enforcing the real Flutter
+      # shell in CI requires the bundle to be built first.
+      - name: Build web bundle and verify version
+        run: |
+          ./scripts/build_web.sh
+          python scripts/check_web_bundle.py --require
       - name: Install Playwright
         run: python -m playwright install chromium
       - name: Browser UI tests
@@ -63,12 +70,6 @@ jobs:
           JWT_SECRET_KEY: ${{ env.JWT_SECRET_KEY }}
           FERNET_KEY: ${{ env.FERNET_KEY }}
         run: pytest -m ui tests/ui/ --no-cov
-      # Runs after Browser UI tests: building flutter/build/web earlier would
-      # un-skip the Flutter shell Playwright suite in this job.
-      - name: Build web bundle and verify version
-        run: |
-          ./scripts/build_web.sh
-          python scripts/check_web_bundle.py --require
 
   flutter-integration:
     runs-on: ubuntu-latest

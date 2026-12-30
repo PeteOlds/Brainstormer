@@ -812,7 +812,7 @@ def test_expired_token_restore_keeps_site_admin_actions(
     assert "Actions unavailable" not in detail_text, detail_text
 
     _click_text(page, "Refine Idea")
-    _wait_any(page, "Run Refine Idea?")
+    _wait_any(page, "Run Refine Idea")
     _click_dialog_run(page)
     _wait_text(page, "Refine Idea started.", timeout=25)
 
