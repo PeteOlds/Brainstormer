@@ -43,6 +43,8 @@ class Release(db.Model):
     # re-committed — further updates need a new release.
     github_sha = db.Column(db.String(64), nullable=True)
     github_pushed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    # Plain-language, scrubbed reason when the last push failed.
+    github_error = db.Column(db.Text, nullable=True)
     # Plain-language "what shipped", auto-written when the release
     # completes (deterministic template, no AI) and admin-editable after.
     notes = db.Column(db.Text, nullable=True)
@@ -103,6 +105,7 @@ class Release(db.Model):
             "github_pushed_at": (
                 self.github_pushed_at.isoformat() if self.github_pushed_at else None
             ),
+            "github_error": self.github_error,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "pipeline": self.pipeline_summary(),
         }

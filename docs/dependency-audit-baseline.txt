@@ -1,3 +1,9 @@
 # Reviewed dependency advisories accepted for this release.
-# Currently empty: all previously accepted advisories were fixed by the
-# dependency upgrades in v0.106.0. New advisories fail CI.
+# All previously accepted advisories were fixed by the dependency upgrades
+# in v0.106.0. New advisories fail CI.
+#
+# GHSA-g75f-g53v-794x (bleach 6.4.0): ReDoS only in
+# bleach.linkify(..., parse_email=True); no patched version published.
+# app/utils/markdown.py uses bleach.clean() only, never linkify, so the
+# affected code path is unreachable. Reviewed 2026-12-30 (RM-068/RM-070).
+GHSA-g75f-g53v-794x

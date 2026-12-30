@@ -24,6 +24,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libffi-dev \
     libssl-dev \
     curl \
+    git \
+    ca-certificates \
     nodejs \
     npm \
     && rm -rf /var/lib/apt/lists/*
