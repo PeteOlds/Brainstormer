@@ -151,6 +151,12 @@ def test_opencode_worktree_generate_harvests_manifest_and_cleans_up(repo, monkey
         proc.argv = argv
         return proc
 
+    real_which = ow.shutil.which
+    monkeypatch.setattr(
+        ow.shutil,
+        "which",
+        lambda name: "/usr/bin/opencode" if name == "opencode" else real_which(name),
+    )
     monkeypatch.setattr(ow.subprocess, "Popen", fake_popen)
     from app.services.opencode_worktree import opencode_worktree_generate
 
