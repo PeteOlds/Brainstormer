@@ -200,8 +200,9 @@ def discover_actions(user, idea=None) -> list:
     actions = list_actions()
     if idea is not None:
         actions = [a for a in actions if _check_action_allowed(idea, a["key"])]
-        # BUILD_REVIEW is a build artifact, not a general analysis. It is
-        # created automatically after a write and shown on the Build tab.
+        # BUILD_REVIEW/BUILD_AUDIT are build artifacts, not general analyses.
+        # Both are created automatically by the build flow and shown on the
+        # Build tab.
         from app.models import SecondaryActionResult
 
         build = SecondaryActionResult.query.filter_by(
@@ -213,5 +214,7 @@ def discover_actions(user, idea=None) -> list:
             and build.result_data.get("written")
         )
         if not has_written_build:
-            actions = [a for a in actions if a["key"] != "BUILD_REVIEW"]
+            actions = [
+                a for a in actions if a["key"] not in ("BUILD_REVIEW", "BUILD_AUDIT")
+            ]
     return actions

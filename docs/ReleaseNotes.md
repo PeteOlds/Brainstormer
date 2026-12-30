@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.139.0 — 2026-12-30
+
+### Features
+
+- **REQ.151 — Adversarial diff reviewer gate before write.**
+  - **What changed:** New `BUILD_AUDIT` action (`app/services/build_audit.py`, `app/prompt_templates/build_audit.txt`, `BuildAuditOutput`) runs on the `analysis` role/queue with a fresh context window: `manifest_diff_context()` builds a bounded unified diff (200 lines/file, 6,000 chars, new files labelled) between the existing repo and the candidate manifest, plus the Design Contract (slice plan and non-goals), USER REQUIREMENTS and generated tests. A `block` verdict feeds ordered blockers into at most one BUILD_CODE regeneration; still-blocked previews are rejected with `<BUILD_AUDIT>: <reasons>` and cannot be written. `warn`/`pass` findings are stored on the current preview and rendered on the Build preview card before **Write files**; audit timeouts and provider failures fail open to `warn`. `release_pipeline.py` adds an `auditing` sub-state between preview and write for release builds, and `build_review_context()` now cites real test-run output and failed-check evidence. Added `ActionType.BUILD_AUDIT` plus migration `req151enum01` (`ALTER TYPE actiontype ADD VALUE IF NOT EXISTS 'BUILD_AUDIT'`).
+  - **Why:** The same BUILD_CODE call previously planned, edited and self-certified its manifest with only mechanical checks; there was no fresh-context read-only review for regressions, scope creep, auth/SQLite hazards or missing acceptance coverage before the user confirmed a write.
+  - **What you now see:** After a Build preview, a Diff audit card shows the verdict, audited model and ordered regressions/hazards/test gaps; a blocked preview disables **Write files** and explains why; releases regenerate once on a block and fail with ordered reasons if still blocked; BUILD_REVIEW quotes actual test output.
+  - **Migration/configuration:** On Postgres run `ALTER TYPE actiontype ADD VALUE IF NOT EXISTS 'BUILD_AUDIT'` via psql autocommit, then `flask db stamp req151enum01` (or `flask db upgrade` on newer Postgres that supports `ADD VALUE` in a transaction), before code using the new enum value reaches a worker. No schema column changes; no new worker queue (analysis role uses the `ollama` fast lane, distinct from `code`).
+  - **Verification:** New `tests/unit/test_build_audit.py`, release pipeline audit block/regeneration test, enum parity, Flutter analyze/test (120 passed); full `pytest` suite (80.27% coverage), `black`, `isort`, `check_types.py` and guardrail scripts pass.
+
 ## v0.138.0 — 2026-12-30
 
 ### Features

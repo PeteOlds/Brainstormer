@@ -22,6 +22,14 @@ against it — so the new action works end to end with no UI changes.
 
 ACTION_REGISTRY = [
     {
+        "key": "BUILD_AUDIT",
+        "label": "Audit build diff",
+        "description": "Read-only adversarial diff review on the analysis role before a build preview is written; reports regressions, hazards and test gaps.",
+        "template": "build_audit",
+        "category": "analysis",
+        "done_label": "Audited",
+    },
+    {
         "key": "BUILD_REVIEW",
         "label": "Review build",
         "description": "Automatic post-write review of the built app or release, with suggestions for features and approach. Analysis only; writes no files.",

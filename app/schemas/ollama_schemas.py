@@ -2,7 +2,7 @@ import json
 import re
 from enum import Enum
 from json import JSONDecodeError
-from typing import Any, List, get_args, get_origin
+from typing import Any, List, Literal, get_args, get_origin
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
@@ -753,6 +753,16 @@ class MomTestOutput(BaseModel):
     green_lights: List[str] = Field(default_factory=list)
 
 
+class BuildAuditOutput(BaseModel):
+    """Fresh-context read-only diff review before a build is written (REQ.151)."""
+
+    verdict: Literal["pass", "warn", "block"] = "warn"
+    regressions: List[str] = Field(default_factory=list, max_length=8)
+    hazards: List[str] = Field(default_factory=list, max_length=8)
+    test_gaps: List[str] = Field(default_factory=list, max_length=8)
+    summary: str = Field(default="", max_length=600)
+
+
 # Action type to schema mapping
 _ACTION_SCHEMAS = {
     "REFINE": RefineOutput,
@@ -770,6 +780,7 @@ _ACTION_SCHEMAS = {
     "HYPOTHESIS_TEST": HypothesisTestOutput,
     "GTM_STRATEGY": GtmStrategyOutput,
     "BUILD_CODE": BuildCodeOutput,
+    "BUILD_AUDIT": BuildAuditOutput,
     "BUILD_REVIEW": BuildReviewOutput,
     "PRE_MORTEM": PreMortemOutput,
     "INVERSION": InversionOutput,

@@ -56,6 +56,7 @@ def get_prompt_template(action_type: str) -> PromptTemplate:
         "HYPOTHESIS_TEST": "hypothesis_test",
         "GTM_STRATEGY": "gtm_strategy",
         "BUILD_CODE": "build_code",
+        "BUILD_AUDIT": "build_audit",
         "BUILD_REVIEW": "build_review",
         "PRE_MORTEM": "pre_mortem",
         "INVERSION": "inversion",

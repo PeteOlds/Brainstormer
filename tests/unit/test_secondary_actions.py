@@ -64,10 +64,14 @@ def test_analysis_actions_carry_grouping():
 
 def test_every_selectable_analysis_action_is_grouped():
     """BUG.102 ratchet: anything offered as a Secondary analysis button
-    must carry a canonical group. BUILD_REVIEW is lifecycle-routed
-    (Key steps / Build tab), never a selection button, so it is exempt."""
+    must carry a canonical group. BUILD_REVIEW and BUILD_AUDIT are
+    lifecycle-routed (Key steps / Build tab), never selection buttons, so
+    they are exempt."""
     for action in list_actions():
-        if action["category"] != "analysis" or action["key"] == "BUILD_REVIEW":
+        if action["category"] != "analysis" or action["key"] in (
+            "BUILD_REVIEW",
+            "BUILD_AUDIT",
+        ):
             continue
         assert action.get("group") in ANALYSIS_GROUPS, action["key"]
 

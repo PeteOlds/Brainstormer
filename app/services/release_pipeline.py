@@ -342,19 +342,57 @@ def _process_build(release, children, state, pending: list):
     """
     actor = _actor_id(release, state)
 
-    # 1. Poll whatever is in flight (a preview generation or a write).
+    # 1. Poll whatever is in flight (preview, diff audit, or write).
     for child in children:
         entry = state["children"][str(child.id)]
         build_state = entry["build"]
-        if build_state not in ("running", "writing"):
+        if build_state not in ("running", "auditing", "writing"):
             continue
-        key = "build" if build_state == "running" else "build_confirm"
+        key = {
+            "running": "build",
+            "auditing": "audit",
+            "writing": "build_confirm",
+        }[build_state]
         run = _poll(entry["run_ids"].get(key))
         if run is None:
             entry["build"] = "failed"
             entry["reason"] = "The build run disappeared."
             entry["run_ids"].pop(key, None)
         elif run.status.value == "SUCCESS":
+            if build_state == "auditing":
+                from app.services.build_audit import (
+                    audit_block_reasons,
+                    findings_for_preview,
+                )
+
+                preview = _existing_current(child.id, "BUILD_CODE")
+                findings = findings_for_preview(preview)
+                reasons = (
+                    audit_block_reasons(findings)
+                    if findings and findings.get("verdict") == "block"
+                    else []
+                )
+                if reasons or (preview and preview.result_data.get("audit_blocked")):
+                    reasons = reasons or ["audit blocked this preview"]
+                    if int(entry.get("audit_retries") or 0) < 1:
+                        entry["audit_retries"] = 1
+                        entry["audit_feedback"] = "\n".join(reasons[:8])
+                        entry["build"] = "pending"
+                        entry["run_ids"].pop(key, None)
+                        _report(
+                            state,
+                            f"{child.reference_code}: audit blocked; regenerating once",
+                        )
+                    else:
+                        entry["build"] = "failed"
+                        entry["test"] = "skipped"
+                        entry["reason"] = "<BUILD_AUDIT>: " + "; ".join(reasons[:4])
+                        entry["run_ids"].pop(key, None)
+                else:
+                    entry["build"] = "audit_ready"
+                    entry["test"] = "testing"
+                    entry["run_ids"].pop(key, None)
+                continue
             # REQ.152: a write is only "done" once its verification and
             # automatic test run pass the proof gate.
             entry["build"] = (
@@ -369,17 +407,51 @@ def _process_build(release, children, state, pending: list):
             entry["run_ids"].pop(key, None)
 
     in_flight = any(
-        state["children"][str(c.id)]["build"] in ("running", "writing")
+        state["children"][str(c.id)]["build"] in ("running", "auditing", "writing")
         for c in children
     )
     if in_flight:
         return
 
-    # 2. A finished preview must be written before any new preview starts:
-    # a later preview would otherwise read the repo without the earlier fix.
+    # 2a. REQ.151: run the fresh-context adversarial diff audit before write.
     for child in children:
         entry = state["children"][str(child.id)]
         if entry["build"] != "preview_ready":
+            continue
+        target, target_error = _resolve_target(release, child)
+        if target is None:
+            entry["build"] = "failed"
+            entry["reason"] = _missing_target_reason(child, target_error)
+            continue
+        from app.services.build_audit import audit_context_for_preview
+        from app.services.build_service import resolve_target
+
+        preview = _existing_current(child.id, "BUILD_CODE")
+        context = audit_context_for_preview(
+            child,
+            preview.result_data if preview is not None else {},
+            resolve_target(target),
+        )
+        launch = _prepare_launch(
+            child,
+            "BUILD_AUDIT",
+            {
+                "audit_context": context,
+                "preview_id": str(preview.id) if preview is not None else None,
+                "target_id": str(target.id),
+                "audit_final": True,
+            },
+        )
+        entry["run_ids"]["audit"] = launch["run_id"]
+        entry["build"] = "auditing"
+        pending.append(launch)
+        _report(state, f"{child.reference_code}: auditing diff")
+        return
+
+    # 2b. An audited preview must be written before any new preview starts.
+    for child in children:
+        entry = state["children"][str(child.id)]
+        if entry["build"] != "audit_ready":
             continue
         target, target_error = _resolve_target(release, child)
         if target is None:
@@ -436,11 +508,12 @@ def _process_build(release, children, state, pending: list):
             # A preview already exists for this repo: confirm it directly.
             entry["build"] = "preview_ready"
             return
-        launch = _prepare_launch(
-            child,
-            "BUILD_CODE",
-            {"confirm_build": False, "target_id": str(target.id)},
-        )
+        extra = {"confirm_build": False, "target_id": str(target.id)}
+        if entry.get("audit_feedback"):
+            extra["audit_feedback"] = entry["audit_feedback"]
+            extra["audit_retry"] = True
+            entry.pop("audit_feedback", None)
+        launch = _prepare_launch(child, "BUILD_CODE", extra)
         entry["build"] = "running"
         entry["run_ids"]["build"] = launch["run_id"]
         pending.append(launch)
@@ -450,7 +523,7 @@ def _process_build(release, children, state, pending: list):
     # Nothing left to act on; the phase is settled for the build step.
     for child in children:
         entry = state["children"][str(child.id)]
-        if entry["build"] in ("pending", "preview_ready"):
+        if entry["build"] in ("pending", "preview_ready", "audit_ready", "auditing"):
             entry["build"] = "failed"
             entry["reason"] = entry.get("reason") or "Could not start the build."
 
@@ -763,6 +836,8 @@ def start_release_pipeline(release, user=None, force=False, target_phase=None):
                 entry["reason"] = None
                 entry.pop("proof", None)
                 entry.pop("rolled_back", None)
+                entry.pop("audit_retries", None)
+                entry.pop("audit_feedback", None)
                 entry["run_ids"].pop(phase, None)
                 entry["run_ids"].pop("build_confirm", None)
     state["report"] = []

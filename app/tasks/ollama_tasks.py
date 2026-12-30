@@ -123,6 +123,50 @@ def _record_failure(
         db.session.commit()
 
 
+def _audit_fail_open(idea, extra_context, run_id, model, provider, reason):
+    """REQ.151: audit timeout/provider failure degrades to warn findings."""
+    from app.models import PromptRun, SecondaryActionResult
+
+    db.session.rollback()
+    note = f"Audit unavailable (failed open): {str(reason)[:220]}"
+    logger.warning("build_audit_fail_open", idea_id=str(idea.id), error=note)
+    preview_id = (extra_context or {}).get("preview_id")
+    try:
+        preview = (
+            db.session.get(SecondaryActionResult, uuid.UUID(str(preview_id)))
+            if preview_id
+            else SecondaryActionResult.query.filter_by(
+                idea_id=idea.id, action_type="BUILD_CODE", is_current=True
+            ).first()
+        )
+        if preview is not None:
+            from app.services.build_audit import store_audit_findings
+
+            store_audit_findings(
+                preview,
+                {
+                    "verdict": "warn",
+                    "regressions": [],
+                    "hazards": [],
+                    "test_gaps": [],
+                    "summary": note,
+                },
+                model,
+                provider,
+            )
+    except Exception:
+        logger.warning("build_audit_fail_open_store_failed", idea_id=str(idea.id))
+    if run_id:
+        try:
+            run = db.session.get(PromptRun, uuid.UUID(str(run_id)))
+            if run is not None:
+                run.mark_success(idea.id)
+                db.session.commit()
+        except Exception:
+            db.session.rollback()
+    return None
+
+
 @celery.task(
     bind=True,
     base=BaseTask,
@@ -530,6 +574,15 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
         manifest = BuildCodeOutput.model_validate(preview.result_data)
     except ValidationError as exc:
         _record_failure(run_id, f"Stored preview is corrupt: {exc}")
+        return
+    from app.services.build_audit import audit_block_reasons, findings_for_preview
+
+    findings = findings_for_preview(preview)
+    if (preview.result_data or {}).get("audit_blocked") or (
+        findings and findings.get("verdict") == "block"
+    ):
+        reasons = audit_block_reasons(findings) or ["audit blocked this preview"]
+        _record_failure(run_id, "<BUILD_AUDIT>: " + "; ".join(reasons[:5]))
         return
     try:
         manifest_files = [f.model_dump() for f in manifest.files]
@@ -1705,6 +1758,9 @@ def run_secondary_action(
             from app.services.build_review_context import build_review_context
 
             supporting_material = build_review_context(idea, build_root)
+        if action_type == "BUILD_AUDIT":
+            # REQ.151: fresh, bounded reviewer context supplied by the caller.
+            supporting_material = str((extra_context or {}).get("audit_context") or "")
         if action_type == "BUILD_CODE":
             # The current Design doc is the build contract. Render its typed
             # specs (or legacy strings) into the prompt instead of relying
@@ -1754,7 +1810,7 @@ def run_secondary_action(
         # already appear in build_idea_context; an explicit block makes
         # them harder for a small model to skip on code/document runs.
         requirement_block = ""
-        if action_type in ("PRD_DOC", "DESIGN_DOC", "BUILD_CODE"):
+        if action_type in ("PRD_DOC", "DESIGN_DOC", "BUILD_CODE", "BUILD_AUDIT"):
             from app.models import Comment
 
             requirements = [
@@ -1863,6 +1919,16 @@ def run_secondary_action(
             user_prompt += (
                 f"\n\n### {heading} ({failure_kind}):\n"
                 f"{str(repair_feedback)[:4000]}\n{fix_hint}"
+            )
+        # REQ.151: feed ordered adversarial blockers into the single allowed
+        # BUILD_CODE regeneration.
+        audit_feedback = (extra_context or {}).get("audit_feedback")
+        if audit_feedback:
+            user_prompt += (
+                "\n\n### PREVIOUS BUILD FAILED ADVERSARIAL AUDIT (ordered blockers):\n"
+                + str(audit_feedback)[:3000]
+                + "\nFix every blocker while keeping the contracted routes and "
+                "non-goals intact, then return the complete manifest."
             )
         base_prompt = get_base_prompt()
         # Model/provider/prompt_config come from the canonical resolution
@@ -2230,6 +2296,83 @@ def run_secondary_action(
         logger.info(
             "secondary_action_completed", idea_id=idea_id, action_type=action_type
         )
+        if action_type == "BUILD_AUDIT":
+            from app.services.build_audit import (
+                audit_block_reasons,
+                store_audit_findings,
+            )
+
+            preview_id = (extra_context or {}).get("preview_id")
+            try:
+                preview = (
+                    db.session.get(SecondaryActionResult, uuid.UUID(str(preview_id)))
+                    if preview_id
+                    else None
+                )
+            except (ValueError, TypeError):
+                preview = None
+            if preview is None:
+                preview = SecondaryActionResult.query.filter_by(
+                    idea_id=idea.id, action_type="BUILD_CODE", is_current=True
+                ).first()
+            if preview is not None:
+                findings = store_audit_findings(preview, validated, model, provider)
+                data = dict(preview.result_data or {})
+                if findings["verdict"] == "block":
+                    reasons = audit_block_reasons(findings)
+                    if (extra_context or {}).get("audit_final") or (
+                        extra_context or {}
+                    ).get("audit_retry"):
+                        data["audit_blocked"] = True
+                        preview.result_data = data
+                        db.session.commit()
+                        _record_failure(
+                            run_id, "<BUILD_AUDIT>: " + "; ".join(reasons[:5])
+                        )
+                    else:
+                        # One regeneration with the ordered blockers fed back.
+                        from app.services.idea_helpers import _enqueue_action
+
+                        _enqueue_action(
+                            idea,
+                            "BUILD_CODE",
+                            {
+                                "target_id": (extra_context or {}).get("target_id")
+                                or str(preview.target_id or ""),
+                                "build_stage": (extra_context or {}).get(
+                                    "build_stage", 1
+                                ),
+                                "audit_feedback": "\n".join(reasons[:8]),
+                                "audit_retry": True,
+                                "auto_audit": True,
+                                "audit_final": True,
+                            },
+                            triggered_by="auto",
+                        )
+                else:
+                    data["audit_blocked"] = False
+                    preview.result_data = data
+                    db.session.commit()
+        if (
+            action_type == "BUILD_CODE"
+            and build_root
+            and (extra_context or {}).get("auto_audit")
+        ):
+            from app.services.build_audit import enqueue_build_audit
+
+            try:
+                enqueue_build_audit(
+                    idea,
+                    result,
+                    build_root,
+                    final=bool((extra_context or {}).get("audit_final")),
+                )
+            except Exception as exc:
+                logger.warning(
+                    "build_audit_enqueue_failed",
+                    idea_id=idea_id,
+                    error=str(exc)[:200],
+                )
         if action_type in ("PRD_DOC", "DESIGN_DOC", "BUILD_CODE"):
             try:
                 from app.services.embedding_service import index_artefact
@@ -2278,7 +2421,11 @@ def run_secondary_action(
         )
         _record_failure(run_id, f"Invalid model output: {e}")
         raise
-    except OllamaError:
+    except OllamaError as exc:
+        if action_type == "BUILD_AUDIT":
+            return _audit_fail_open(
+                idea, extra_context, run_id, model, provider, str(exc)
+            )
         # Re-raise OllamaError so autoretry can handle it; _record_failure will include body on final attempt
         raise
     except Retry:
@@ -2299,6 +2446,10 @@ def run_secondary_action(
             action_type=action_type,
             error=str(e),
         )
+        if action_type == "BUILD_AUDIT":
+            return _audit_fail_open(
+                idea, extra_context, run_id, model, provider, str(e)
+            )
         # Roll back first: a failed commit above poisons the session, and
         # without this mark_failed raises PendingRollbackError, orphaning
         # the run as RUNNING. _final_attempt() is checked before touching
