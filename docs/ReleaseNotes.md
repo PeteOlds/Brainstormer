@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.136.0 — 2026-12-30
+
+### Features
+
+- **REQ.149 — Agentic guardrails in every generated app.**
+  - **What changed:** `render_agents_md()` now appends a compact `### Authoritative contract` from typed `screen_specs`, `entity_specs` and `endpoint_specs` (legacy-safe via `app/services/design_contract.py`) and an `### Invariants` section with SQLite `SQLALCHEMY_DATABASE_URI`, the derived run/test commands and the assigned port; the derived runbook replaces generic stack commands. New `app/services/build_opencode_config.py` deterministically authors `.gitignore`, `opencode.json` (OpenCode V2 ordered `permissions` array: `external_directory` ask, bounded edits inside the repo, test/lint shell allows, deny for `rm -rf`, `git push --force`, DB deletion and credential reads) and read-only `.opencode/agent/reviewer.md` + `explorer.md` (`mode: subagent`, no write/edit/bash). Preview replaces any model-authored scaffold; confirm-write and `repair_written_build()` add only missing files so user-authored agent files survive. `check_manifest_files()` explicitly exempts scaffold config/markdown from the 300-line source cap while keeping all path-safety checks.
+  - **Why:** Generated apps previously shipped only a generic `AGENTS.md` with no Design Contract, runbook or port, and no OpenCode subagents or permissions — so opening a built app in OpenCode gave no read-only reviewer, no discovery agent and no protection against destructive shell commands or rewriting working screens.
+  - **What you now see:** Every new BUILD_CODE preview, confirmed write and Re-verify includes `AGENTS.md`, `.gitignore`, `opencode.json`, `.opencode/agent/reviewer.md` and `.opencode/agent/explorer.md`. `@reviewer` audits diffs against the contract and `@explorer` maps the repo read-only; OpenCode prompts before leaving the workspace or editing guardrail files and blocks destructive commands.
+  - **Migration/configuration:** None for new builds. Existing written apps gain missing scaffold files on Re-verify; custom `.opencode/agent/*.md` edits are preserved. No model IDs, provider settings or secrets are written into `opencode.json`.
+  - **Verification:** New unit tests (`tests/unit/test_build_agents.py`, `tests/unit/test_build_opencode_config.py`), updated repair tests and an integration test for `_write_confirmed_build()`; full `pytest` suite, `black`, `isort`, `check_version_sync.py` and `check_no_external_calls.py` pass.
+
 ## v0.135.2 — 2026-12-30
 
 ### Bug fixes

@@ -665,6 +665,39 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
         return
     if runbook.get("command"):
         runtime["start_command"] = runbook["command"]
+    # REQ.149: refresh AGENTS.md with the derived runbook and assigned port,
+    # then add only missing scaffold files (existing user edits are kept).
+    from app.services.build_agents import render_agents_md
+    from app.services.build_opencode_config import (
+        SCAFFOLD_FILES,
+        add_missing_scaffold,
+        scaffold_paths_on_disk,
+    )
+
+    scaffolded = [
+        f
+        for f in manifest_files
+        if f["path"] != "AGENTS.md" and f["path"] not in SCAFFOLD_FILES
+    ]
+    scaffolded.append(
+        {
+            "path": "AGENTS.md",
+            "content": render_agents_md(
+                scaffolded,
+                build_target.name,
+                design=design_row.result_data if design_row is not None else None,
+                runbook=runbook,
+                runtime=runtime,
+            ),
+        }
+    )
+    added_scaffold = add_missing_scaffold(
+        scaffolded, scaffold_paths_on_disk(str(build_root))
+    )
+    scaffold_note = (
+        "guardrails: added " + ", ".join(added_scaffold) if added_scaffold else ""
+    )
+    manifest_files = scaffolded
     # Ensure the app has a root route so "Open app" doesn't 404 for
     # non-technical users. Only inject if no existing root route.
     # REQ.145: only API-only builds get Brainstormer's generic home page;
@@ -685,6 +718,8 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     report = [f"wrote {w['path']} ({w['bytes']} B)" for w in written]
     report += [f"skipped {s['path']}: {s['reason']}" for s in skipped]
     report += port_report
+    if scaffold_note:
+        report.append(scaffold_note)
     report += [f"dependency warning: {warning}" for warning in write_warnings]
     # REQ.146: a JS frontend is not complete until its bundle exists. Build
     # it when Node is available; otherwise record the exact manual step.
@@ -1961,15 +1996,34 @@ def run_secondary_action(
                     )
                 except (TypeError, ValueError):
                     draft.build_stage = 1
-                draft.files = [f for f in draft.files if f.path != "AGENTS.md"] + [
-                    BuildFile(
-                        path="AGENTS.md",
-                        content=render_agents_md(
-                            draft_files,
-                            build_target.name if build_target is not None else None,
-                        ),
-                    )
+                # REQ.149: contract-backed AGENTS.md and deterministic
+                # OpenCode guardrails; any model-authored copy is replaced.
+                from app.services.build_opencode_config import SCAFFOLD_FILES
+
+                app_files = [
+                    f
+                    for f in draft.files
+                    if f.path != "AGENTS.md" and f.path not in SCAFFOLD_FILES
                 ]
+                draft.files = (
+                    app_files
+                    + [
+                        BuildFile(
+                            path="AGENTS.md",
+                            content=render_agents_md(
+                                [f.model_dump() for f in app_files],
+                                build_target.name if build_target is not None else None,
+                                design=(
+                                    design.result_data if design is not None else None
+                                ),
+                            ),
+                        )
+                    ]
+                    + [
+                        BuildFile(path=path, content=content)
+                        for path, content in SCAFFOLD_FILES.items()
+                    ]
+                )
                 # REQ.144: completeness lint sees the current Design (UI
                 # gate) and any UI the repo already provides (incremental
                 # builds need not restate existing screens).

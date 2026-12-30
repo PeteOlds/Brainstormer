@@ -160,4 +160,25 @@ def repair_written_build(build_root: str) -> Tuple[List[str], List[str]]:
                 path.write_text(content, encoding="utf-8")
                 if entry["path"] not in written:
                     written.append(entry["path"])
+
+    # REQ.149: older written apps gain the OpenCode guardrail scaffold on
+    # Re-verify. Only missing files are added; user edits are never replaced.
+    from app.services.build_agents import render_agents_md
+    from app.services.build_opencode_config import (
+        add_missing_scaffold,
+        scaffold_paths_on_disk,
+    )
+
+    if not (root / "AGENTS.md").is_file():
+        (root / "AGENTS.md").write_text(
+            render_agents_md(entries, root.name), encoding="utf-8"
+        )
+        written.append("AGENTS.md")
+    scaffold: list[dict] = []
+    add_missing_scaffold(scaffold, scaffold_paths_on_disk(str(root)))
+    for entry in scaffold:
+        dest = root / entry["path"]
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(entry["content"], encoding="utf-8")
+        written.append(entry["path"])
     return warnings, written

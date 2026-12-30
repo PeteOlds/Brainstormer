@@ -15,7 +15,7 @@ logger = structlog.get_logger()
 DEFAULT_MAX_CHARS = 6000
 
 
-def _lines(items: Any, key: str) -> list[str]:
+def _lines(items: Any, key: str) -> list[dict]:
     if not isinstance(items, list):
         return []
     return [
@@ -132,3 +132,62 @@ def render_design_contract(
     if len(text) <= max_chars:
         return text
     return text[: max(0, max_chars - 40)] + "\n\n[...design contract truncated...]"
+
+
+def render_compact_contract(
+    result_data: dict | None, max_lines: int = 26, max_chars: int = 1600
+) -> str:
+    """Short authoritative contract for a generated app's AGENTS.md.
+
+    Uses the typed ``*_specs`` with legacy string fallbacks, capped so the
+    file stays readable (~80 lines total with stack, commands and invariants).
+    """
+    if not isinstance(result_data, dict):
+        return ""
+    lines: list[str] = []
+
+    screens = _lines(result_data.get("screen_specs"), "name")
+    if screens:
+        lines.append("Screens:")
+        for spec in screens[:12]:
+            name = str(spec["name"]).strip()
+            purpose = str(spec.get("purpose") or "").strip()
+            lines.append(f"- {name}: {purpose}" if purpose else f"- {name}")
+    elif str(result_data.get("screens") or "").strip():
+        lines.append("Screens: " + " ".join(str(result_data["screens"]).split())[:200])
+
+    entities = _lines(result_data.get("entity_specs"), "name")
+    if entities:
+        lines.append("Data model:")
+        for spec in entities[:10]:
+            name = str(spec["name"]).strip()
+            fields = _join(spec.get("fields"))
+            lines.append(f"- {name}: {fields}" if fields else f"- {name}")
+    elif str(result_data.get("data_model") or "").strip():
+        lines.append(
+            "Data model: " + " ".join(str(result_data["data_model"]).split())[:200]
+        )
+
+    endpoints = [
+        item
+        for item in (result_data.get("endpoint_specs") or [])
+        if isinstance(item, dict)
+        and str(item.get("method") or "").strip()
+        and str(item.get("path") or "").strip()
+    ]
+    if endpoints:
+        lines.append("API contracts:")
+        for spec in endpoints[:14]:
+            lines.append(
+                f"- {str(spec['method']).strip().upper()} {str(spec['path']).strip()}"
+            )
+    elif str(result_data.get("api_contracts") or "").strip():
+        lines.append(
+            "API contracts: "
+            + " ".join(str(result_data["api_contracts"]).split())[:200]
+        )
+
+    capped = "\n".join(lines[:max_lines])
+    if len(capped) > max_chars:
+        capped = capped[:max_chars].rstrip() + "\n[...contract truncated...]"
+    return capped

@@ -1,13 +1,26 @@
 """Author the AGENTS.md that ships with every generated build.
 
-The content is derived here, on the server, from the manifest's own paths —
-never from model prose. It gives later agentic edits a small, stable contract:
-stack, layout, commands and the rules local models must follow.
+The content is derived here, on the server, from the manifest's own paths and
+the current Design Contract — never from model prose. It gives later agentic
+edits a small, stable contract: stack, layout, commands, authoritative specs
+and invariants.
 """
 
 from typing import Iterable
 
+from app.services.design_contract import render_compact_contract
+
 MAX_PATHS = 25
+# Deterministic scaffold files are listed separately (or are self-describing).
+_SCAFFOLD_PATHS = frozenset(
+    {
+        "AGENTS.md",
+        ".gitignore",
+        "opencode.json",
+        ".opencode/agent/reviewer.md",
+        ".opencode/agent/explorer.md",
+    }
+)
 
 
 def _detect_stack(paths: Iterable[str]) -> tuple[str, str, str, str]:
@@ -52,14 +65,24 @@ def _detect_stack(paths: Iterable[str]) -> tuple[str, str, str, str]:
     )
 
 
-def render_agents_md(files: list[dict], target_name: str | None = None) -> str:
-    """Return a concise AGENTS.md for the generated app."""
+def render_agents_md(
+    files: list[dict],
+    target_name: str | None = None,
+    design: dict | None = None,
+    runbook: dict | None = None,
+    runtime: dict | None = None,
+) -> str:
+    """Return a concise, contract-backed AGENTS.md for the generated app."""
     paths = [
         str(entry.get("path") or "").strip()
         for entry in files or []
-        if isinstance(entry, dict) and str(entry.get("path") or "").strip()
+        if isinstance(entry, dict)
+        and str(entry.get("path") or "").strip()
+        and str(entry.get("path") or "").strip() not in _SCAFFOLD_PATHS
     ]
     stack, setup, run, test = _detect_stack(paths)
+    setup = str((runbook or {}).get("setup") or setup)
+    run = str((runbook or {}).get("command") or (runbook or {}).get("run") or run)
     lines = [
         "# AGENTS.md",
         "",
@@ -95,4 +118,23 @@ def render_agents_md(files: list[dict], target_name: str | None = None) -> str:
         "prefer Flask >=3 with Werkzeug >=3 and SQLAlchemy >=2 on Python 3.12.",
         "",
     ]
+    contract = render_compact_contract(design)
+    if contract:
+        lines += ["### Authoritative contract", "", contract, ""]
+    invariants = []
+    if stack.startswith("Python"):
+        invariants.append(
+            "- Configure SQLite with `SQLALCHEMY_DATABASE_URI`, not `DATABASE_URL`."
+        )
+    port = (runtime or {}).get("port")
+    if port:
+        invariants.append(
+            f"- Keep assigned port {port} in the derived run command unless "
+            "it conflicts with another local app."
+        )
+    invariants += [
+        "- Keep working routes and screens intact; do not rewrite them for a small change.",
+        f"- Verify with the derived test command (`{test}`) before declaring done.",
+    ]
+    lines += ["### Invariants", ""] + invariants + [""]
     return "\n".join(lines)

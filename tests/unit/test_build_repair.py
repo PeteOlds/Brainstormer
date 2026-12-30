@@ -18,7 +18,16 @@ def test_repair_written_build_fixes_requirements_and_config(tmp_path):
     assert "osqlite" not in requirements
     assert "SQLAlchemy>=2.0,<2.1" in requirements
     assert "SQLALCHEMY_DATABASE_URI" in app_py
-    assert set(paths) == {"requirements.txt", "app.py"}
+    # REQ.149: Re-verify also adds the missing OpenCode guardrail scaffold.
+    assert set(paths) == {
+        "requirements.txt",
+        "app.py",
+        "AGENTS.md",
+        ".gitignore",
+        "opencode.json",
+        ".opencode/agent/reviewer.md",
+        ".opencode/agent/explorer.md",
+    }
     assert warnings and all(isinstance(w, str) for w in warnings)
 
 
@@ -58,8 +67,21 @@ def test_repair_written_build_scopes_new_requirements_to_backend(tmp_path):
 def test_repair_written_build_is_idempotent(tmp_path):
     (tmp_path / "requirements.txt").write_text("Flask==3.0\n")
     first = repair_written_build(str(tmp_path))
-    assert first[1] == ["requirements.txt"]  # SQLAlchemy compat pin added
+    assert "requirements.txt" in first[1]  # SQLAlchemy compat pin added
     assert repair_written_build(str(tmp_path)) == ([], [])
+
+
+def test_repair_written_build_keeps_custom_agent_files(tmp_path):
+    """REQ.149: user-authored agent files survive Re-verify."""
+    (tmp_path / "app.py").write_text("from flask import Flask\napp = Flask(__name__)\n")
+    custom = tmp_path / ".opencode" / "agent" / "reviewer.md"
+    custom.parent.mkdir(parents=True)
+    custom.write_text("# My team's review rules\n")
+    _warnings, paths = repair_written_build(str(tmp_path))
+    assert custom.read_text() == "# My team's review rules\n"
+    assert ".opencode/agent/reviewer.md" not in paths
+    assert ".opencode/agent/explorer.md" in paths
+    assert "opencode.json" in paths
 
 
 def test_repair_written_build_adds_missing_upload_handler(tmp_path):
