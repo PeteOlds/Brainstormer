@@ -13,11 +13,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+# Work with or without an activated venv; never depend on bare `python`.
+if [[ -x "$ROOT/venv/bin/python" ]]; then
+  PYTHON="$ROOT/venv/bin/python"
+else
+  PYTHON="$(command -v python3 || command -v python)"
+fi
+
 VERSION="$(cat VERSION)"
 echo "==> Deploying v${VERSION}"
 
 # 1. Source version sync (VERSION == Flutter kAppVersion).
-python scripts/check_version_sync.py
+"$PYTHON" scripts/check_version_sync.py
 
 # 2. Fast-forward to main (never deploy a dirty or unmerged tree).
 if [[ -n "$(git status --porcelain)" ]]; then
@@ -34,7 +41,7 @@ docker exec brainstormer-web flask backup-site --output "$BACKUP"
 # 4. Rebuild the git-ignored Flutter web bundle and check its embedded version.
 #    Skipping this step is what caused v0.135.1 to remain visible after v0.140.0.
 ./scripts/build_web.sh
-python scripts/check_web_bundle.py --require
+"$PYTHON" scripts/check_web_bundle.py --require
 
 # 5. Restart web and workers so Python changes take effect.
 curl -sk --max-time 5 https://127.0.0.1:8000/api/ready >/dev/null
