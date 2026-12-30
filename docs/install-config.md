@@ -133,7 +133,7 @@ loaded, and confirm the enum value is usable:
 
 ```bash
 docker exec brainstormer-postgres psql -U app -d brainstormer \
-  -tAc "SELECT unnest(enum_range(NULL::actiontype)) WHERE unnest = 'BUILD_AUDIT';"
+  -tAc "SELECT enumlabel FROM pg_enum WHERE enumtypid = 'actiontype'::regtype AND enumlabel = 'BUILD_AUDIT';"
 ```
 
 `migrations/versions/req151enum01_build_audit.py` records the same `ADD VALUE`
