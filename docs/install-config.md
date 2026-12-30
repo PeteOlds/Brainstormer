@@ -98,6 +98,34 @@ Guidelines live in repo `guidelines/*.md` (visible via the `/app` bind
 mount, no extra config). Never `docker rm` without a verified replacement
 running: launch `<name>-new` alongside where ports allow, verify, then swap.
 
+## Live upgrade procedure
+
+Use `scripts/deploy.sh` from a clean checkout on `main`, after checking
+`/api/ready` (queues empty). It enforces the order below; do not skip step 4.
+
+1. **Pre-upgrade backup + restore drill** (see [Backup policy](backup-policy.md)):
+   `flask backup-site` and verify a scratch restore before declaring the
+   upgrade complete.
+2. **Postgres enum changes**: see [Enum migrations need psql autocommit](#enum-migrations-need-psql-autocommit)
+   below; apply `ADD VALUE` via psql autocommit then `flask db stamp` before
+   starting workers that use the new value.
+3. **Image rebuilds**: if `Dockerfile` or `docker-compose.yml` changed, rebuild
+   the live worker images and recreate hand-started containers with their
+   exact shape (host network, `/app` bind mount, env, `-Q <queue>`), preserving
+   `brainstormer-web`'s `--timeout 600` gunicorn command.
+4. **Rebuild the Flutter web bundle — mandatory on every deploy that bumps
+   `VERSION` or changes Dart code.** `flutter/build/` is git-ignored, so
+   pulling `main`, bumping `VERSION` / `kAppVersion`, and restarting containers
+   leave the old `main.dart.js` served at `/`: a hard refresh still shows the
+   previous `Brainstormer vX.Y.Z` footer even though `/app/VERSION` is new.
+   Run `./scripts/build_web.sh` (never plain `flutter build web`, which points
+   CanvasKit at a CDN blocked by CSP), then verify with
+   `python scripts/check_web_bundle.py --require`. CI `guardrails` builds and
+   runs the same check on every PR.
+5. **Restart web and workers**, then verify `/api/ready`, `docker exec
+   brainstormer-web cat /app/VERSION`, `flask db heads`, and that the served
+   `https://127.0.0.1:8000/main.dart.js` contains `Brainstormer v<VERSION>`.
+
 ## Enum migrations need psql autocommit
 
 `ALTER TYPE ... ADD VALUE` cannot run inside a transaction block, so

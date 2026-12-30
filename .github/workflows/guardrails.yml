@@ -42,6 +42,10 @@ jobs:
         working-directory: flutter
       - run: flutter test --coverage
         working-directory: flutter
+      - name: Build web bundle and verify version
+        run: |
+          ./scripts/build_web.sh
+          python scripts/check_web_bundle.py --require
       - name: Generate ephemeral test secrets
         run: |
           {
