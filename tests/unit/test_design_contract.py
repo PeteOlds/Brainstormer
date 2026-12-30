@@ -85,9 +85,50 @@ def test_renderer_caps_length():
 def test_prompts_describe_the_typed_contract():
     design_prompt = (ROOT / "app/prompt_templates/design_doc.txt").read_text()
     build_prompt = (ROOT / "app/prompt_templates/build_code.txt").read_text()
-    for key in ("screen_specs", "entity_specs", "endpoint_specs"):
+    for key in (
+        "screen_specs",
+        "entity_specs",
+        "endpoint_specs",
+        "file_plan",
+        "non_goals",
+    ):
         assert key in design_prompt
     assert "### Design contract" in build_prompt
+    assert "### Slice plan" in build_prompt
+    assert "### Non-goals" in build_prompt
+    assert "USER REQUIREMENTS" in build_prompt
+
+
+def test_slice_plan_and_non_goals_validate_and_render():
+    design = {
+        **TYPED,
+        "file_plan": [
+            {"path": "src/routes.py", "action": "modify", "purpose": "Add filter"},
+            {
+                "path": "tests/test_filter.py",
+                "action": "create",
+                "purpose": "Cover filter",
+            },
+        ],
+        "non_goals": ["Do not change auth", "No UI redesign"],
+    }
+    result = validate_ollama_output("DESIGN_DOC", json.dumps(design))
+    assert len(result.file_plan) == 2
+    assert result.file_plan[0].action == "modify"
+    assert result.non_goals == ["Do not change auth", "No UI redesign"]
+    text = render_design_contract(result.model_dump())
+    assert "### Slice plan" in text
+    assert "modify: src/routes.py — Add filter" in text
+    assert "create: tests/test_filter.py" in text
+    assert "### Non-goals" in text
+    assert "- Do not change auth" in text
+
+    compact = __import__(
+        "app.services.design_contract", fromlist=["render_compact_contract"]
+    ).render_compact_contract(result.model_dump())
+    assert "Slice plan:" in compact
+    assert "src/routes.py" in compact
+    assert "Non-goals: Do not change auth" in compact
 
 
 def test_untyped_design_logs_coverage_warning():

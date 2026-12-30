@@ -629,6 +629,17 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     design_row = SecondaryActionResult.query.filter_by(
         idea_id=idea.id, action_type="DESIGN_DOC", is_current=True
     ).first()
+    from app.services.build_tests import _routes
+
+    existing_files = existing_repo_files(str(build_root))
+    contract_routes = [
+        (str(e.get("method") or ""), str(e.get("path") or ""))
+        for e in (
+            (design_row.result_data if design_row is not None else None) or {}
+        ).get("endpoint_specs")
+        or []
+        if isinstance(e, dict)
+    ]
     try:
         ensure_manifest_files(
             manifest_files,
@@ -637,6 +648,9 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
             design=design_row.result_data if design_row is not None else None,
             existing_ui=manifest_has_ui(context),
             start_command=runtime.get("start_command"),
+            contract_routes=contract_routes,
+            existing_routes=_routes(existing_files),
+            existing_files=existing_files,
         )
     except BuildManifestError as exc:
         _record_failure(run_id, f"Build rejected: {exc}")
@@ -1692,21 +1706,6 @@ def run_secondary_action(
 
             supporting_material = build_review_context(idea, build_root)
         if action_type == "BUILD_CODE":
-            # Release children build into the app's existing repo. Without
-            # its files the model writes a standalone app and overwrites
-            # every earlier child (and any hand-applied fix). Cap the
-            # snapshot so a large repo cannot crowd out the design.
-            from app.services.build_service import existing_repo_snapshot
-
-            snapshot = existing_repo_snapshot(build_root)
-            if snapshot:
-                supporting_material += "\n\n" + snapshot
-                logger.info(
-                    "build_repo_context_injected",
-                    idea_id=idea_id,
-                    target=build_target.name,
-                    chars=len(snapshot),
-                )
             # The current Design doc is the build contract. Render its typed
             # specs (or legacy strings) into the prompt instead of relying
             # on the generic "Prior Analyses" key list.
@@ -1723,8 +1722,13 @@ def run_secondary_action(
                 .order_by(_Result.executed_at.desc())
                 .first()
             )
-            if design is not None and isinstance(design.result_data, dict):
-                contract = render_design_contract(design.result_data)
+            design_data = (
+                design.result_data
+                if design is not None and isinstance(design.result_data, dict)
+                else None
+            )
+            if design_data is not None:
+                contract = render_design_contract(design_data)
                 if contract:
                     supporting_material += "\n\n### Design contract\n" + contract
                     logger.info(
@@ -1732,6 +1736,19 @@ def run_secondary_action(
                         idea_id=idea_id,
                         chars=len(contract),
                     )
+            # REQ.150: targeted repo context from the design's file_plan,
+            # with the legacy full snapshot as fallback.
+            from app.services.build_service import scoped_repo_context
+
+            snapshot = scoped_repo_context(build_root, design=design_data)
+            if snapshot:
+                supporting_material += "\n\n" + snapshot
+                logger.info(
+                    "build_repo_context_injected",
+                    idea_id=idea_id,
+                    target=build_target.name,
+                    chars=len(snapshot),
+                )
 
         # REQ.140: user comments are requirements, not decoration. They
         # already appear in build_idea_context; an explicit block makes
@@ -2043,16 +2060,33 @@ def run_secondary_action(
                 from app.services.build_manifest_checks import manifest_has_ui
                 from app.services.build_service import existing_repo_files
 
-                repo_ui = (
-                    manifest_has_ui(existing_repo_files(str(build_root)))
+                existing_files = (
+                    existing_repo_files(str(build_root))
                     if build_root is not None
-                    else False
+                    else []
                 )
+                repo_ui = manifest_has_ui(existing_files)
+                # REQ.150: reject incremental previews that drop working
+                # contracted routes.
+                from app.services.build_tests import _routes
+
+                existing_routes = _routes(existing_files)
+                contract_routes = [
+                    (str(e.get("method") or ""), str(e.get("path") or ""))
+                    for e in (
+                        (design.result_data if design is not None else None) or {}
+                    ).get("endpoint_specs")
+                    or []
+                    if isinstance(e, dict)
+                ]
                 ensure_manifest_files(
                     [f.model_dump() for f in draft.files],
                     require_agents_md=True,
                     design=design.result_data if design is not None else None,
                     existing_ui=repo_ui,
+                    contract_routes=contract_routes,
+                    existing_routes=existing_routes,
+                    existing_files=existing_files,
                 )
                 # REQ.142: the Design contract is enforceable, not advisory.
                 from app.services.build_contract import (

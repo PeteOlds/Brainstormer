@@ -122,6 +122,18 @@ def render_design_contract(
                 user_stories=has_stories,
             )
 
+    # REQ.150: file-level slice plan and explicit non-goals bound the coding turn.
+    plan_lines = _slice_plan_lines(result_data)
+    if plan_lines:
+        sections.append("### Slice plan\n" + "\n".join(plan_lines))
+    non_goals = [
+        " ".join(str(item).split())[:160]
+        for item in (result_data.get("non_goals") or [])
+        if isinstance(item, str) and str(item).strip()
+    ][:8]
+    if non_goals:
+        sections.append("### Non-goals\n" + "\n".join(f"- {g}" for g in non_goals))
+
     questions = result_data.get("open_questions")
     if isinstance(questions, list) and questions:
         lines = [f"- {str(q).strip()}" for q in questions if str(q).strip()]
@@ -132,6 +144,26 @@ def render_design_contract(
     if len(text) <= max_chars:
         return text
     return text[: max(0, max_chars - 40)] + "\n\n[...design contract truncated...]"
+
+
+def _slice_plan_lines(result_data: dict | None, limit: int = 15) -> list[str]:
+    """Compact, capped lines for typed ``file_plan`` entries."""
+    if not isinstance(result_data, dict):
+        return []
+    plan = result_data.get("file_plan") or []
+    if not isinstance(plan, list):
+        return []
+    lines: list[str] = []
+    for item in plan[:limit]:
+        if not isinstance(item, dict):
+            continue
+        path = str(item.get("path") or "").strip()
+        if not path:
+            continue
+        action = str(item.get("action") or "modify").strip().lower()
+        purpose = " ".join(str(item.get("purpose") or "").split())[:120]
+        lines.append(f"- {action}: {path}" + (f" — {purpose}" if purpose else ""))
+    return lines
 
 
 def render_compact_contract(
@@ -186,6 +218,18 @@ def render_compact_contract(
             "API contracts: "
             + " ".join(str(result_data["api_contracts"]).split())[:200]
         )
+
+    plan = _slice_plan_lines(result_data, limit=8)
+    if plan:
+        lines.append("Slice plan:")
+        lines.extend(plan)
+    non_goals = [
+        " ".join(str(item).split())[:120]
+        for item in (result_data.get("non_goals") or [])
+        if isinstance(item, str) and str(item).strip()
+    ][:4]
+    if non_goals:
+        lines.append("Non-goals: " + "; ".join(non_goals))
 
     capped = "\n".join(lines[:max_lines])
     if len(capped) > max_chars:
