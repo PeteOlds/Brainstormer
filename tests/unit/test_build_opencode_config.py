@@ -19,9 +19,7 @@ def _full_scaffold():
             "path": "AGENTS.md",
             "content": render_agents_md([{"path": "app.py", "content": "x"}], "IDEA-1"),
         },
-    ] + [
-        {"path": path, "content": content} for path, content in SCAFFOLD_FILES.items()
-    ]
+    ] + [{"path": path, "content": content} for path, content in SCAFFOLD_FILES.items()]
 
 
 def test_scaffold_has_all_required_paths_and_passes_manifest_lint():
@@ -45,9 +43,17 @@ def test_opencode_json_uses_v2_permissions_and_denies_destructives():
     assert {"action": "external_directory", "resource": "*", "effect": "ask"} in rules
     assert {"action": "read", "resource": "*.env", "effect": "deny"} in rules
     assert {"action": "shell", "resource": "rm -rf *", "effect": "deny"} in rules
-    assert {"action": "shell", "resource": "git push --force *", "effect": "deny"} in rules
+    assert {
+        "action": "shell",
+        "resource": "git push --force *",
+        "effect": "deny",
+    } in rules
     assert {"action": "shell", "resource": "drop table *", "effect": "deny"} in rules
-    assert {"action": "shell", "resource": "python -m pytest *", "effect": "allow"} in rules
+    assert {
+        "action": "shell",
+        "resource": "python -m pytest *",
+        "effect": "allow",
+    } in rules
     # Deny rules come last so last-match-wins cannot be bypassed by an allow.
     last_shell = [r for r in rules if r["action"] == "shell"][-1]
     assert last_shell["effect"] == "deny"
@@ -91,9 +97,10 @@ def test_replace_scaffold_overrides_model_authored_files():
     assert len([f for f in out if f["path"] == "opencode.json"]) == 1
     by_path = {f["path"]: f["content"] for f in out}
     assert by_path["opencode.json"] == SCAFFOLD_FILES["opencode.json"]
-    assert by_path[".opencode/agent/reviewer.md"] == SCAFFOLD_FILES[
-        ".opencode/agent/reviewer.md"
-    ]
+    assert (
+        by_path[".opencode/agent/reviewer.md"]
+        == SCAFFOLD_FILES[".opencode/agent/reviewer.md"]
+    )
     assert {f["path"] for f in out} >= set(SCAFFOLD_FILES)
 
 

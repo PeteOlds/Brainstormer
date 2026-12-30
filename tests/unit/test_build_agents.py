@@ -5,7 +5,11 @@ from app.services.build_manifest_checks import check_manifest_files
 
 DESIGN = {
     "screen_specs": [
-        {"name": "Dashboard", "purpose": "Show recent readings", "components": ["chart"]}
+        {
+            "name": "Dashboard",
+            "purpose": "Show recent readings",
+            "components": ["chart"],
+        }
     ],
     "entity_specs": [{"name": "Reading", "fields": ["time", "value"]}],
     "endpoint_specs": [{"method": "GET", "path": "/api/readings"}],

@@ -129,12 +129,16 @@ SCAFFOLD_FILES: dict[str, str] = {
 
 def opencode_scaffold() -> list[dict]:
     """Return the full deterministic scaffold as manifest file dicts."""
-    return [{"path": path, "content": content} for path, content in SCAFFOLD_FILES.items()]
+    return [
+        {"path": path, "content": content} for path, content in SCAFFOLD_FILES.items()
+    ]
 
 
 def replace_scaffold(files: list[dict]) -> list[dict]:
     """Strip any model-authored scaffold and append the server-authored set."""
-    return [f for f in files if f.get("path") not in SCAFFOLD_FILES] + opencode_scaffold()
+    return [
+        f for f in files if f.get("path") not in SCAFFOLD_FILES
+    ] + opencode_scaffold()
 
 
 def _entry_path(item) -> str:
@@ -147,14 +151,10 @@ def scaffold_paths_on_disk(root: str) -> list[str]:
     """Scaffold paths already present in a written build (user edits win)."""
     if not root:
         return []
-    return [
-        path for path in SCAFFOLD_FILES if os.path.isfile(os.path.join(root, path))
-    ]
+    return [path for path in SCAFFOLD_FILES if os.path.isfile(os.path.join(root, path))]
 
 
-def add_missing_scaffold(
-    files: list[dict], existing_paths: Iterable = ()
-) -> list[str]:
+def add_missing_scaffold(files: list[dict], existing_paths: Iterable = ()) -> list[str]:
     """Append scaffold entries only for paths absent from files and disk.
 
     Returns the list of paths added. Existing `.opencode/agent/*.md` files

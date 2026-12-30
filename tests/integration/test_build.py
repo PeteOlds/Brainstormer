@@ -396,7 +396,15 @@ class TestBuildTask:
             assert row.result_data["written"] is False
             assert row.result_data["build_stage"] == 2
             paths = [f["path"] for f in row.result_data["files"]]
-            assert paths == ["src/app.py", "tests/test_app.py", "AGENTS.md"]
+            assert paths == [
+                "src/app.py",
+                "tests/test_app.py",
+                "AGENTS.md",
+                ".gitignore",
+                "opencode.json",
+                ".opencode/agent/reviewer.md",
+                ".opencode/agent/explorer.md",
+            ]
             agents = next(
                 f for f in row.result_data["files"] if f["path"] == "AGENTS.md"
             )

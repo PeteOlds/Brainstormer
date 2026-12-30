@@ -2013,7 +2013,9 @@ def run_secondary_action(
                             content=render_agents_md(
                                 [f.model_dump() for f in app_files],
                                 build_target.name if build_target is not None else None,
-                                design=design.result_data if design is not None else None,
+                                design=(
+                                    design.result_data if design is not None else None
+                                ),
                             ),
                         )
                     ]
