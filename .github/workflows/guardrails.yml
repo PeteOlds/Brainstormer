@@ -63,6 +63,12 @@ jobs:
           JWT_SECRET_KEY: ${{ env.JWT_SECRET_KEY }}
           FERNET_KEY: ${{ env.FERNET_KEY }}
         run: pytest -m ui tests/ui/ --no-cov
+      # Runs after Browser UI tests: building flutter/build/web earlier would
+      # un-skip the Flutter shell Playwright suite in this job.
+      - name: Build web bundle and verify version
+        run: |
+          ./scripts/build_web.sh
+          python scripts/check_web_bundle.py --require
 
   flutter-integration:
     runs-on: ubuntu-latest

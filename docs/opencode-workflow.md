@@ -73,7 +73,7 @@ git tag v0.102.0-stable && git push --tags
 
 ## 5. Release bookkeeping
 
-Every build bumps `VERSION` (patch, minor or major), adds a `docs/ReleaseNotes.md` section, and removes shipped items from `docs/ROADMAP.md`. The roadmap holds outstanding work only; the ID index in it maps shipped abbreviations back to full descriptions.
+Every build bumps `VERSION` (patch, minor or major), adds a `docs/ReleaseNotes.md` section, and removes shipped items from `docs/ROADMAP.md`. The roadmap holds outstanding work only; the ID index in it maps shipped abbreviations back to full descriptions. On deploy, run `./scripts/deploy.sh` (or the steps in `docs/install-config.md`): `flutter/build/` is git-ignored, so rebuilding the Flutter web bundle with `./scripts/build_web.sh` and checking `python scripts/check_web_bundle.py --require` is mandatory before declaring the release live.
 
 ## Notes
 
