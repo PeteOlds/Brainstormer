@@ -80,3 +80,18 @@ Every build bumps `VERSION` (patch, minor or major), adds a `docs/ReleaseNotes.m
 - Ollama runs locally through `app/services/ollama_client.py`; agentic runs use the serial `opencode` queue via `enqueue_generation()`.
 - Actions secret `CI_TEST_PAT` is exposed to tests as `GITHUB_TEST_PAT`; GitHub reserves the `GITHUB_` prefix for secret names.
 - Broker topology, migrations and build roots are documented in the root `AGENTS.md`.
+
+## Generated-app agentic config (REQ.149 / REQ.153)
+
+Every generated build ships its own contract-backed `AGENTS.md`, `.gitignore`,
+V2 `opencode.json` permissions and read-only `.opencode/agent/reviewer.md` +
+`explorer.md`. When you open a built app in OpenCode, use `@explorer` for
+repo discovery and `@reviewer` for an adversarial `git diff` audit before
+accepting changes.
+
+With `OPENCODE_WORKSPACE_DIR` set to the repo workspace and a local
+(non-attached) OpenCode run, `BUILD_CODE` executes inside an isolated
+`git worktree` of the target build repo using those agents and harvests the
+changed files back into the preview manifest. Attached runs fall back to
+the single-shot JSON path until shared-workspace auth (RM-004) is confirmed;
+set `OPENCODE_WORKTREE_ATTACH=1` only after verifying that setup.

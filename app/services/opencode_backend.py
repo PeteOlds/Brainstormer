@@ -413,6 +413,9 @@ def opencode_generate(
     json_mode: bool = True,
     workspace: str = "sandbox",
     endpoint: str | None = None,
+    action_type: str | None = None,
+    build_root: str | None = None,
+    config: Any = None,
 ) -> GenerationResult:
     """Run one OpenCode generation and return the parsed result."""
     binary = _binary()
@@ -431,6 +434,39 @@ def opencode_generate(
         timeout = float(_config("OPENCODE_TIMEOUT", 1500) or 1500)
 
     attach_url = _attach_url(endpoint)
+
+    # REQ.153: BUILD_CODE in repo workspace mode runs in an isolated git
+    # worktree with @explorer/@reviewer and harvests changed files. Any
+    # unmet precondition falls back to the single-shot JSON path.
+    if action_type == "BUILD_CODE" and build_root:
+        from app.services.opencode_worktree import (
+            WorktreeUnavailable,
+            opencode_worktree_generate,
+            worktree_enabled,
+        )
+
+        if worktree_enabled(config, attach_url, workspace):
+            try:
+                return opencode_worktree_generate(
+                    model,
+                    prompt_text,
+                    system=system,
+                    options=options,
+                    timeout=timeout,
+                    build_root=build_root,
+                    config=config,
+                    endpoint=endpoint,
+                )
+            except WorktreeUnavailable as exc:
+                logger.warning(
+                    "opencode_worktree_fallback", reason=str(exc)[:200], model=model
+                )
+        else:
+            logger.info(
+                "opencode_worktree_fallback",
+                reason="repo workspace with verified local/attach conditions required",
+                attached=bool(attach_url),
+            )
 
     # Tolerate a stored display name ("Beam Free") instead of the model
     # id ("opencode/beam-free"): resolve against the server catalog so a

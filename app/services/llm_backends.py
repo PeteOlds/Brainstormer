@@ -608,6 +608,8 @@ def generate_for_prompt(
     user_id: Any = None,
     json_mode: bool = True,
     run_id: Any = None,
+    action_type: str | None = None,
+    build_root: str | None = None,
 ) -> GenerationResult:
     """Generate text for a prompt config, recording spend.
 
@@ -751,6 +753,9 @@ def generate_for_prompt(
             json_mode=json_mode,
             workspace=(config.opencode_workspace if config else "sandbox") or "sandbox",
             endpoint=(config.endpoint if config else None),
+            action_type=action_type,
+            build_root=build_root,
+            config=config,
         )
     else:
         result = _litellm_generate(

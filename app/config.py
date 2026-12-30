@@ -52,6 +52,11 @@ class Config:
     # has no endpoint): `opencode run --attach <url>`. Server basic-auth, if
     # any, comes from OPENCODE_SERVER_USERNAME/OPENCODE_SERVER_PASSWORD.
     OPENCODE_SERVER_URL = get_env("OPENCODE_SERVER_URL", "")
+    # REQ.153: native worktree execution for BUILD_CODE when workspace=repo
+    # and the run is local. Attached runs need an explicitly confirmed shared
+    # workspace (RM-004) before opting in via OPENCODE_WORKTREE_ATTACH=1.
+    OPENCODE_WORKTREE_ENABLED = get_env("OPENCODE_WORKTREE_ENABLED", "1") == "1"
+    OPENCODE_WORKTREE_ATTACH = get_env("OPENCODE_WORKTREE_ATTACH", "0") == "1"
     # Attached runs start from /tmp because the installed CLI (v2.0.x) has
     # no server-directory flag. These two settings are kept for config
     # compatibility but are no longer required; local (non-attached)
