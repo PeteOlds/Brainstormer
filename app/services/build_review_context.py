@@ -76,6 +76,44 @@ def _manifest_lines(data):
     return lines
 
 
+def _proof_lines(idea: Any, build: Any) -> list[str]:
+    """REQ.152: cite real verification and test evidence, never guesses."""
+    from app.models.idea_test import IdeaTest, TestRun, TestStatus
+
+    data = build.result_data if isinstance(build.result_data, dict) else {}
+    verification = data.get("verification") or {}
+    lines: list[str] = []
+    if verification:
+        lines.append("Verification: " + str(verification.get("state") or "unknown"))
+        message = str(verification.get("message") or "").strip()
+        if message:
+            lines.append("Verification detail: " + message[:400])
+        tail = str(verification.get("log_tail") or "").strip()
+        if tail:
+            lines.append("Verification log tail: " + tail[-500:])
+    run = (
+        TestRun.query.filter_by(idea_id=idea.id, triggered_by="auto-verify")
+        .order_by(TestRun.started_at.desc())
+        .first()
+    )
+    if run is not None:
+        status = run.status.value if hasattr(run.status, "value") else str(run.status)
+        lines.append(f"Auto test run: {status} — {str(run.message or '')[:300]}")
+        rows = IdeaTest.query.filter_by(idea_id=idea.id, source="build").all()
+        counts = {
+            state.value: sum(1 for r in rows if r.status == state)
+            for state in (TestStatus.PASSED, TestStatus.FAILED, TestStatus.SKIPPED)
+        }
+        lines.append(
+            "Check counts: "
+            + ", ".join(f"{key}: {value}" for key, value in counts.items())
+        )
+        failed = [r.name for r in rows if r.status == TestStatus.FAILED][:5]
+        if failed:
+            lines.append("Failed checks: " + "; ".join(failed))
+    return lines
+
+
 def build_review_context(
     idea: Any, build_root: str | None = None, max_chars: int = DEFAULT_MAX_CHARS
 ) -> str:
@@ -94,6 +132,10 @@ def build_review_context(
     manifest = _manifest_lines(build.result_data)
     if manifest:
         sections.append("### Written build\n" + "\n".join(manifest))
+
+    proof = _proof_lines(idea, build)
+    if proof:
+        sections.append("### Verification and test evidence\n" + "\n".join(proof))
 
     release_lines = _release_lines(idea)
     if release_lines:

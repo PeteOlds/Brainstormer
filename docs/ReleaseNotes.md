@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.137.0 — 2026-12-30
+
+### Features
+
+- **REQ.152 — Local Git checkpoints and observable proof gates.**
+  - **What changed:** New `app/services/build_git.py` initialises a local-only git repo in `build_root` (no remote), commits each confirmed write as `feat(<target>): build vN`, tags healthy verification as `verified-vN`, and restores the last verified tree on rollback (keeping `.git` and ignored paths such as `.venv/`). `app/services/release_pipeline.py` adds `verifying` and `testing` sub-states and polls across release ticks for `verification.state == "healthy"` plus a completed post-write `triggered_by="auto-verify"` `TestRun` with zero failed checks (contract checks included); a failed child records a plain reason, rolls back to its last verified checkpoint and does not block other children. `build_review_context()` now attaches verification state, log tail and test-run counts/evidence, and the Build tab gains a `Restore verified-vN` button with a confirmation dialog warning that unverified edits will be discarded.
+  - **Why:** Without local history a release could not be diffed or rolled back on disk, and `_process_test()` marked the test phase done immediately after seeding checks — so a release could be declared shipped while its generated app failed to boot or failed smoke tests.
+  - **What you now see:** Build write reports show the local checkpoint SHA; healthy verification records `last_verified`; a failed release child shows a plain reason in Per-idea progress and rolls back to the last verified tree; failed verification on the Build tab offers a Restore button; BUILD_REVIEW cites real verification and test evidence.
+  - **Migration/configuration:** Requires `git` on the worker image (added in v0.135.2 / BUG.189) and an existing `OPENCODE_BUILD_ROOTS` directory. No schema migration. Existing written apps gain a local repo on their next confirmed write or verification; if git is absent, checkpointing degrades to a recorded warning instead of failing the build.
+  - **Verification:** New unit tests `tests/unit/test_build_git.py` and `tests/unit/test_release_proof_gate.py`, updated release pipeline orchestration tests, `flutter analyze` and `flutter test` (120 passed); full `pytest` suite, `black`, `isort`, `check_types.py` and guardrail scripts pass.
+
 ## v0.136.0 — 2026-12-30
 
 ### Features

@@ -2715,6 +2715,52 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     }
   }
 
+  Future<void> _rollbackBuild(
+    BuildContext ctx,
+    String ideaId,
+    String tag,
+  ) async {
+    final messenger = ScaffoldMessenger.of(ctx);
+    final ok = await showDialog<bool>(
+      context: ctx,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Restore last verified build?'),
+        content: Text(
+          'This restores $tag and discards unverified edits made in the '
+          'build repo since then. Ignored files such as .venv/ are kept. '
+          'Continue?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('confirm_build_rollback'),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Restore'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final data = await ref
+          .read(ideasRepositoryProvider)
+          .rollbackBuild(ideaId);
+      if (ctx.mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(data['message']?.toString() ?? 'Restored.')),
+        );
+        setState(() {});
+      }
+    } catch (e) {
+      if (ctx.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('Rollback failed: $e')));
+      }
+    }
+  }
+
   Widget _verificationSection(BuildContext context, String ideaId) {
     return FutureBuilder<Map<String, dynamic>>(
       future: ref.read(ideasRepositoryProvider).buildVerification(ideaId),
@@ -2824,6 +2870,17 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                         if (ctx.mounted) setState(() {});
                       },
                     ),
+                    if (data['last_verified'] != null)
+                      TextButton.icon(
+                        key: const Key('rollback_build'),
+                        icon: const Icon(Icons.restore, size: 16),
+                        label: Text('Restore ${data['last_verified']}'),
+                        onPressed: () => _rollbackBuild(
+                          ctx,
+                          ideaId,
+                          data['last_verified'].toString(),
+                        ),
+                      ),
                   ],
                 ),
               ),

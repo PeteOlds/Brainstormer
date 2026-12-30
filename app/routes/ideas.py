@@ -992,7 +992,73 @@ def build_verification(user, idea_id):
     app_row = ManagedApp.query.filter_by(idea_id=idea.id).first()
     payload["app_id"] = str(app_row.id) if app_row is not None else None
     payload["open_url"] = app_row.open_url if app_row is not None else None
+    try:
+        from app.services.build_git import verified_versions
+        from app.services.build_service import resolve_target
+        from app.services.build_targets import resolve_build_target
+
+        target, _reason = resolve_build_target(
+            idea, explicit_id=row.target_id, allow_create=False
+        )
+        if target is not None:
+            versions = verified_versions(resolve_target(target))
+            payload["last_verified"] = f"verified-v{versions[0]}" if versions else None
+    except Exception:
+        payload["last_verified"] = None
     return api_ok(payload)
+
+
+@bp.route("/ideas/<uuid:idea_id>/build-rollback", methods=["POST"])
+@token_required
+def rollback_build(user, idea_id):
+    """Restore the last verified local git checkpoint for this build repo."""
+    from app.models import SecondaryActionResult
+    from app.services.build_git import rollback_to_verified, verified_versions
+    from app.services.build_service import BuildError, resolve_target
+    from app.services.build_targets import resolve_build_target
+    from app.utils.decorators import _membership_allows_admin
+
+    if not _membership_allows_admin(user):
+        return api_error("Admin access required.", status_code=403)
+    idea = Idea.query.get_or_404(idea_id)
+    denied = check_access(idea)
+    if denied is not None:
+        return denied
+    row = SecondaryActionResult.query.filter_by(
+        idea_id=idea.id, action_type="BUILD_CODE", is_current=True
+    ).first()
+    if row is None or not (row.result_data or {}).get("written"):
+        return api_error("No written build to roll back.", status_code=404)
+    target, reason = resolve_build_target(
+        idea, explicit_id=row.target_id, allow_create=False
+    )
+    if target is None:
+        return api_error(reason or "Build repo not found.", status_code=404)
+    try:
+        build_root = resolve_target(target)
+    except BuildError as exc:
+        return api_error(str(exc), status_code=400)
+    versions = verified_versions(build_root)
+    if not versions:
+        return api_error(
+            "No verified checkpoint yet — verify a healthy build first.",
+            status_code=400,
+        )
+    tag = f"verified-v{versions[0]}"
+    if not rollback_to_verified(build_root):
+        return api_error(
+            "Rollback failed — check that git is available on the worker.",
+            status_code=500,
+        )
+    return api_ok(
+        {
+            "message": (
+                f"Restored {tag}. Unverified edits made after that checkpoint "
+                "were discarded."
+            ),
+            "tag": tag,
+        }
+    )
 
 
 @bp.route("/ideas/similar", methods=["POST"])

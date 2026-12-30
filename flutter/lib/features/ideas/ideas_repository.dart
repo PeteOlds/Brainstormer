@@ -178,6 +178,12 @@ class IdeasRepository {
     await api.post('/api/v1/ideas/$id/build-verification/fix');
   }
 
+  /// REQ.152: restore the last verified local git checkpoint.
+  Future<Map<String, dynamic>> rollbackBuild(String id) async {
+    final data = await api.post('/api/v1/ideas/$id/build-rollback');
+    return Map<String, dynamic>.from(data as Map<String, dynamic>);
+  }
+
   Future<Map<String, dynamic>> buildVerification(String id) async {
     final data = await api.get('/api/v1/ideas/$id/build-verification');
     return Map<String, dynamic>.from(data as Map<String, dynamic>);
