@@ -92,6 +92,8 @@ class FakeOllama:
 
     base_url = "fake://ollama"
     build_prompts = []
+    audit_verdict = "pass"
+    audit_calls = 0
 
     def __init__(self, *args, **kwargs):
         pass
@@ -105,7 +107,20 @@ class FakeOllama:
     def generate_sync(
         self, model, prompt, system=None, format=None, options=None, keep_alive=None
     ):
-        if "Act as an expert technical product manager" in prompt:
+        if "Act as a strict, read-only adversarial code reviewer" in prompt:
+            FakeOllama.audit_calls += 1
+            payload = {
+                "verdict": FakeOllama.audit_verdict,
+                "regressions": (
+                    ["GET /api/items removed from the preview"]
+                    if FakeOllama.audit_verdict == "block"
+                    else []
+                ),
+                "hazards": [],
+                "test_gaps": [],
+                "summary": "Automated diff audit.",
+            }
+        elif "Act as an expert technical product manager" in prompt:
             payload = PRD
         elif "Design Document a developer can implement" in prompt:
             payload = DESIGN
@@ -514,6 +529,32 @@ def test_pipeline_routes_start_and_stop(admin_client, app, tmp_path):
     with app.app_context():
         release = db.session.get(Release, uuid.UUID(rid))
         assert release.pipeline_status == "stopping"
+
+
+def test_audit_block_regenerates_once_then_fails_release(
+    celery_app, tmp_path, monkeypatch, healthy_proof
+):
+    """REQ.151: a blocked diff gets one regeneration, then fails honestly."""
+    monkeypatch.setattr("app.tasks.ollama_tasks.OllamaClient", FakeOllama)
+    celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+    _, _, rid, kid_ids = _seed(celery_app, tmp_path)
+    FakeOllama.audit_verdict = "block"
+    FakeOllama.audit_calls = 0
+    FakeOllama.build_prompts = []
+    try:
+        with celery_app.app_context():
+            release = db.session.get(Release, uuid.UUID(rid))
+            assert start_release_pipeline(release, None)[0]
+            assert _run_until_done(rid)
+            release = db.session.get(Release, uuid.UUID(rid))
+            assert release.pipeline_status == "failed"
+            assert "<BUILD_AUDIT>" in (release.pipeline_error or "")
+            assert "GET /api/items removed" in (release.pipeline_error or "")
+            assert FakeOllama.audit_calls == 2  # initial + one regenerated preview
+            # No unapproved preview is written to disk.
+            assert not list(tmp_path.glob("src/app.py"))
+    finally:
+        FakeOllama.audit_verdict = "pass"
 
 
 def test_pipeline_rejects_empty_release(admin_client, app, tmp_path):

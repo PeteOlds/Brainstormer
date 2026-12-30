@@ -153,6 +153,10 @@ def _enqueue_action(idea, action_type, extra=None, triggered_by="manual"):
                 f"{reason or 'Add one in Admin → AI Settings.'}",
             )
         extra["target_id"] = str(target.id)
+        # REQ.151: preview generations get an adversarial diff audit on the
+        # analysis role before the user can confirm a write.
+        if not extra.get("confirm_build"):
+            extra.setdefault("auto_audit", True)
 
     # REQ.134: resolve capability role/provider/model/queue up front so the
     # run lands on the right queue and the run row records the real model.

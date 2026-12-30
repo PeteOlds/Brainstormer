@@ -115,6 +115,33 @@ runs fine inside one transaction — no psql workaround needed. It maps
 V1 values per the V2 lifecycle design, promoting SCOPE ideas with a current
 Brief document to MAP.
 
+### Next deploy: `BUILD_AUDIT` (v0.139.0, REQ.151)
+
+The live database is at `req134roles01` / `zg9h8i7j6k5l` and does not yet
+have `BUILD_AUDIT` in the Postgres `actiontype` enum. After a verified
+pre-upgrade backup, run in autocommit (`psql`) before starting workers:
+
+```bash
+docker exec brainstormer-postgres psql -U app -d brainstormer \
+  -c "ALTER TYPE actiontype ADD VALUE IF NOT EXISTS 'BUILD_AUDIT';"
+docker exec brainstormer-web flask db stamp req151enum01
+docker exec brainstormer-web flask db heads   # expect: req151enum01 (head)
+```
+
+Then restart web and workers so the new `ActionType.BUILD_AUDIT` member is
+loaded, and confirm the enum value is usable:
+
+```bash
+docker exec brainstormer-postgres psql -U app -d brainstormer \
+  -tAc "SELECT unnest(enum_range(NULL::actiontype)) WHERE unnest = 'BUILD_AUDIT';"
+```
+
+`migrations/versions/req151enum01_build_audit.py` records the same `ADD VALUE`
+for fresh databases and newer Postgres that allow it inside a transaction.
+Do not skip this step: SQLite tests mask the enum gap, and storing a
+`BUILD_AUDIT` result without the Postgres value fails with
+`invalid input value for enum actiontype`.
+
 ## Backups (Phase 0)
 
 Take a backup before every upgrade (golden rule). Encrypted blobs travel

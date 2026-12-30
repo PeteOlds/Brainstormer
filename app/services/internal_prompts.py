@@ -45,6 +45,7 @@ PROMPT_CATALOGUE: dict[str, tuple[str, str]] = {
     "hypothesis_test": ("hypothesis_test", "Hypothesis test"),
     "gtm_strategy": ("gtm_strategy", "GTM strategy"),
     "build_code": ("build_code", "Build code"),
+    "build_audit": ("build_audit", "Build audit"),
     "build_review": ("build_review", "Build review"),
     "pre_mortem": ("pre_mortem", "Pre-Mortem analysis"),
     "inversion": ("inversion", "Inversion audit"),

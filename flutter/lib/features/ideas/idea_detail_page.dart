@@ -1317,6 +1317,13 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                     'Target: ${selected.output?['target_name'] ?? 'unknown'} · nothing written yet',
                     style: const TextStyle(fontSize: 12),
                   ),
+                  if (selected.output?['audit_findings'] is Map)
+                    _auditFindingsCard(
+                      Map<String, dynamic>.from(
+                        selected.output!['audit_findings'] as Map,
+                      ),
+                      blocked: selected.output?['audit_blocked'] == true,
+                    ),
                   ...buildPreview.map(
                     (f) => Text(
                       '${f['path']} (${(f['content'] as String?)?.length ?? 0} chars)',
@@ -1337,9 +1344,14 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 // BUG.124: a broken/unwritable preview must say why instead
                 // of leaving a button that silently does nothing.
                 final files = selected.output?['files'];
-                final valid = files is List && files.isNotEmpty;
+                final findings = selected.output?['audit_findings'];
+                final blocked = selected.output?['audit_blocked'] == true ||
+                    (findings is Map && findings['verdict'] == 'block');
+                final valid = files is List && files.isNotEmpty && !blocked;
                 final reason = !valid
-                    ? 'No preview files to write — run Build first.'
+                    ? (blocked
+                        ? 'Blocked by audit — rebuild to fix the findings.'
+                        : 'No preview files to write — run Build first.')
                     : 'Write files';
                 return Tooltip(
                   message: valid ? '' : reason,
@@ -2713,6 +2725,56 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         messenger.showSnackBar(SnackBar(content: Text('Fix failed: $e')));
       }
     }
+  }
+
+  Widget _auditFindingsCard(
+    Map<String, dynamic> findings, {
+    required bool blocked,
+  }) {
+    final verdict = findings['verdict']?.toString() ?? 'warn';
+    final color = blocked || verdict == 'block'
+        ? Colors.red.shade50
+        : verdict == 'warn'
+            ? Colors.orange.shade50
+            : Colors.green.shade50;
+    final items = <String>[
+      for (final key in const ['regressions', 'hazards', 'test_gaps'])
+        if (findings[key] is List)
+          for (final entry in findings[key] as List) '$key: $entry',
+    ];
+    return Container(
+      key: const Key('build_audit_findings'),
+      margin: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Diff audit: ${verdict.toUpperCase()}'
+            '${findings['audited_model'] != null ? ' · ${findings['audited_model']}' : ''}',
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+          ),
+          if (findings['summary'] != null &&
+              findings['summary'].toString().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                findings['summary'].toString(),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          for (final item in items.take(12))
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text('• $item', style: const TextStyle(fontSize: 11)),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _rollbackBuild(

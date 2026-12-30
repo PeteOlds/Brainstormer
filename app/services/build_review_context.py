@@ -111,7 +111,86 @@ def _proof_lines(idea: Any, build: Any) -> list[str]:
         failed = [r.name for r in rows if r.status == TestStatus.FAILED][:5]
         if failed:
             lines.append("Failed checks: " + "; ".join(failed))
+            for row in rows:
+                if row.status == TestStatus.FAILED and row.last_run_output:
+                    lines.append(
+                        f"Evidence ({row.name}): "
+                        + " ".join(str(row.last_run_output).split())[:300]
+                    )
+                    break
+        if run.output:
+            lines.append(
+                "Test output tail: " + " ".join(str(run.output).split())[-400:]
+            )
     return lines
+
+
+def manifest_diff_context(
+    build_root: str | None,
+    manifest_files: list[dict] | None,
+    max_lines: int = 200,
+    max_chars: int = 6000,
+) -> str:
+    """Bounded unified diff between a built repo and a candidate manifest.
+
+    New files are labelled rather than diffed against an empty file so a small
+    reviewer model sees their full (capped) content as additions.
+    """
+    import difflib
+
+    from app.services.build_service import existing_repo_files
+
+    existing = (
+        {
+            str(entry.get("path") or ""): str(entry.get("content") or "")
+            for entry in existing_repo_files(str(build_root))
+            if isinstance(entry, dict)
+        }
+        if build_root
+        else {}
+    )
+    candidate = {
+        str(entry.get("path") or ""): str(entry.get("content") or "")
+        for entry in (manifest_files or [])
+        if isinstance(entry, dict) and str(entry.get("path") or "").strip()
+    }
+    if not candidate:
+        return ""
+    chunks = []
+    used = 0
+    for path in sorted(candidate):
+        if used >= max_chars:
+            chunks.append("[...diff truncated by char budget...]")
+            break
+        new_text = candidate[path]
+        if path not in existing:
+            lines = [f"--- /dev/null", f"+++ b/{path} (NEW FILE)"]
+            lines += [f"+{line}" for line in new_text.splitlines()]
+        else:
+            lines = list(
+                difflib.unified_diff(
+                    existing[path].splitlines(),
+                    new_text.splitlines(),
+                    fromfile=f"a/{path}",
+                    tofile=f"b/{path}",
+                    lineterm="",
+                )
+            )
+            if not lines:
+                continue
+        clipped = lines[:max_lines]
+        if len(lines) > max_lines:
+            clipped.append("[...file diff truncated...]")
+        block = "\n".join(clipped)
+        if used + len(block) > max_chars:
+            block = block[: max(0, max_chars - used)].rstrip()
+            chunks.append(block + "\n[...diff truncated by char budget...]")
+            break
+        chunks.append(block)
+        used += len(block) + 2
+    if not chunks:
+        return "### DIFF (no changes)\n"
+    return "### DIFF (unified, bounded)\n" + "\n\n".join(chunks)
 
 
 def build_review_context(
