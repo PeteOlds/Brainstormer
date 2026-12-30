@@ -15,7 +15,7 @@ logger = structlog.get_logger()
 DEFAULT_MAX_CHARS = 6000
 
 
-def _lines(items: Any, key: str) -> list[str]:
+def _lines(items: Any, key: str) -> list[dict]:
     if not isinstance(items, list):
         return []
     return [

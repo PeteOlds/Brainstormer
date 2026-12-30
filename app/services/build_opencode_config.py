@@ -141,7 +141,7 @@ def replace_scaffold(files: list[dict]) -> list[dict]:
     ] + opencode_scaffold()
 
 
-def _entry_path(item) -> str:
+def _entry_path(item: object) -> str:
     if isinstance(item, dict):
         return str(item.get("path") or "").strip()
     return str(item or "").strip()
