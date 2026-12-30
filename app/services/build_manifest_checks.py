@@ -397,7 +397,18 @@ def check_manifest_files(
             continue
         lines = content.splitlines()
         suffix = "." + path.rsplit(".", 1)[-1].lower() if "." in path else ""
-        if suffix not in LONG_FILE_EXTENSIONS and len(lines) > MAX_LINES:
+        # REQ.149: generated OpenCode config/subagents and .gitignore are
+        # deterministic scaffold, not model source; path-safety checks above
+        # still apply.
+        scaffold = path.startswith(".opencode/") or path in (
+            "opencode.json",
+            ".gitignore",
+        )
+        if (
+            suffix not in LONG_FILE_EXTENSIONS
+            and not scaffold
+            and len(lines) > MAX_LINES
+        ):
             problems.append(f"{path} has {len(lines)} lines (max {MAX_LINES})")
         stub_lines = placeholder_offending_lines([entry], limit=1)
         if stub_lines:

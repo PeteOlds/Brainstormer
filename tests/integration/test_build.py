@@ -2228,6 +2228,92 @@ class TestInjectRootRoute:
                     stop_managed_app.run(str(app_row.id))
 
 
+class TestAgenticScaffoldOnWrite:
+    def test_confirm_write_adds_scaffold_and_keeps_custom_agent_files(
+        self, celery_app, tmp_path
+    ):
+        """REQ.149: preview/write ship contract-backed guardrails without
+        overwriting a user's existing agent instructions."""
+        from app.models import ManagedApp, SecondaryActionResult
+        from app.tasks.ollama_tasks import _write_confirmed_build
+        from app.tasks.supervision_tasks import stop_managed_app
+
+        celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
+        with celery_app.app_context():
+            inst = make_instance(120, "AS")
+            idea = seed_idea(db, inst.id, email="as@t.test")
+            design = SecondaryActionResult(
+                idea_id=idea.id,
+                action_type="DESIGN_DOC",
+                model_used="llama3:8b",
+                provider_used="ollama",
+                result_data={
+                    "api_only": True,
+                    "screen_specs": [{"name": "Home", "purpose": "List readings"}],
+                    "entity_specs": [{"name": "Reading", "fields": ["time", "value"]}],
+                    "endpoint_specs": [{"method": "GET", "path": "/api/readings"}],
+                },
+                version=1,
+                is_current=True,
+                instance_id=idea.instance_id,
+            )
+            db.session.add(design)
+            target = seed_target(inst.id, path=str(tmp_path))
+            custom = tmp_path / ".opencode" / "agent" / "reviewer.md"
+            custom.parent.mkdir(parents=True)
+            custom.write_text("# Team review rules\n")
+            manifest = {
+                "summary": "Implement a minimal Flask app with a single route.",
+                "files": [
+                    {
+                        "path": "app.py",
+                        "content": "from flask import Flask\napp = Flask(__name__)\n",
+                    }
+                ],
+            }
+            row = SecondaryActionResult(
+                idea_id=idea.id,
+                action_type="BUILD_CODE",
+                model_used="m",
+                provider_used="p",
+                result_data={**manifest, "written": False, "target_id": str(target.id)},
+                version=1,
+                is_current=True,
+                target_id=str(target.id),
+                target_name=target.name,
+                instance_id=idea.instance_id,
+            )
+            db.session.add(row)
+            db.session.commit()
+
+            _write_confirmed_build(idea, target, str(tmp_path), None)
+            for rel in (
+                "AGENTS.md",
+                ".gitignore",
+                "opencode.json",
+                ".opencode/agent/reviewer.md",
+                ".opencode/agent/explorer.md",
+            ):
+                assert (tmp_path / rel).is_file(), rel
+            assert custom.read_text() == "# Team review rules\n"
+            agents = (tmp_path / "AGENTS.md").read_text()
+            assert "Authoritative contract" in agents
+            assert "Home: List readings" in agents
+            assert "- GET /api/readings" in agents
+            assert "Invariants" in agents
+            assert "SQLALCHEMY_DATABASE_URI" in agents
+            from app.services.build_opencode_config import SCAFFOLD_FILES
+
+            assert (tmp_path / "opencode.json").read_text() == SCAFFOLD_FILES[
+                "opencode.json"
+            ]
+
+            for app_row in ManagedApp.query.all():
+                spec = app_row.spec or {}
+                if str(spec.get("workdir") or "").startswith(str(tmp_path)):
+                    stop_managed_app.run(str(app_row.id))
+
+
 class TestPortRewriteOnConfirm:
     def test_rewrites_hardcoded_port(self, celery_app, tmp_path, monkeypatch):
         celery_app.config["OPENCODE_BUILD_ROOTS"] = str(tmp_path)
