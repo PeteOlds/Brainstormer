@@ -516,6 +516,33 @@ def scoped_repo_context(
     return "\n\n".join(sections)
 
 
+def repo_map_context(build_root: str, max_chars: int = 4000) -> str:
+    """Compact read-only map of an existing build repo, for DESIGN_DOC.
+
+    Shows layout, route decorators and top-level symbols so a child idea can
+    plan against the repo it will actually write into, without flooding the
+    design prompt with full file contents.
+    """
+    base = (build_root or "").strip()
+    if not base or not os.path.isdir(base):
+        return ""
+    lines = []
+    for rel, full in _repo_text_candidates(base):
+        try:
+            with open(full, "r", encoding="utf-8", errors="replace") as fh:
+                text = fh.read(SNAPSHOT_MAX_FILE_CHARS)
+        except OSError:
+            continue
+        symbols = [
+            " ".join(line.split())[:140] for line in _MAP_SYMBOL_RE.findall(text)
+        ][:8]
+        lines.append("- " + rel + (": " + " | ".join(symbols) if symbols else ""))
+    text = "\n".join(lines)
+    if len(text) > max_chars:
+        text = text[:max_chars].rstrip() + "\n… (repo map truncated)"
+    return text
+
+
 def existing_repo_files(
     root: str,
     max_files: int = SNAPSHOT_MAX_FILES,

@@ -1756,6 +1756,29 @@ def run_secondary_action(
         supporting_material = build_idea_context(
             idea, max_chars=context_chars_for(route.role)
         )
+        if action_type == "DESIGN_DOC":
+            # Child ideas write into an existing repo. Without its layout and
+            # working routes at design time, the Design plans a conflicting
+            # file_plan / endpoint_specs that BUILD_CODE cannot satisfy.
+            from app.services.build_service import repo_map_context, resolve_target
+            from app.services.build_targets import resolve_build_target
+
+            target, _reason = resolve_build_target(idea, allow_create=False)
+            if target is not None:
+                try:
+                    repo_map = repo_map_context(resolve_target(target))
+                    if repo_map:
+                        supporting_material += (
+                            "\n\n### EXISTING REPO (read-only context — match its "
+                            "layout and keep its working routes intact)\n" + repo_map
+                        )
+                        logger.info(
+                            "design_repo_map_injected",
+                            idea_id=idea_id,
+                            chars=len(repo_map),
+                        )
+                except Exception:
+                    logger.warning("design_repo_map_failed", idea_id=idea_id)
         if action_type == "BUILD_REVIEW":
             from app.services.build_review_context import build_review_context
 
@@ -2047,8 +2070,16 @@ def run_secondary_action(
                 from app.services.build_dependencies import (
                     add_missing_import_packages,
                 )
+                from app.services.build_service import existing_repo_files
 
-                for package in add_missing_import_packages(draft.files):
+                repo_files = (
+                    existing_repo_files(str(build_root))
+                    if build_root is not None
+                    else []
+                )
+                for package in add_missing_import_packages(
+                    draft.files, existing_files=repo_files
+                ):
                     warnings.append(
                         f"Added missing dependency {package} "
                         "(imported but not in requirements)."
@@ -2128,17 +2159,20 @@ def run_secondary_action(
                 from app.services.build_manifest_checks import manifest_has_ui
                 from app.services.build_service import existing_repo_files
 
-                existing_files = (
-                    existing_repo_files(str(build_root))
-                    if build_root is not None
-                    else []
-                )
+                existing_files = repo_files
                 repo_ui = manifest_has_ui(existing_files)
                 # REQ.150: reject incremental previews that drop working
                 # contracted routes.
                 from app.services.build_tests import _routes
 
                 existing_routes = _routes(existing_files)
+                existing_modules = {
+                    str(f.get("path") or "").rsplit("/", 1)[-1][:-3]
+                    for f in existing_files
+                    if isinstance(f, dict)
+                    and str(f.get("path") or "").endswith(".py")
+                    and not str(f.get("path") or "").endswith("__init__.py")
+                }
                 contract_routes = [
                     (str(e.get("method") or ""), str(e.get("path") or ""))
                     for e in (
@@ -2150,6 +2184,7 @@ def run_secondary_action(
                 ensure_manifest_files(
                     [f.model_dump() for f in draft.files],
                     require_agents_md=True,
+                    existing_modules=existing_modules,
                     design=design.result_data if design is not None else None,
                     existing_ui=repo_ui,
                     contract_routes=contract_routes,
