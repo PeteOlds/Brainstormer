@@ -472,6 +472,25 @@ def test_opencode_preflight_accepts_prefixed_model_for_bare_catalog_ids(monkeypa
     assert "opencode/deepseek-v4.1-flash-free" in err
 
 
+def test_opencode_preflight_does_not_double_prefix_suggestions(monkeypatch):
+    monkeypatch.setattr(ob.shutil, "which", lambda binary: "/usr/bin/opencode")
+    monkeypatch.setattr(ob, "_attach_url", lambda endpoint=None: "http://server")
+    monkeypatch.setattr(
+        ob,
+        "list_server_models",
+        lambda url, provider="opencode": [
+            {
+                "id": "opencode/deepseek-v4.1-flash-free",
+                "name": "DeepSeek V4.1 Flash Free",
+            }
+        ],
+    )
+    assert ob.opencode_preflight("opencode/deepseek-v4.1-flash-free") is None
+    err = ob.opencode_preflight("opencode/deepseek-v4.1-flash-1214-free")
+    assert err and "opencode/opencode/" not in err
+    assert "opencode/deepseek-v4.1-flash-free" in err
+
+
 def test_opencode_preflight_empty_catalog_never_blocks(monkeypatch):
     monkeypatch.setattr(ob.shutil, "which", lambda binary: "/usr/bin/opencode")
     monkeypatch.setattr(ob, "_attach_url", lambda endpoint=None: "http://server")
