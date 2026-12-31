@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.140.2 — 2026-12-31
+
+### Bug fixes
+
+- **OpenCode model failures now show a plain reason before a run starts (IDEA-9328).**
+  - **What changed:** Root cause — `opencode_preflight()` was called without the instance's OpenCode `endpoint`, so the catalog check was skipped for attached servers; `_error_from_event()` only read `error.data.message`, ignoring the CLI's top-level `error.message`, so `provider.no-route` / `"Model unavailable: ..."` was flattened to `"OpenCode error"`; and catalog comparison did not accept `opencode/<id>` for bare catalog ids. Preflight now passes the instance `InstanceAIConfig.endpoint`, accepts both bare and `opencode/`-prefixed catalog ids, suggests available `opencode/<id>` models, and treats `provider.no-route` as non-retryable; `_error_from_event()` surfaces the CLI's actual message and kind.
+  - **Why:** A non-technical user selecting a stale/unavailable free model (`opencode/deepseek-v4.1-flash-1214-free`) got an opaque `ProviderError: OpenCode error` after a 6-second failed run, with no indication that the model was unavailable or which models are valid.
+  - **What you now see:** Invalid OpenCode models fail fast with `Model '...' is not available on the OpenCode server (available: opencode/deepseek-v4.1-flash-free, ...). Choose another model.`; any runtime OpenCode CLI error shows its real message and error type instead of a generic string, and does not auto-retry model-routing failures.
+  - **Migration/configuration:** None.
+  - **Verification:** Updated `tests/unit/test_opencode_backend.py` covering NDJSON error parsing and catalog id prefixes; full `pytest` suite, `black`, `isort`, `check_types.py` and guardrail scripts pass.
+
 ## v0.140.1 — 2026-12-31
 
 ### Bug fixes
