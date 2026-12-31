@@ -407,10 +407,13 @@ def opencode_preflight(model: str, endpoint: str | None = None) -> str | None:
                     if match
                     else f"opencode/{model.strip().lower().replace(' ', '-')}"
                 )
-            # The CLI accepts both bare catalog ids and `opencode/<id>`.
-            ids = {m["id"] for m in catalog} | {f"opencode/{m['id']}" for m in catalog}
+            # `list_server_models` already prefixes ids with `opencode/`;
+            # accept bare catalog ids too without double-prefixing suggestions.
+            ids = {m["id"] for m in catalog} | {
+                f"opencode/{m['id']}" for m in catalog if "/" not in m["id"]
+            }
             if resolved_model not in ids:
-                shown = ", ".join(sorted(f"opencode/{m['id']}" for m in catalog)[:8])
+                shown = ", ".join(sorted(ids)[:8])
                 return (
                     f"Model '{model}' is not available on the OpenCode "
                     f"server (available: {shown}). Choose another model."
