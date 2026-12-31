@@ -25,13 +25,9 @@ _SCAFFOLD_PATHS = frozenset(
 
 def _detect_stack(paths: Iterable[str]) -> tuple[str, str, str, str]:
     names = [p.lower() for p in paths]
-    if any(p.endswith("package.json") for p in names):
-        return (
-            "Node.js (npm)",
-            "npm install",
-            "npm start",
-            "npm test",
-        )
+    # Check the Python backend first: a Vite/React `frontend/package.json`
+    # alongside `src/app.py` + `requirements.txt` does not make this a Node app
+    # (and often has no `start` or `test` scripts).
     if any(
         p.endswith(("requirements.txt", "pyproject.toml")) or p.endswith(".py")
         for p in names
@@ -39,13 +35,20 @@ def _detect_stack(paths: Iterable[str]) -> tuple[str, str, str, str]:
         entry = (
             "app.py"
             if "app.py" in names
-            else ("main.py" if "main.py" in names else "app.py")
+            else ("main.py" if "main.py" in names else "src/app.py")
         )
         return (
             "Python (Flask-style app)",
             "python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt",
             f"python {entry}",
             "python -m pytest -q",
+        )
+    if any(p.endswith("package.json") for p in names):
+        return (
+            "Node.js (npm)",
+            "npm install",
+            "npm start",
+            "npm test",
         )
     if any(
         p.endswith(("dockerfile", "docker-compose.yml", "docker-compose.yaml"))

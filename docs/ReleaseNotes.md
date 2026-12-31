@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.140.1 — 2026-12-31
+
+### Bug fixes
+
+- **Incremental build preview reliability (REQ.150 / REQ.149 follow-up, IDEA-9328).**
+  - **What changed:** Root cause — preview lint only checked manifest files, while confirm-write also passed `existing_modules` from the target repo: `_finalise_build()` did not pass `existing_modules` to `ensure_manifest_files()`, `add_missing_import_packages()` / `import_problems()` / `missing_imports()` treated existing local packages (`src.models`, `src.services`) as missing PyPI dependencies, and `DESIGN_DOC` had no view of the existing repo layout or routes. Preview now passes on-disk `existing_files` / `existing_modules` through dependency repair and manifest checks; `DESIGN_DOC` receives `### EXISTING REPO` (compact read-only map of paths, route decorators and symbols) from `repo_map_context()`, and `design_doc.txt` instructs designs to match that layout and preserve working routes. `_detect_stack()` now prefers Python/Flask when backend `.py` + `requirements.txt` exist alongside `frontend/package.json`, fixing generated `AGENTS.md` claiming "Node.js / npm start" for Flask+Vite apps.
+  - **Why:** IDEA-9328 (child of IDEA-5799 CVS Importer, whose repo uses a `src/` package) failed seven consecutive BUILD_CODE runs — most recently `app/models.py: imports src.models which is not in the manifest` repeated through both lint retries — and its Design planned `app/...` files and `/api/import/list` endpoints that conflicted with the existing `src/` layout and `/api/table`, `/api/graph` routes.
+  - **What you now see:** Incremental previews can import modules already present in the build repo without false rejections; new child Designs see the real target repo layout and working routes before planning `file_plan` and `endpoint_specs`; generated `AGENTS.md` reports the Python stack for Flask+Vite apps.
+  - **Migration/configuration:** None; no schema migration or new env vars. Re-run Design then Build on affected child ideas once deployed to regenerate a compatible design.
+  - **Verification:** New `tests/unit/test_incremental_build_reliability.py` plus updated design/agent tests; full `pytest` suite, `black`, `isort`, `check_types.py` and guardrail scripts pass.
+
 ## v0.140.0 — 2026-12-30
 
 ### Features

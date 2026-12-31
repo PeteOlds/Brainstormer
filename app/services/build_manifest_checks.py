@@ -508,7 +508,7 @@ def check_manifest_files(
     # imports regenerate with feedback via the lint-retry loop).
     from app.services.build_dependencies import import_problems
 
-    problems.extend(import_problems(files or []))
+    problems.extend(import_problems(files or [], existing_files=existing_files))
     # BUG.127: on confirm-write, files already in the repo aren't
     # restated in the manifest — an import of `app` where src/app.py
     # exists on disk is local, not a missing package. Preview lint

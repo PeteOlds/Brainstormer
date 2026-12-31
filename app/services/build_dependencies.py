@@ -203,10 +203,16 @@ def _local_modules(files: list) -> set[str]:
     return names
 
 
-def missing_imports(files: list) -> List[Tuple[str, Any, List[str]]]:
-    """(module, known_package_or_None, importing_paths) not in requirements."""
+def missing_imports(
+    files: list, existing_files: list | None = None
+) -> List[Tuple[str, Any, List[str]]]:
+    """(module, known_package_or_None, importing_paths) not in requirements.
+
+    ``existing_files`` lets incremental previews recognise local modules that
+    already exist in the target repo instead of treating them as PyPI packages.
+    """
     provided = requirements_packages(files)
-    local = _local_modules(files)
+    local = _local_modules(files) | _local_modules(existing_files or [])
     stdlib = sys.stdlib_module_names
     missing = []
     for module, paths in sorted(python_imports(files).items()):
@@ -221,7 +227,7 @@ def missing_imports(files: list) -> List[Tuple[str, Any, List[str]]]:
     return missing
 
 
-def import_problems(files: list) -> List[str]:
+def import_problems(files: list, existing_files: list | None = None) -> List[str]:
     """Lint problems for imports no requirements file provides (BUG.115).
 
     Mapped imports are auto-added before lint on both the preview and
@@ -229,7 +235,7 @@ def import_problems(files: list) -> List[str]:
     those regenerate with feedback instead of guessing a package name.
     """
     problems = []
-    for module, package, paths in missing_imports(files):
+    for module, package, paths in missing_imports(files, existing_files):
         if package:
             continue
         where = ", ".join(paths[:3])
@@ -240,7 +246,9 @@ def import_problems(files: list) -> List[str]:
     return problems
 
 
-def add_missing_import_packages(files: list) -> List[str]:
+def add_missing_import_packages(
+    files: list, existing_files: list | None = None
+) -> List[str]:
     """Auto-add requirements for imports with a known package mapping.
 
     Mutates file dicts/objects in place (appends to the first
@@ -254,7 +262,7 @@ def add_missing_import_packages(files: list) -> List[str]:
         if Path(path).name.lower().startswith("requirements") and path.endswith(".txt"):
             target = entry
             break
-    for _module, package, _paths in missing_imports(files):
+    for _module, package, _paths in missing_imports(files, existing_files):
         if not package or package in added:
             continue
         if target is None:

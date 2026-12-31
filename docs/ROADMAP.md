@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.140.0 · **Date:** 2026-12-30 · **Branch:** `feat/REQ.153-opencode-worktree-builds`
+**Version:** 0.140.1 · **Date:** 2026-12-31 · **Branch:** `main`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
