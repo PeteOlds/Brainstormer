@@ -1542,9 +1542,15 @@ def run_secondary_action(
     # BUG.115 slice 4: OpenCode preflight — binary/catalog checks fail
     # fast in plain language instead of minutes into a doomed run.
     if provider == "opencode" and not _build_confirm:
+        from app.models import InstanceAIConfig
         from app.services.opencode_backend import opencode_preflight
 
-        preflight_err = opencode_preflight(model)
+        gh_cfg = InstanceAIConfig.query.filter_by(
+            instance_id=idea.instance_id, provider="opencode"
+        ).first()
+        preflight_err = opencode_preflight(
+            model, endpoint=gh_cfg.endpoint if gh_cfg is not None else None
+        )
         if preflight_err:
             logger.error(
                 "opencode_preflight_failed",

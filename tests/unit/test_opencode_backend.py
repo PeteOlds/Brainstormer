@@ -432,6 +432,46 @@ def test_opencode_preflight_model_not_in_catalog(monkeypatch):
     assert err and "not available on the OpenCode server" in err
 
 
+def test_error_from_event_surfaces_model_unavailable_reason():
+    """OpenCode CLI error.message must not be flattened to 'OpenCode error'."""
+    line = json.dumps(
+        {
+            "type": "error",
+            "error": {
+                "type": "provider.no-route",
+                "message": "Model unavailable: opencode/deepseek-v4.1-flash-1214-free",
+            },
+        }
+    )
+    import pytest
+
+    with pytest.raises(ob.ProviderError) as excinfo:
+        ob._parse_events(line)
+    err = excinfo.value
+    assert "Model unavailable" in str(err)
+    assert "deepseek-v4.1-flash-1214-free" in str(err)
+    assert "provider.no-route" in str(err)
+    assert err.retryable is False
+
+
+def test_opencode_preflight_accepts_prefixed_model_for_bare_catalog_ids(monkeypatch):
+    """Live /api/model returns bare ids, while run dialogs pass opencode/<id>."""
+    monkeypatch.setattr(ob.shutil, "which", lambda binary: "/usr/bin/opencode")
+    monkeypatch.setattr(ob, "_attach_url", lambda endpoint=None: "http://server")
+    monkeypatch.setattr(
+        ob,
+        "list_server_models",
+        lambda url, provider="opencode": [
+            {"id": "deepseek-v4.1-flash-free", "name": "DeepSeek V4.1 Flash Free"},
+            {"id": "crux-alpha-free", "name": "Crux-Alpha Free"},
+        ],
+    )
+    assert ob.opencode_preflight("opencode/deepseek-v4.1-flash-free") is None
+    err = ob.opencode_preflight("opencode/deepseek-v4.1-flash-1214-free")
+    assert err and "not available on the OpenCode server" in err
+    assert "opencode/deepseek-v4.1-flash-free" in err
+
+
 def test_opencode_preflight_empty_catalog_never_blocks(monkeypatch):
     monkeypatch.setattr(ob.shutil, "which", lambda binary: "/usr/bin/opencode")
     monkeypatch.setattr(ob, "_attach_url", lambda endpoint=None: "http://server")

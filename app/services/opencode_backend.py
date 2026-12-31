@@ -213,11 +213,24 @@ def _kill_group(proc: subprocess.Popen) -> None:
 
 def _error_from_event(error: dict) -> ProviderError:
     data = error.get("data") or {}
-    message = data.get("message") or error.get("name") or "OpenCode error"
+    # The CLI emits {"type": "error", "error": {"type": ..., "message": ...}}
+    # for provider/model failures; only data carries nested status fields.
+    # Reading error["message"] too prevents opaque "OpenCode error" failures.
+    message = (
+        data.get("message")
+        or error.get("message")
+        or error.get("name")
+        or "OpenCode error"
+    )
+    kind = str(error.get("type") or data.get("type") or "")
+    if kind and kind not in str(message):
+        message = f"{message} ({kind})"
     status = data.get("statusCode")
     retryable = data.get("isRetryable")
     if retryable is None:
         retryable = status is None or (isinstance(status, int) and status >= 500)
+    if "no-route" in kind or "Model unavailable" in str(message):
+        retryable = False
     return ProviderError(str(message), retryable=bool(retryable), status=status)
 
 
@@ -394,9 +407,10 @@ def opencode_preflight(model: str, endpoint: str | None = None) -> str | None:
                     if match
                     else f"opencode/{model.strip().lower().replace(' ', '-')}"
                 )
-            ids = {m["id"] for m in catalog}
+            # The CLI accepts both bare catalog ids and `opencode/<id>`.
+            ids = {m["id"] for m in catalog} | {f"opencode/{m['id']}" for m in catalog}
             if resolved_model not in ids:
-                shown = ", ".join(sorted(ids)[:5])
+                shown = ", ".join(sorted(f"opencode/{m['id']}" for m in catalog)[:8])
                 return (
                     f"Model '{model}' is not available on the OpenCode "
                     f"server (available: {shown}). Choose another model."
