@@ -734,6 +734,7 @@ def run_idea_tests(
     selected_test_ids: list | None = None,
     run_id: str | None = None,
     triggered_by: str = "manual",
+    build_version_id: str | None = None,
 ):
     """Execute the build's verification pipeline and record results.
 
@@ -756,6 +757,13 @@ def run_idea_tests(
         logger.warning("run_tests_missing_idea", idea_id=str(idea_id)[:40])
         return
 
+    version_uuid = None
+    if build_version_id:
+        try:
+            version_uuid = uuid.UUID(str(build_version_id))
+        except (ValueError, TypeError):
+            logger.warning("run_tests_bad_version_id", value=str(build_version_id)[:40])
+
     run = TestRun(
         idea_id=idea.id,
         status=TestRunStatus.RUNNING,
@@ -763,6 +771,7 @@ def run_idea_tests(
         message="Preparing build…",
         selected_ids=selected_test_ids or [],
         triggered_by=triggered_by or "manual",
+        build_version_id=version_uuid,
         started_at=_now(),
     )
     db.session.add(run)

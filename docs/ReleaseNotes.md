@@ -25,6 +25,38 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.140.5 — 2027-01-01
+
+### Bug fixes
+
+- **BUG.193 — Orphan reconciler falsely failed slow OpenCode runs.**
+  - **What changed:** Derived the orphan threshold from `OPENCODE_TIME_LIMIT` (`max(3600, OPENCODE_TIME_LIMIT + 600)`, 60 minutes by default) instead of a hard-coded 45 minutes.
+  - **Why:** v0.140.3 gave attached OpenCode runs a 47-minute task ceiling, so the older 45-minute reconciler could mark a healthy run `"Orphaned: no live job"` mid-build.
+  - **What you now see:** Slow attached builds run to completion; only genuinely dead jobs older than the task ceiling plus grace are failed.
+  - **Migration/configuration:** None. Env overrides of `OPENCODE_TIME_LIMIT` are honoured automatically.
+  - **Verification:** `tests/unit/test_agentic_gate_stalls.py` covers 50-minute (kept) and 70-minute (failed) runs.
+
+- **BUG.194 — Release proof gate hung on the second written build.**
+  - **What changed:** Root cause — `auto-verify` `TestRun` rows were queued once per idea (`count() == 0`) while `_proof_state()` required a run newer than the written version. Added `test_runs.build_version_id` (Alembic `bug194test01`) with legacy timestamp fallback, scoped auto-verify enqueue and proof to the written version, ignored stale `FAILED` `IdeaTest` rows from earlier versions, and bounded proof waits with a plain timeout reason (no auto-rollback on inconclusive timeout).
+  - **Why:** Any boot-repair confirm, incremental release slice or retry after failure waited forever for proof, stranding the release.
+  - **What you now see:** A second or third written build gets its own automatic test run and can pass proof; a never-starting test run reports `"Proof timed out waiting for verification and automatic tests"` instead of spinning.
+  - **Migration/configuration:** Run `flask db upgrade` (migration `bug194test01`); nullable column with legacy fallback, so in-flight releases survive upgrade.
+  - **Verification:** `tests/unit/test_agentic_gate_stalls.py` covers second write, stale checks and timeout; existing `test_release_proof_gate.py` passes.
+
+- **BUG.195 — Scaffold pushed valid previews over the 25-file cap.**
+  - **What changed:** Added `check_scaffold_file_cap()` before appending `AGENTS.md` + `SCAFFOLD_FILES` in `_finalise_build()`, so model files are bounded to `BUILD_MAX_FILES - len(SCAFFOLD_FILES) - 1`.
+  - **Why:** A preview with ≥21 model files passed generation, then confirm-write rejected it as `"Stored preview is corrupt"` because the server-authored guardrail files exceeded `BuildCodeOutput.files` max_length=25.
+  - **What you now see:** Oversized previews fail during generation with a plain retryable lint reason instead of producing an unwritable stored preview.
+  - **Migration/configuration:** None.
+  - **Verification:** `tests/unit/test_agentic_gate_stalls.py`.
+
+- **REQ.156 — Reliable diff-audit gate.**
+  - **What changed:** Excluded server-authored scaffold from `manifest_diff_context()` and gave diff/contract/requirements/tests separate budgets so `USER REQUIREMENTS` and generated tests survive; removed `audit_final=True` from the release pipeline's first audit; disabled **Write files** while `BUILD_AUDIT` is running or its verdict is `unavailable`; `_audit_fail_open()` now marks the audit `PromptRun` FAILED with the real reason and stores `verdict=unavailable` instead of reporting SUCCESS. Design: `docs/design/REQ.156-audit-gate-reliability.md`.
+  - **Why:** Scaffold consumed the 9,000-character audit budget, hiding requirements and tests; config failures were disguised as passed audits and Write files was clickable mid-audit.
+  - **What you now see:** "Checking the build…" while the audit runs, a plain "Audit check did not finish — try again." failure card with Try again if it fails, and reviewer context that always includes requirements and test names.
+  - **Migration/configuration:** None.
+  - **Verification:** Updated `tests/unit/test_build_audit.py`, new context-budget test in `test_agentic_gate_stalls.py`, `flutter analyze` and full `flutter test`.
+
 ## v0.140.4 — 2027-01-01
 
 ### Features

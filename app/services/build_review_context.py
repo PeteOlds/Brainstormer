@@ -129,7 +129,8 @@ def manifest_diff_context(
     build_root: str | None,
     manifest_files: list[dict] | None,
     max_lines: int = 200,
-    max_chars: int = 6000,
+    max_chars: int = 4500,
+    exclude_paths: set[str] | None = None,
 ) -> str:
     """Bounded unified diff between a built repo and a candidate manifest.
 
@@ -149,10 +150,13 @@ def manifest_diff_context(
         if build_root
         else {}
     )
+    skip = set(exclude_paths or ())
     candidate = {
         str(entry.get("path") or ""): str(entry.get("content") or "")
         for entry in (manifest_files or [])
-        if isinstance(entry, dict) and str(entry.get("path") or "").strip()
+        if isinstance(entry, dict)
+        and str(entry.get("path") or "").strip()
+        and str(entry.get("path") or "") not in skip
     }
     if not candidate:
         return ""

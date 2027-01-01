@@ -51,6 +51,14 @@ class TestRun(db.Model):
     # BUG.122: "manual" (default) or "auto-verify" — one auto run per
     # written version; prevents Re-verify from spamming test runs.
     triggered_by = db.Column(db.String(30), nullable=False, default="manual")
+    # BUG.194: scope auto-verify runs and proof to a specific written
+    # BUILD_CODE version, so a second write of the same idea gets its own run.
+    build_version_id = db.Column(
+        GUID(),
+        db.ForeignKey("secondary_action_results.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     started_at = db.Column(db.DateTime(timezone=True), nullable=True)
     finished_at = db.Column(db.DateTime(timezone=True), nullable=True)
     output = db.Column(db.Text, nullable=True)
@@ -66,6 +74,9 @@ class TestRun(db.Model):
             "message": self.message,
             "selected_ids": self.selected_ids or [],
             "triggered_by": self.triggered_by or "manual",
+            "build_version_id": (
+                str(self.build_version_id) if self.build_version_id else None
+            ),
             "started_at": self.started_at.isoformat() if self.started_at else None,
             "finished_at": self.finished_at.isoformat() if self.finished_at else None,
             "output": self.output,

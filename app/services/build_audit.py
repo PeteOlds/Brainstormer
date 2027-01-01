@@ -23,16 +23,40 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+DIFF_BUDGET = 4500
+CONTRACT_BUDGET = 1500
+REQUIREMENTS_BUDGET = 2000
+TESTS_BUDGET = 1000
+
+
+def _cap_section(header: str, body: str, budget: int) -> str:
+    if len(body) <= budget:
+        return header + body
+    marker = "\n[...section truncated...]"
+    return header + body[: max(0, budget - len(marker))].rstrip() + marker
+
+
 def audit_context_for_preview(
     idea: Any, preview_data: dict | None, build_root: str | None
 ) -> str:
-    """Assemble the fresh, bounded context for a BUILD_AUDIT reviewer."""
+    """Assemble the fresh, bounded context for a BUILD_AUDIT reviewer.
+
+    REQ.156: server-authored scaffold is excluded from the diff and each
+    section has its own budget so USER REQUIREMENTS and generated tests
+    always survive even when the diff is large.
+    """
     from app.models import Comment, SecondaryActionResult
+    from app.services.build_opencode_config import SCAFFOLD_FILES
 
     data = preview_data if isinstance(preview_data, dict) else {}
     sections: list[str] = []
-    diff = manifest_diff_context(build_root, data.get("files") or [])
-    sections.append(diff)
+    diff = manifest_diff_context(
+        build_root,
+        data.get("files") or [],
+        max_chars=DIFF_BUDGET,
+        exclude_paths=set(SCAFFOLD_FILES) | {"AGENTS.md"},
+    )
+    sections.append(diff[:DIFF_BUDGET])
 
     design = SecondaryActionResult.query.filter_by(
         idea_id=idea.id, action_type="DESIGN_DOC", is_current=True
@@ -40,7 +64,9 @@ def audit_context_for_preview(
     if design is not None:
         contract = render_design_contract(design.result_data)
         if contract:
-            sections.append("### Design contract\n" + contract[:3000])
+            sections.append(
+                _cap_section("### Design contract\n", contract, CONTRACT_BUDGET)
+            )
 
     requirements = [
         str(c.body or "").strip()
@@ -55,9 +81,9 @@ def audit_context_for_preview(
         if str(c.body or "").strip()
     ]
     if requirements:
+        lines = "- " + "\n- ".join(r[:500] for r in requirements[:15])
         sections.append(
-            "### USER REQUIREMENTS\n"
-            + "\n".join(f"- {r[:500]}" for r in requirements[:15])
+            _cap_section("### USER REQUIREMENTS\n", lines, REQUIREMENTS_BUDGET)
         )
     tests = [
         str(t.get("name") or "").strip()
@@ -65,9 +91,8 @@ def audit_context_for_preview(
         if isinstance(t, dict) and str(t.get("name") or "").strip()
     ]
     if tests:
-        sections.append(
-            "### Generated tests\n" + "\n".join(f"- {t}" for t in tests[:12])
-        )
+        lines = "- " + "\n- ".join(t for t in tests[:12])
+        sections.append(_cap_section("### Generated tests\n", lines, TESTS_BUDGET))
     text = "\n\n".join(sections)
     return text[:MAX_AUDIT_CHARS] if len(text) > MAX_AUDIT_CHARS else text
 

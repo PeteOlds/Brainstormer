@@ -9,6 +9,8 @@ from app.models import (
     Comment,
     Idea,
     Instance,
+    PromptRun,
+    PromptRunStatus,
     SecondaryActionResult,
 )
 from app.models.idea_test import TestRun, TestRunStatus, TestStatus
@@ -243,7 +245,7 @@ def test_confirm_write_refuses_blocked_preview(app, tmp_path):
         assert not (tmp_path / "app.py").exists()
 
 
-def test_audit_fail_open_records_warn_findings(app):
+def test_audit_fail_open_records_unavailable_findings(app):
     from app.tasks.ollama_tasks import _audit_fail_open
 
     with app.app_context():
@@ -279,9 +281,28 @@ def test_audit_fail_open_records_warn_findings(app):
             "Ollama timeout after 300s",
         )
         findings = findings_for_preview(preview)
-        assert findings["verdict"] == "warn"
-        assert "failed open" in findings["summary"]
+        assert findings["verdict"] == "unavailable"
+        assert "did not run" in findings["summary"]
         assert "Ollama timeout" in findings["summary"]
+        run = PromptRun(
+            idea_id=idea.id,
+            action_type="BUILD_AUDIT",
+            status=PromptRunStatus.PENDING,
+            triggered_by="auto-audit",
+            job_type="ai",
+        )
+        db.session.add(run)
+        db.session.commit()
+        _audit_fail_open(
+            idea,
+            {"preview_id": str(preview.id)},
+            str(run.id),
+            "gemma3",
+            "ollama",
+            "timeout",
+        )
+        db.session.refresh(run)
+        assert run.status == PromptRunStatus.FAILED
 
 
 def test_build_review_context_cites_test_output_evidence(app):

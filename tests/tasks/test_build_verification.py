@@ -209,9 +209,9 @@ def test_healthy_verification_enqueues_one_auto_test_run(celery_app):
             assert verify_build.run(idea_id, target_id) == "healthy"
             assert enqueued.call_count == 1
             assert enqueued.call_args.kwargs["queue"] == "default"
-            assert enqueued.call_args.kwargs["kwargs"] == {
-                "triggered_by": "auto-verify"
-            }
+            kwargs = enqueued.call_args.kwargs["kwargs"]
+            assert kwargs["triggered_by"] == "auto-verify"
+            assert kwargs["build_version_id"]
         # A second verify of the same version does not re-enqueue.
         with (
             patch(

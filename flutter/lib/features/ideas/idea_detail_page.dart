@@ -1321,6 +1321,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     final buildPreview = selected?.output?['output']?['files'] as List?;
     final staleBanner = _staleBanner(selected, 'BUILD_CODE', 'Build');
     final buildFailureCard = _actionFailureCard(detail, 'BUILD_CODE', 'Build');
+    final auditFailureCard =
+        _actionFailureCard(detail, 'BUILD_AUDIT', 'Audit check');
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -1374,6 +1376,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         ],
         if (buildFailureCard != null) ...[
           buildFailureCard,
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (auditFailureCard != null) ...[
+          auditFailureCard,
           const SizedBox(height: AppSpacing.sm),
         ],
         if (isRunning)
@@ -1451,19 +1457,28 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 // of leaving a button that silently does nothing.
                 final files = selected.output?['files'];
                 final findings = selected.output?['audit_findings'];
+                final verdict = findings is Map ? findings['verdict'] : null;
                 final blocked = selected.output?['audit_blocked'] == true ||
-                    (findings is Map && findings['verdict'] == 'block');
+                    verdict == 'block' ||
+                    verdict == 'unavailable';
+                final auditRunning =
+                    detail.runningActions.contains('BUILD_AUDIT');
                 final valid = files is List &&
                     files.isNotEmpty &&
                     !blocked &&
+                    !auditRunning &&
                     !_writingBuild;
                 final reason = _writingBuild
                     ? 'Writing files…'
-                    : !valid
-                        ? (blocked
-                            ? 'Blocked by audit — rebuild to fix the findings.'
-                            : 'No preview files to write — run Build first.')
-                        : 'Write files';
+                    : auditRunning
+                        ? 'Checking the build…'
+                        : !valid
+                            ? (verdict == 'unavailable'
+                                ? 'Audit check did not finish — try again.'
+                                : blocked
+                                    ? 'Blocked by audit — rebuild to fix the findings.'
+                                    : 'No preview files to write — run Build first.')
+                            : 'Write files';
                 return Tooltip(
                   message: valid ? '' : reason,
                   child: FilledButton(

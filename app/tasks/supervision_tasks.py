@@ -664,15 +664,33 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         # version, so the Test tab fills in without manual action.
         try:
             from app.models import TestRun
+            from app.models.types import ensure_aware
             from app.tasks.test_tasks import run_idea_tests
 
             already = TestRun.query.filter_by(
-                idea_id=idea.id, triggered_by="auto-verify"
+                idea_id=idea.id,
+                triggered_by="auto-verify",
+                build_version_id=version_row.id,
             ).count()
-            if already == 0:
+            # Legacy auto-verify rows have no build_version_id; honour one
+            # whose started_at is newer than this written version.
+            legacy = TestRun.query.filter(
+                TestRun.idea_id == idea.id,
+                TestRun.triggered_by == "auto-verify",
+                TestRun.build_version_id.is_(None),
+            ).all()
+            written_at = ensure_aware(version_row.executed_at)
+            legacy_covers = any(
+                r.started_at is None or ensure_aware(r.started_at) >= written_at
+                for r in legacy
+            )
+            if already == 0 and not legacy_covers:
                 run_idea_tests.apply_async(
                     args=[str(idea.id), []],
-                    kwargs={"triggered_by": "auto-verify"},
+                    kwargs={
+                        "triggered_by": "auto-verify",
+                        "build_version_id": str(version_row.id),
+                    },
                     queue="default",
                 )
                 verification["auto_tests_queued"] = True
@@ -681,7 +699,11 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
                     "verification": verification,
                 }
                 db.session.commit()
-                logger.info("auto_tests_queued", idea_id=str(idea.id))
+                logger.info(
+                    "auto_tests_queued",
+                    idea_id=str(idea.id),
+                    build_version_id=str(version_row.id),
+                )
         except Exception:
             logger.exception("auto_tests_enqueue_failed", idea_id=str(idea.id))
     return state
