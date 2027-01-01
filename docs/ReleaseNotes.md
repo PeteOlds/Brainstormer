@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.140.3 — 2027-01-01
+
+### Bug fixes
+
+- **OpenCode build time and retry budget (IDEA-9328).**
+  - **What changed:** Raised `OPENCODE_TIMEOUT` / `OPENCODE_SOFT_TIME_LIMIT` / `OPENCODE_TIME_LIMIT` defaults to 2700 / 2760 / 2820 seconds and capped lint regeneration retries to 1 for `provider=opencode` (`max_build_lint_retries()`), leaving local Ollama builds at 2.
+  - **Why:** Attached free-tier OpenCode can take ~20 minutes per manifest on a slow host; the previous 26-minute task ceiling and 2 lint retries meant the second attempt was killed by `SoftTimeLimitExceeded` before a usable preview could be stored.
+  - **What you now see:** An OpenCode build gets up to two generation attempts inside a 47-minute ceiling instead of timing out mid-retry; failures still report the exact deterministic lint reason.
+  - **Migration/configuration:** Env overrides of `OPENCODE_TIMEOUT`, `OPENCODE_SOFT_TIME_LIMIT` or `OPENCODE_TIME_LIMIT` still take precedence. No schema change.
+  - **Verification:** Unit test for defaults and retry cap, full `pytest` suite, `black`, `isort`, `check_types.py` and guardrail scripts pass.
+
 ## v0.140.2 — 2026-12-31
 
 ### Bug fixes

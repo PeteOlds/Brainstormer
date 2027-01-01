@@ -496,3 +496,15 @@ def test_opencode_preflight_empty_catalog_never_blocks(monkeypatch):
     monkeypatch.setattr(ob, "_attach_url", lambda endpoint=None: "http://server")
     monkeypatch.setattr(ob, "list_server_models", lambda url, provider="opencode": [])
     assert ob.opencode_preflight("opencode/anything") is None
+
+
+def test_opencode_task_budget_and_retry_cap():
+    """Slow attached OpenCode gets one lint retry inside a 47-minute ceiling."""
+    from app.config import Config
+    from app.tasks.ollama_tasks import max_build_lint_retries
+
+    assert Config.OPENCODE_SOFT_TIME_LIMIT >= 2700
+    assert Config.OPENCODE_TIME_LIMIT > Config.OPENCODE_SOFT_TIME_LIMIT
+    assert Config.OPENCODE_TIMEOUT >= 2700
+    assert max_build_lint_retries("opencode") == 1
+    assert max_build_lint_retries("ollama") == 2

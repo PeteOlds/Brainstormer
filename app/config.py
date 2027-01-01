@@ -42,9 +42,11 @@ class Config:
     # a longer ceiling than Ollama generation.
     OPENCODE_BIN = get_env("OPENCODE_BIN", "opencode")
     OPENCODE_WORKSPACE_DIR = get_env("OPENCODE_WORKSPACE_DIR", "")
-    OPENCODE_TIMEOUT = int(get_env("OPENCODE_TIMEOUT", "1500"))
-    OPENCODE_SOFT_TIME_LIMIT = int(get_env("OPENCODE_SOFT_TIME_LIMIT", "1560"))
-    OPENCODE_TIME_LIMIT = int(get_env("OPENCODE_TIME_LIMIT", "1620"))
+    # Attached/free-tier OpenCode runs can take ~20 min per manifest on slow
+    # hosts. Allow one lint retry inside a 47-minute task ceiling.
+    OPENCODE_TIMEOUT = int(get_env("OPENCODE_TIMEOUT", "2700"))
+    OPENCODE_SOFT_TIME_LIMIT = int(get_env("OPENCODE_SOFT_TIME_LIMIT", "2760"))
+    OPENCODE_TIME_LIMIT = int(get_env("OPENCODE_TIME_LIMIT", "2820"))
     # Read-only agent for sandbox runs. Empty string disables `--agent`
     # (required for OpenCode's free-tier models, which reject it).
     OPENCODE_SANDBOX_AGENT = get_env("OPENCODE_SANDBOX_AGENT", "brainstormer-sandbox")

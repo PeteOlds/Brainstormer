@@ -123,6 +123,11 @@ def _record_failure(
         db.session.commit()
 
 
+def max_build_lint_retries(provider: str | None) -> int:
+    """Bounded lint regeneration budget (1 for slow OpenCode, 2 otherwise)."""
+    return 1 if str(provider or "").lower() == "opencode" else 2
+
+
 def _audit_fail_open(idea, extra_context, run_id, model, provider, reason):
     """REQ.151: audit timeout/provider failure degrades to warn findings."""
     from app.models import PromptRun, SecondaryActionResult
@@ -2226,12 +2231,13 @@ def run_secondary_action(
             )
 
             lint_attempt = 0
+            max_lint_retries = max_build_lint_retries(provider)
             while True:
                 try:
                     dep_warnings = _finalise_build(validated)
                     break
                 except BuildManifestError as exc:
-                    if _retries_so_far() > 0 or lint_attempt >= 2:
+                    if _retries_so_far() > 0 or lint_attempt >= max_lint_retries:
                         if (extra_context or {}).get("repair_feedback"):
                             logger.warning(
                                 "boot_repair_regeneration_failed",
@@ -2256,7 +2262,7 @@ def run_secondary_action(
                         "function, route or file as a stub: write simple, "
                         "complete implementations even if they are minimal, "
                         "rather than TODO comments or `pass` bodies."
-                        if lint_attempt >= 2
+                        if lint_attempt >= max_lint_retries
                         else ""
                     )
                     retry_prompt = (
