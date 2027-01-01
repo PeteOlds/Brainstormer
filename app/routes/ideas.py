@@ -1219,12 +1219,15 @@ def get_idea(user, idea_id):
         Bookmark.query.filter_by(user_id=user.id, idea_id=idea.id).first() is not None
     )
 
+    from app.services.action_errors import action_failures_for_idea
+
     payload = {
         "idea": idea.to_dict(
             user_vote=_get_user_vote(user.id, idea.id), include_content=True
         ),
         "actions": actions,
         "running_actions": running,
+        "action_failures": action_failures_for_idea(idea),
         "parent": parent_context_data,
         "child_count": child_count,
         "edit_history": edit_history,
@@ -2077,12 +2080,14 @@ def action_run_status(user, idea_id, run_id):
     denied = check_access(idea)
     if denied is not None:
         return denied
+    from app.services.action_errors import friendly_action_error
+
     return api_ok(
         {
             "status": run.status.value,
             "started_at": run.started_at.isoformat() if run.started_at else None,
             "finished_at": run.finished_at.isoformat() if run.finished_at else None,
-            "error": run.error,
+            "error": friendly_action_error(run.error) if run.error else None,
             "action_type": run.action_type,
         }
     )

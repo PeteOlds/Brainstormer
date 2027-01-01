@@ -68,6 +68,24 @@ Map<String, dynamic> _$$IdeaSummaryImplToJson(_$IdeaSummaryImpl instance) =>
       'structuredContent': instance.structuredContent,
     };
 
+_$ActionFailureImpl _$$ActionFailureImplFromJson(Map<String, dynamic> json) =>
+    _$ActionFailureImpl(
+      actionType: json['actionType'] as String,
+      error: json['error'] as String,
+      provider: json['provider'] as String?,
+      model: json['model'] as String?,
+      finishedAt: json['finishedAt'] as String?,
+    );
+
+Map<String, dynamic> _$$ActionFailureImplToJson(_$ActionFailureImpl instance) =>
+    <String, dynamic>{
+      'actionType': instance.actionType,
+      'error': instance.error,
+      'provider': instance.provider,
+      'model': instance.model,
+      'finishedAt': instance.finishedAt,
+    };
+
 _$ActionResultImpl _$$ActionResultImplFromJson(Map<String, dynamic> json) =>
     _$ActionResultImpl(
       id: json['id'] as String,

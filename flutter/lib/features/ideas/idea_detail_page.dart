@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth_helpers.dart';
 import 'analysis_export_stub.dart'
     if (dart.library.html) 'analysis_export_web.dart';
+import '../settings/oauth_linking_stub.dart'
+    if (dart.library.html) '../settings/oauth_linking_web.dart';
 import '../../core/widgets/markdown_body.dart';
 import '../../core/widgets/pipeline_status_banner.dart';
 import '../../core/widgets/site_header.dart';
@@ -19,6 +21,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/utils/log_parser.dart';
 import '../../core/utils/result_markdown.dart';
 import '../chat/chat_repository.dart';
+import 'friendly_errors.dart';
 import 'idea_models.dart';
 import 'ideas_controller.dart';
 // (removed unused)
@@ -455,6 +458,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   String _newTestType = 'unit';
   String? _appLogs;
   bool _diagnosingApp = false;
+  bool _writingBuild = false;
+  Future<Map<String, dynamic>?>? _checklistStateFuture;
   List<Map<String, dynamic>> _similar = const [];
   bool _similarLoading = false;
   Object? _similarError;
@@ -477,6 +482,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         if (mounted) {
           setState(() {
             _detail = detail;
+            _checklistStateFuture = _loadChecklistState(detail);
             // REQ.132: seed the refine panel from the current REFINE
             // result so the snapshot card (and applied state) survive
             // a page reload.
@@ -524,6 +530,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         setState(() {
           _detail = detail;
+          _checklistStateFuture = _loadChecklistState(detail);
           _bookmarked = bookmarked;
           _loading = false;
           _rebuildTabs(detail);
@@ -557,7 +564,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Bookmark failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Bookmark failed: ${friendlyError(e)}')));
       }
     } finally {
       if (mounted) setState(() => _bookmarkBusy = false);
@@ -733,7 +740,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Could not apply snapshot: $e')));
+        ).showSnackBar(SnackBar(content: Text('Could not apply snapshot: ${friendlyError(e)}')));
       }
     } finally {
       if (mounted) setState(() => _refineApplying = false);
@@ -795,7 +802,88 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
 
   bool _hasResult(IdeaDetail detail, String type) =>
       detail.actions.any((a) => a.actionType == type) ||
-      detail.runningActions.contains(type);
+      detail.runningActions.contains(type) ||
+      detail.actionFailures.any((f) => f.actionType == type);
+
+  /// Persistent tab marker (REQ.135 / BUG.191): running, failed or stale.
+  String _tabMarker(IdeaDetail detail, String type) {
+    if (detail.runningActions.contains(type)) return ' ⟳';
+    if (detail.actionFailures.any((f) => f.actionType == type)) return ' !';
+    return isActionStale(detail, type) ? ' •' : '';
+  }
+
+  Widget _runningBanner(IdeaDetail detail) {
+    if (detail.runningActions.isEmpty) return const SizedBox.shrink();
+    final busy = detail.runningActions.join(', ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Container(
+        key: const Key('idea_running_indicator'),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.blue.shade50,
+          border: Border.all(color: Colors.blue.shade200),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                'Working on it ($busy) — this can take several minutes. '
+                'This page updates automatically.',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Plain-language failure with a one-click retry (BUG.191).
+  Widget? _actionFailureCard(IdeaDetail detail, String actionType, String label) {
+    final failure = detail.actionFailures
+        .where((f) => f.actionType == actionType)
+        .firstOrNull;
+    if (failure == null) return null;
+    return Container(
+      key: Key('action_failure_$actionType'),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50,
+        border: Border.all(color: Colors.red.shade300),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$label did not finish',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(failure.error),
+          const SizedBox(height: AppSpacing.xs),
+          TextButton.icon(
+            key: Key('action_retry_$actionType'),
+            icon: const Icon(Icons.refresh, size: 16),
+            label: const Text('Try again'),
+            onPressed: () => _regenerateAction(actionType, label),
+          ),
+        ],
+      ),
+    );
+  }
 
   /// Non-blocking warning on a stale Brief/Design/Build version. All existing
   /// actions (View, Confirm, Start) remain enabled.
@@ -847,15 +935,13 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       tabs.add(const Tab(text: 'Analysis'));
     }
     if (_hasResult(detail, 'PRD_DOC')) {
-      tabs.add(Tab(text: 'Brief${isActionStale(detail, 'PRD_DOC') ? ' •' : ''}'));
+      tabs.add(Tab(text: 'Brief${_tabMarker(detail, 'PRD_DOC')}'));
     }
     if (_hasResult(detail, 'DESIGN_DOC')) {
-      tabs.add(
-        Tab(text: 'Design${isActionStale(detail, 'DESIGN_DOC') ? ' •' : ''}'),
-      );
+      tabs.add(Tab(text: 'Design${_tabMarker(detail, 'DESIGN_DOC')}'));
     }
     if (_hasResult(detail, 'BUILD_CODE')) {
-      tabs.add(Tab(text: 'Build${isActionStale(detail, 'BUILD_CODE') ? ' •' : ''}'));
+      tabs.add(Tab(text: 'Build${_tabMarker(detail, 'BUILD_CODE')}'));
       tabs.add(const Tab(text: 'Tests'));
     }
     if (detail.idea.status == 'SCALE' && detail.idea.parentId == null) {
@@ -870,6 +956,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         IdeaHeading(idea: detail.idea),
+        _runningBanner(detail),
         Expanded(child: view),
       ],
     );
@@ -900,7 +987,9 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_error != null || _detail == null) {
-      return Scaffold(body: Center(child: Text('Failed to load: $_error')));
+      return Scaffold(
+        body: Center(child: Text('Failed to load: ${friendlyError(_error!)}')),
+      );
     }
     final detail = _detail!;
     final user = ref.watch(currentUserProvider);
@@ -942,6 +1031,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
+        _createAppChecklist(detail),
+        const SizedBox(height: AppSpacing.sm),
         IdeaContentSection(
           content: idea.content ?? idea.summary ?? '',
           expanded: _contentExpanded,
@@ -1046,6 +1137,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             .firstOrNull ??
         current;
     final staleBanner = _staleBanner(selected, 'PRD_DOC', 'Brief');
+    final briefFailureCard = _actionFailureCard(detail, 'PRD_DOC', 'Brief');
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -1073,6 +1165,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         const SizedBox(height: AppSpacing.md),
         if (staleBanner != null) ...[
           staleBanner,
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (briefFailureCard != null) ...[
+          briefFailureCard,
           const SizedBox(height: AppSpacing.sm),
         ],
         if (isRunning)
@@ -1130,6 +1226,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             .firstOrNull ??
         current;
     final staleBanner = _staleBanner(selected, 'DESIGN_DOC', 'Design');
+    final designFailureCard = _actionFailureCard(detail, 'DESIGN_DOC', 'Design');
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -1157,6 +1254,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         const SizedBox(height: AppSpacing.md),
         if (staleBanner != null) ...[
           staleBanner,
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (designFailureCard != null) ...[
+          designFailureCard,
           const SizedBox(height: AppSpacing.sm),
         ],
         if (isRunning)
@@ -1219,6 +1320,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     final written = selected?.output?['written'] == true;
     final buildPreview = selected?.output?['output']?['files'] as List?;
     final staleBanner = _staleBanner(selected, 'BUILD_CODE', 'Build');
+    final buildFailureCard = _actionFailureCard(detail, 'BUILD_CODE', 'Build');
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -1268,6 +1370,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         const SizedBox(height: AppSpacing.md),
         if (staleBanner != null) ...[
           staleBanner,
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (buildFailureCard != null) ...[
+          buildFailureCard,
           const SizedBox(height: AppSpacing.sm),
         ],
         if (isRunning)
@@ -1347,12 +1453,17 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 final findings = selected.output?['audit_findings'];
                 final blocked = selected.output?['audit_blocked'] == true ||
                     (findings is Map && findings['verdict'] == 'block');
-                final valid = files is List && files.isNotEmpty && !blocked;
-                final reason = !valid
-                    ? (blocked
-                        ? 'Blocked by audit — rebuild to fix the findings.'
-                        : 'No preview files to write — run Build first.')
-                    : 'Write files';
+                final valid = files is List &&
+                    files.isNotEmpty &&
+                    !blocked &&
+                    !_writingBuild;
+                final reason = _writingBuild
+                    ? 'Writing files…'
+                    : !valid
+                        ? (blocked
+                            ? 'Blocked by audit — rebuild to fix the findings.'
+                            : 'No preview files to write — run Build first.')
+                        : 'Write files';
                 return Tooltip(
                   message: valid ? '' : reason,
                   child: FilledButton(
@@ -1755,7 +1866,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     } finally {
       if (mounted) {
@@ -1792,7 +1903,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     } finally {
       if (mounted) setState(() => _testsRepairing = false);
@@ -1813,7 +1924,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     } finally {
       if (mounted) setState(() => _testsDiagnosing = false);
@@ -1836,7 +1947,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -1858,7 +1969,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -1873,7 +1984,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -1893,7 +2004,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2310,7 +2421,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2328,7 +2439,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2343,7 +2454,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2356,7 +2467,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2372,7 +2483,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2388,7 +2499,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2453,7 +2564,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2502,7 +2613,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       );
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('Compare failed: $e')));
+        messenger.showSnackBar(SnackBar(content: Text('Compare failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2547,7 +2658,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('Restore failed: $e')));
+        messenger.showSnackBar(SnackBar(content: Text('Restore failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2641,7 +2752,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       setState(() {});
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('Save failed: $e')));
+        messenger.showSnackBar(SnackBar(content: Text('Save failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2676,7 +2787,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       );
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('Export failed: $e')));
+        messenger.showSnackBar(SnackBar(content: Text('Export failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2722,7 +2833,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('Fix failed: $e')));
+        messenger.showSnackBar(SnackBar(content: Text('Fix failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -2818,7 +2929,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       }
     } catch (e) {
       if (ctx.mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('Rollback failed: $e')));
+        messenger.showSnackBar(SnackBar(content: Text('Rollback failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -3022,27 +3133,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                     ),
                   if (app['open_url'] != null)
                     OutlinedButton(
-                      onPressed: () {
-                        final url = app['open_url'].toString();
-                        showDialog<void>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('App URL'),
-                            content: SelectableText(url),
-                            actions: [
-                              TextButton(
-                                onPressed: () =>
-                                    _copyText(context, url, 'App URL'),
-                                child: const Text('Copy'),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx),
-                                child: const Text('Close'),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                      key: const Key('open_app_button'),
+                      onPressed: () => _openAppUrl(app['open_url'].toString()),
                       child: const Text('Open app'),
                     ),
                   OutlinedButton(
@@ -3111,7 +3203,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -3195,19 +3287,41 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     }
   }
 
+  /// BUG.192: wait for the confirm-write task to finish before claiming
+  /// success; the HTTP 202 only means the task was queued.
+  Future<Map<String, dynamic>?> _pollActionRun(
+    String ideaId,
+    String? runId,
+  ) async {
+    if (runId == null || runId.isEmpty) return null;
+    final client = ref.read(apiClientProvider);
+    final deadline = DateTime.now().add(const Duration(minutes: 50));
+    while (mounted && DateTime.now().isBefore(deadline)) {
+      final data = await client.get(
+        '/api/v1/ideas/$ideaId/actions/$runId/status',
+      );
+      final map = data is Map ? Map<String, dynamic>.from(data) : null;
+      final status = (map?['status'] ?? '').toString().toUpperCase();
+      if (status == 'SUCCESS' || status == 'FAILED') return map;
+      await Future<void>.delayed(const Duration(seconds: 3));
+    }
+    return null;
+  }
+
   Future<void> _writeBuildFiles(String ideaId, ActionResult result) async {
-    try {
-      final targetId =
-          result.targetId ?? result.output?['target_id']?.toString();
-      if (targetId == null) {
+    final targetId =
+        result.targetId ?? result.output?['target_id']?.toString();
+    if (targetId == null) {
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('No build target found.')));
-        return;
       }
-      await ref
-          .read(apiClientProvider)
-          .post(
+      return;
+    }
+    if (mounted) setState(() => _writingBuild = true);
+    try {
+      final accepted = await ref.read(apiClientProvider).post(
             '/api/v1/ideas/$ideaId/actions',
             body: {
               'action_type': 'BUILD_CODE',
@@ -3215,6 +3329,24 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
               'confirm_build': true,
             },
           );
+      final runId = (accepted is Map ? accepted['run_id'] : null)?.toString();
+      final status = await _pollActionRun(ideaId, runId);
+      final state = (status?['status'] ?? '').toString().toUpperCase();
+      if (state == 'FAILED' || (status != null && state != 'SUCCESS')) {
+        final reason = status == null
+            ? 'Writing files is still running. Keep this page open; it updates automatically.'
+            : friendlyError(
+                status['error']?.toString() ??
+                    'Writing files did not finish. Try again.',
+              );
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(reason)));
+        }
+        await _loadDetail();
+        return;
+      }
       final instanceId = _detail?.idea.instanceId;
       if (instanceId != null) {
         try {
@@ -3230,14 +3362,16 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('Build written.')));
-        _loadDetail();
+        await _loadDetail();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
+    } finally {
+      if (mounted && _writingBuild) setState(() => _writingBuild = false);
     }
   }
 
@@ -3259,6 +3393,188 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     } catch (_) {
       return null;
     }
+  }
+
+  /// Cached state for the guided checklist (REQ.155). Created on detail load
+  /// rather than in FutureBuilder.build so 5 s polls never blank the card.
+  Future<Map<String, dynamic>?> _loadChecklistState(IdeaDetail detail) async {
+    final instanceId = detail.idea.instanceId;
+    Map<String, dynamic>? verification;
+    try {
+      verification = await ref
+          .read(ideasRepositoryProvider)
+          .buildVerification(detail.idea.id);
+    } catch (_) {}
+    final app = instanceId == null
+        ? null
+        : await _loadManagedApp(instanceId, detail.idea.id);
+    return {
+      'verification': verification,
+      'app': app,
+    };
+  }
+
+  void _switchToTab(IdeaDetail detail, String prefix) {
+    final index = _buildTabs(detail)
+        .indexWhere((t) => (t.text ?? '').startsWith(prefix));
+    if (index >= 0) _tabs.animateTo(index);
+  }
+
+  /// REQ.155: launch the generated app in a browser tab with a plain
+  /// copy-and-paste fallback if the browser blocks the popup.
+  Future<void> _openAppUrl(String url) async {
+    bool opened = false;
+    try {
+      opened = await openExternalUrl(url);
+    } catch (_) {}
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Open your app'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              opened
+                  ? 'Your app should open in a new browser tab. If it did not, copy this link and paste it into a new tab:'
+                  : 'Copy this link and paste it into a new browser tab to open your app:',
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            SelectableText(url),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => _copyText(ctx, url, 'App URL'),
+            child: const Text('Copy link'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// REQ.155: one plain-language path from an Idea to a running app.
+  Widget _createAppChecklist(IdeaDetail detail) {
+    final hasBrief = detail.actions.any((a) => a.actionType == 'PRD_DOC');
+    final hasDesign = detail.actions.any((a) => a.actionType == 'DESIGN_DOC');
+    final build = detail.actions
+        .where((a) => a.actionType == 'BUILD_CODE' && a.isCurrent)
+        .firstOrNull;
+    final hasPreview = build != null;
+    final isWritten = build?.output?['written'] == true;
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _checklistStateFuture,
+      builder: (ctx, snapshot) {
+        final verification = (snapshot.data?['verification'] as Map?) ?? const {};
+        final app = snapshot.data?['app'] as Map<String, dynamic>?;
+        final verified = verification['healthy'] == true ||
+            verification['status'] == 'healthy' ||
+            verification['ok'] == true;
+        final appState = (app?['live']?['state'] ?? app?['state'] ?? '')
+            .toString();
+        final openUrl = app?['open_url']?.toString();
+        final steps = <({String label, bool done, String? action, VoidCallback? onTap})>[
+          (
+            label: '1. Write a Brief',
+            done: hasBrief,
+            action: hasBrief ? null : 'Run Brief',
+            onTap: () => _regenerateAction('PRD_DOC', 'Brief'),
+          ),
+          (
+            label: '2. Create a Design',
+            done: hasDesign,
+            action: hasDesign ? null : 'Run Design',
+            onTap: () => _regenerateAction('DESIGN_DOC', 'Design'),
+          ),
+          (
+            label: '3. Generate a Build preview',
+            done: hasPreview,
+            action: hasPreview ? null : 'Run Build',
+            onTap: () => _regenerateAction('BUILD_CODE', 'Build'),
+          ),
+          (
+            label: '4. Write the app files',
+            done: isWritten,
+            action: isWritten || !hasPreview ? null : 'Review & write',
+            onTap: () => _switchToTab(detail, 'Build'),
+          ),
+          (
+            label: '5. Check that the app starts',
+            done: verified,
+            action: !isWritten ? null : (verified ? null : 'Verify'),
+            onTap: () => _switchToTab(detail, 'Build'),
+          ),
+          (
+            label: '6. Start the app',
+            done: appState == 'running',
+            action: !verified || app == null
+                ? null
+                : (appState == 'running' ? null : 'Start'),
+            onTap: app != null && detail.idea.instanceId != null
+                ? () => _startManagedApp(
+                    detail.idea.instanceId!,
+                    app['id'].toString(),
+                  )
+                : null,
+          ),
+          (
+            label: '7. Open your app',
+            done: false,
+            action: openUrl != null && appState == 'running' ? 'Open app' : null,
+            onTap: openUrl != null ? () => _openAppUrl(openUrl) : null,
+          ),
+        ];
+        return Card(
+          key: const Key('create_app_checklist'),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Create your app',
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                const Text(
+                  'Follow these steps in order. Each step explains what happened if it needs attention.',
+                  style: TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                for (final step in steps)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Icon(
+                          step.done
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          size: 18,
+                          color: step.done ? Colors.green : Colors.grey,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(child: Text(step.label)),
+                        if (step.action != null && step.onTap != null)
+                          TextButton(
+                            onPressed: step.onTap,
+                            child: Text(step.action!),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _configureManagedApp(String instanceId, String ideaId) async {
@@ -3295,7 +3611,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -3315,7 +3631,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -3335,7 +3651,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -3472,7 +3788,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     final sessions = ref.watch(_chatSessionsProvider(widget.ideaId));
     return sessions.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Chat failed: $e')),
+      error: (e, _) => Center(child: Text('Chat failed: ${friendlyError(e)}')),
       data: (list) => ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
@@ -3752,7 +4068,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       ),
       error: (e, _) => Align(
         alignment: Alignment.centerLeft,
-        child: Text('Actions unavailable: $e'),
+        child: Text('Actions unavailable: ${friendlyError(e)}'),
       ),
       data: (payload) {
         final actions = (payload['actions'] as List? ?? const [])
@@ -3845,9 +4161,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Run full pipeline?'),
+        title: const Text('Create your app?'),
         content: const Text(
-          'This will run Brief, Design and Build (preview) automatically, skipping any that already exist. It may take several minutes.',
+          'This will run Brief, Design and a Build preview automatically, skipping any that already exist. It may take several minutes. '
+          'When the preview is ready, the checklist will guide you through writing the files, checking the app and opening it.',
         ),
         actions: [
           TextButton(
@@ -3868,7 +4185,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Full pipeline queued. Status is shown at the bottom.',
+              'Brief, Design and Build preview queued. Follow the "Create your app" checklist to finish and open your app.',
             ),
           ),
         );
@@ -3999,7 +4316,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -4017,7 +4334,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Failed: ${friendlyError(e)}')));
       }
     }
   }
@@ -4052,7 +4369,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Chat failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('Chat failed: ${friendlyError(e)}')));
       }
     } finally {
       if (mounted) {
@@ -4181,7 +4498,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     );
     return comments.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Text('Comments failed: $e'),
+      error: (e, _) => Text('Comments failed: ${friendlyError(e)}'),
       data: (items) => Column(
         children: [
           for (final c in items) _commentTile(c, 0),
