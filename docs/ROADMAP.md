@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.140.6 · **Date:** 2027-01-01 · **Branch:** `fix/checkpoint-isolation`
+**Version:** 0.140.7 · **Date:** 2027-01-01 · **Branch:** `fix/first-run-self-service`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -52,13 +52,6 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
 
-## R9 — First-install self-service (P0/P1)
-
-| ID | Status | Item | Notes / acceptance |
-| --- | --- | --- | --- |
-| REQ.158 | planned | **Working defaults on first install** | Auto-pull default role models on startup/first run, grant plain `USER` the permissions needed for Brief/Design/Build/Write, document or mount build-root host paths in stock `docker-compose.yml`, and surface AI settings/build-root prerequisites inside Flutter (no "Admin → AI Settings" screen that does not exist). `app/services/model_routing.py:30-31`, `app/utils/roles.py:11-26`, `docker-compose.yml:38-46`. Design: `docs/design/REQ.158-first-run-self-service.md`. |
-| BUG.115 | in-progress | **Review poor success in generating working apps** | Measurement gate remains in R9: re-run `scripts/build_funnel_report.py` after ~10 new written builds; close when >80% boot on first verify over a rolling 10-build window. |
-
 ## Release Unassigned — no phase
 
 | ID       | Status      | Item                                           | Notes / acceptance                                                                                                                                                                                                                                                                                                                |
@@ -68,6 +61,7 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | BUG.010  | HOLD        | **Spend/budget tab duplication**               | If AI Provider Spend tab is different from AI Providers / Configure / Monthly budgets, then remove the duplication                                                                                                                                                                                                                |
 | BUG.070  | HOLD        | **System settings tile wording**               | On the Admin Panel, update the System settings tile to read "System Settings Platform, location, build location" (old BUG.001 was reused for a different fix)                                                                                                                                                                     |
 | REQ.073  | planned     | **Guardrails**                                 | Guardrails.                                                                                                                                                                                                                                                                                                                       |
+| BUG.115  | in-progress | **Review poor success in generating working apps** | Measurement gate only: re-run `scripts/build_funnel_report.py` after ~10 new written builds; close when >80% boot on first verify over a rolling 10-build window.                                                                                                                                                                  |
 | REQ.130  | planned     | **Tags on Ideas**                              | Add support for Tags on Ideas<br>An idea can have 1, 1 or many tags<br>A user can search for tags<br>Tags can selected from existing, or new ones added<br><br>The idea is that Tags can allow the user to group related Ideas (by any arbitrary dimension - by Customer, by forecasted release, priority, functional capability) |
 | REQ.159  | planned     | _(next REQ id — reserve)_                      | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused.                                                                                                                                                                                                                        |
 | BUG.199  | planned     | _(next BUG id — reserve)_                      | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused.                                                                                                                                                                                                                                |
@@ -148,7 +142,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **REQ.155** — Guided "Create your app" journey from Idea to running app, with plain failure states and a real "Open app" action. Design: `docs/design/REQ.155-guided-app-creation.md`. *(v0.140.4)*
 - **REQ.156** — Reliable diff-audit gate: scaffold-free context, regeneration allowed on first release audit, in-flight gate state, honest fail-open. Design: `docs/design/REQ.156-audit-gate-reliability.md`. *(v0.140.5)*
 - **REQ.157** — Per-target checkpoint isolation on shared build repos, preventing sibling rollback. Design: `docs/design/REQ.157-checkpoint-isolation.md`. *(v0.140.6)*
-- **REQ.158** — Working first-install defaults: auto-pulled models, USER permissions, build-root mounts and in-app setup guidance. Design: `docs/design/REQ.158-first-run-self-service.md`. *(planned, R9)*
+- **REQ.158** — Working first-install defaults: auto-pulled models, USER permissions, build-root mounts and in-app setup guidance. Design: `docs/design/REQ.158-first-run-self-service.md`. *(v0.140.7)*
 - **REQ.159** — _(reserve — next free REQ id.)_ *(outstanding)*
 - **BUG.191** — Failed single-action runs are invisible on Idea detail; raw `ApiException(...)` strings leak into the UI. *(v0.140.4)*
 - **BUG.192** — "Build written." shown before confirm-write finishes; now polls actual status. *(v0.140.4)*

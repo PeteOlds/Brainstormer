@@ -16,6 +16,10 @@ USER_PERMS = frozenset(
         "create_idea",
         "edit_own_idea",
         "iterate_own",
+        # REQ.158: a plain USER must be able to run Brief/Design/Build
+        # and move an idea through its lifecycle without admin intervention.
+        "run_actions",
+        "change_status",
     }
 )
 

@@ -46,6 +46,16 @@ class OllamaClient:
             data = response.json()
             return data.get("models", [])
 
+    def pull_model_sync(self, model: str, timeout: float = 1800.0) -> None:
+        """Pull a model into local Ollama (REQ.158 first-run bootstrap)."""
+        with httpx.Client(timeout=timeout) as client:
+            with client.stream(
+                "POST", f"{self.base_url}/api/pull", json={"name": model}
+            ) as response:
+                response.raise_for_status()
+                for _line in response.iter_lines():
+                    pass
+
     def is_model_available(self, model: str) -> bool:
         """Check if a model is installed in this Ollama instance."""
         models = self.list_models_sync()

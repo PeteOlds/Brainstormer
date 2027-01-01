@@ -263,7 +263,7 @@ def _missing_target_reason(child, reason: str | None) -> str:
     return (
         f"{getattr(child, 'reference_code', 'This idea')}: "
         f"{reason or 'no build repo could be resolved.'} "
-        "Set one on the release card or in Admin → AI Settings."
+        "Set one on the release card or in Settings."
     )
 
 
