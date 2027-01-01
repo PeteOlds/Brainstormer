@@ -62,7 +62,10 @@ def make_idea(instance, author, ref="IDEA-R1", prompt=None, status="SPARK"):
 
 
 def test_role_matrix_unit():
-    assert "run_actions" not in role_permissions("USER")
+    # REQ.158: plain USER can run Brief/Design/Build and change status.
+    assert "run_actions" in role_permissions("USER")
+    assert "change_status" in role_permissions("USER")
+    assert "manage_config" not in role_permissions("USER")
     assert "run_actions" in role_permissions("DEVELOPER")
     assert "edit_docs" in role_permissions("BA")
     assert "flag_comments" in role_permissions("BA")
@@ -170,13 +173,14 @@ def test_role_gates(app, client):
             ).status_code
             == 202
         )
+        # REQ.158: plain USER is allowed to run secondary actions.
         assert (
             client.post(
                 f"/api/v1/ideas/{iid}/actions",
                 json={"action_type": "REFINE", "confirm": True},
                 headers=plain_h,
             ).status_code
-            == 403
+            == 202
         )
 
     res = client.get("/api/v1/discovery", headers=dev_h)
@@ -207,7 +211,8 @@ def test_role_gates(app, client):
     res = client.patch(
         f"/api/v1/ideas/{iid}/status", json={"status": "SHIP"}, headers=plain_h
     )
-    assert res.status_code == 403
+    # REQ.158: plain USER may move an idea through its lifecycle.
+    assert res.status_code == 200
 
     res = client.patch(f"/api/v1/comments/{iid}/flag", json={}, headers=ba_h)
     assert res.status_code in (400, 404)
@@ -329,7 +334,7 @@ def test_can_edit_idea_unit(app):
             assert can_edit_idea(author, idea) is True
             assert can_edit_idea(other, idea) is False
             assert has_permission(author, "vote", inst.id) is True
-            assert has_permission(other, "run_actions", inst.id) is False
+            assert has_permission(other, "run_actions", inst.id) is True
             assert has_permission(author, "change_status", None) is False
         finally:
             g.pop("instance_id", None)

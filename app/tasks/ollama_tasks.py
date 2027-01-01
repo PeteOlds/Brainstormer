@@ -1310,9 +1310,7 @@ def run_pipeline_step(
 
             target, reason = resolve_build_target(idea, allow_create=True)
             if target is None:
-                msg = "No build repo selected. " + (
-                    reason or "Add one in Admin → AI Settings."
-                )
+                msg = "No build repo selected. " + (reason or "Add one in Settings.")
                 logger.warning(
                     "full_pipeline_no_build_target",
                     idea_id=idea_id,
@@ -1746,7 +1744,7 @@ def run_secondary_action(
                     reason = (
                         "No build repo matched this run's target. Registered "
                         f"repos for this instance: {names}. Pick one on the "
-                        "Build tab or add one in Admin → AI Settings."
+                        "Build tab or add one in Settings."
                     )
                     _record_failure(run_id, reason)
                     _raise_if_pipeline(run_id, reason)

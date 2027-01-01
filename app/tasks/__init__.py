@@ -114,11 +114,17 @@ def init_celery(app):
             "app.tasks.release_tasks.*": {"queue": "default"},
             "app.tasks.github_tasks.*": {"queue": "default"},
             "app.tasks.test_tasks.*": {"queue": "default"},
+            "app.tasks.setup_tasks.*": {"queue": "default"},
         },
         beat_schedule={
             "check-due-prompts": {
                 "task": "app.tasks.ollama_tasks.check_due_prompts",
                 "schedule": 60.0,
+            },
+            # REQ.158: idempotent first-run model pull on a fresh install.
+            "bootstrap-models": {
+                "task": "app.tasks.setup_tasks.bootstrap_models",
+                "schedule": 3600.0,
             },
             "beat-heartbeat": {
                 "task": "app.tasks.maintenance_tasks.beat_heartbeat",
@@ -148,6 +154,7 @@ def init_celery(app):
     from . import maintenance_tasks  # noqa: F401
     from . import ollama_tasks  # noqa: F401
     from . import release_tasks  # noqa: F401
+    from . import setup_tasks  # noqa: F401
     from . import supervision_tasks  # noqa: F401
     from . import test_tasks  # noqa: F401
 

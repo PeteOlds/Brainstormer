@@ -696,7 +696,7 @@ def bulk_run_action(user, release_id):
                     "reference_code": child.reference_code,
                     "reason": (
                         "No build repo selected. "
-                        f"{target_error or 'Add one in Admin → AI Settings.'}"
+                        f"{target_error or 'Add one in Settings.'}"
                     ),
                 }
             )

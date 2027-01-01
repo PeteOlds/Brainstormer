@@ -35,6 +35,11 @@ class Config:
     # Ollama
     OLLAMA_BASE_URL = get_env("OLLAMA_BASE_URL", "http://localhost:11434")
     OLLAMA_TIMEOUT = int(get_env("OLLAMA_TIMEOUT", "120"))
+    # REQ.158: first-run model bootstrap. Idempotent and opt-out.
+    SETUP_AUTO_PULL_MODELS = get_env("SETUP_AUTO_PULL_MODELS", "1") == "1"
+    SETUP_DEFAULT_MODELS = get_env(
+        "SETUP_DEFAULT_MODELS", "qwen2.5-coder:14b,gemma3:latest"
+    )
 
     # OpenCode provider (shared server identity; no per-instance key).
     # OPENCODE_BIN is the CLI binary; OPENCODE_WORKSPACE_DIR is the repo

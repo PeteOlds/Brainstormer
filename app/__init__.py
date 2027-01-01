@@ -95,6 +95,9 @@ def create_app(config_name: str | None = None, init_celery_app: bool = True):
     app.register_blueprint(billing_bp, url_prefix="/api/v1")
     app.register_blueprint(releases_bp, url_prefix="/api/v1")
     app.register_blueprint(invites_bp, url_prefix="/api/v1")
+    from .routes.setup import setup_bp
+
+    app.register_blueprint(setup_bp, url_prefix="/api/v1")
 
     if flutter_root:
         flutter_path = os.path.abspath(flutter_root)

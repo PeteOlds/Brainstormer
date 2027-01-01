@@ -119,7 +119,7 @@ def ensure_target_for_idea(idea, created_by_id=None):
     roots = build_roots()
     if not roots:
         return None, (
-            "No build roots are configured. Add one in Admin → AI Settings "
+            "No build roots are configured. Add one in Settings "
             "before running a build."
         )
     folder = _safe_folder(name)
@@ -155,7 +155,7 @@ def ensure_target_for_idea(idea, created_by_id=None):
         )
         return None, (
             "The repo folder was created but could not be registered. "
-            "Add it in Admin → AI Settings."
+            "Add it in Settings."
         )
 
     logger.info(
@@ -173,11 +173,11 @@ def _no_target_reason(idea, root, release, targets) -> str:
     if len(targets) > 1:
         return (
             f"No build repo matched {wanted} (registered: {names}). "
-            "Pick one on the Build tab or add one in Admin → AI Settings."
+            "Pick one on the Build tab or add one in Settings."
         )
     return (
         f"No build repo is registered for {wanted}. "
-        "Add one in Admin → AI Settings or pick one on the Build tab."
+        "Add one in Settings or pick one on the Build tab."
     )
 
 

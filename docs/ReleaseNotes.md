@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.140.7 — 2027-01-01
+
+### Features
+
+- **REQ.158 — Working defaults on first install.**
+  - **What changed:** Plain `USER` now has `run_actions` and `change_status`; added an idempotent `bootstrap_models` background task (`app/tasks/setup_tasks.py`, beat hourly, opt-out via `SETUP_AUTO_PULL_MODELS=0`) that pulls the seeded role models from Ollama and records status in `SystemSettings.ai_connections['bootstrap']`; added `/api/v1/setup/status` and `/api/v1/setup/retry` plus a plain "Getting started" card on the Idea tab; stock `docker-compose.yml` now mounts and configures `/app/projects` and `/builds` on web and all workers; replaced "Admin → AI Settings" error text with "Settings". Design: `docs/design/REQ.158-first-run-self-service.md`.
+  - **Why:** A fresh `docker compose up` had no models pulled, no USER permissions to run actions, and no build-root mounts — so a non-technical user could not get a working app without developer setup.
+  - **What you now see:** A plain "Getting started" card with download progress and a Retry setup button when prerequisites are missing; a newly created user can run Brief, Design and Build immediately.
+  - **Migration/configuration:** Optional `SETUP_AUTO_PULL_MODELS`, `SETUP_DEFAULT_MODELS`, `PROJECTS_ROOT` and `BUILDS_ROOT` env vars. No schema change (status lives in the existing `system_settings.ai_connections` JSON). Recreate containers to pick up compose mounts.
+  - **Verification:** `tests/integration/test_first_run_setup.py`, `flutter analyze`, full `flutter test`, web bundle and full `pytest` pass.
+
 ## v0.140.6 — 2027-01-01
 
 ### Features

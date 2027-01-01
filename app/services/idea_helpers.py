@@ -149,8 +149,7 @@ def _enqueue_action(idea, action_type, extra=None, triggered_by="manual"):
             return (
                 None,
                 None,
-                "No build repo selected. "
-                f"{reason or 'Add one in Admin → AI Settings.'}",
+                "No build repo selected. " f"{reason or 'Add one in Settings.'}",
             )
         extra["target_id"] = str(target.id)
         # REQ.151: preview generations get an adversarial diff audit on the

@@ -460,6 +460,7 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   bool _diagnosingApp = false;
   bool _writingBuild = false;
   Future<Map<String, dynamic>?>? _checklistStateFuture;
+  Future<Map<String, dynamic>?>? _setupStatusFuture;
   List<Map<String, dynamic>> _similar = const [];
   bool _similarLoading = false;
   Object? _similarError;
@@ -483,6 +484,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           setState(() {
             _detail = detail;
             _checklistStateFuture = _loadChecklistState(detail);
+          _setupStatusFuture = _loadSetupStatus();
+            _setupStatusFuture = _loadSetupStatus();
             // REQ.132: seed the refine panel from the current REFINE
             // result so the snapshot card (and applied state) survive
             // a page reload.
@@ -1032,6 +1035,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         _createAppChecklist(detail),
+        const SizedBox(height: AppSpacing.sm),
+        _gettingStartedCard(),
         const SizedBox(height: AppSpacing.sm),
         IdeaContentSection(
           content: idea.content ?? idea.summary ?? '',
@@ -3471,6 +3476,77 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
           ),
         ],
       ),
+    );
+  }
+
+  Future<Map<String, dynamic>?> _loadSetupStatus() async {
+    try {
+      final data = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/setup/status');
+      return data is Map ? Map<String, dynamic>.from(data) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _retrySetup() async {
+    try {
+      await ref.read(apiClientProvider).post('/api/v1/setup/retry');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Setup check started.')),
+        );
+        setState(() => _setupStatusFuture = _loadSetupStatus());
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed: ${friendlyError(e)}')),
+        );
+      }
+    }
+  }
+
+  /// REQ.158: surface first-run prerequisites in plain language instead of
+  /// telling non-technical users to run shell commands or visit a missing
+  /// "Admin → AI Settings" screen.
+  Widget _gettingStartedCard() {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _setupStatusFuture,
+      builder: (ctx, snap) {
+        final data = snap.data;
+        if (data == null || data['ready'] == true) {
+          return const SizedBox.shrink();
+        }
+        final msg = (data['message'] ?? 'Setting up your AI models…').toString();
+        final busy = data['bootstrap'] is Map &&
+            (data['bootstrap'] as Map)['state'] == 'running';
+        return Card(
+          key: const Key('getting_started_card'),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Getting started',
+                    style: Theme.of(ctx).textTheme.titleSmall),
+                const SizedBox(height: AppSpacing.xs),
+                Text(msg),
+                if (busy) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  const LinearProgressIndicator(),
+                ],
+                const SizedBox(height: AppSpacing.xs),
+                TextButton(
+                  onPressed: _retrySetup,
+                  child: const Text('Retry setup'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
