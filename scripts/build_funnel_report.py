@@ -5,7 +5,7 @@ model, failure taxonomy, preview → written funnel, written-build
 verification presence, managed-app states, and test outcomes for
 written ideas. Run inside the web container (DATABASE_URL → Postgres):
 
-    python scripts/build_funnel_report.py [--days 30] [--json] [--idea IDEA-4794]
+    python scripts/build_funnel_report.py [--days 30] [--window 10] [--json] [--idea IDEA-4794]
 
 The taxonomy buckets below are the BUG.115 investigation categories;
 keep them in sync with the failure strings the pipeline actually emits.
@@ -24,6 +24,7 @@ from app import create_app  # noqa: E402
 from app.extensions import db  # noqa: E402
 from app.models import Idea, ManagedApp, PromptRun, SecondaryActionResult  # noqa: E402
 from app.models.idea_test import IdeaTest  # noqa: E402
+from app.models.types import ensure_aware  # noqa: E402
 
 
 def failure_category(error: str) -> str:
@@ -61,7 +62,71 @@ def _status(run) -> str:
     return str(run.status).split(".")[-1]
 
 
-def collect_report(days: int | None = None, idea_ref: str | None = None) -> dict:
+FIRST_VERIFY_GATE_PCT = 80.0
+
+
+def _verification_state(row) -> str:
+    """Verification outcome recorded on a written BUILD_CODE version."""
+    data = row.result_data or {}
+    verification = data.get("verification")
+    if isinstance(verification, dict) and verification.get("state"):
+        return str(verification["state"])
+    if data.get("verification_status") or data.get("boot_status"):
+        return "recorded"
+    return "none"
+
+
+def _execute_sort_key(row):
+    value = getattr(row, "executed_at", None)
+    if value is None:
+        return datetime.min.replace(tzinfo=timezone.utc)
+    return ensure_aware(value)
+
+
+def rolling_first_verify(written: list, window: int = 10) -> dict:
+    """BUG.115 gate: first-verify boot rate over the latest N written builds.
+
+    Each written BUILD_CODE version carries the verification recorded for
+    that exact version (``result_data.verification.state``); ``healthy``
+    means it booted on first verify. Versions with ``none``/``pending``/
+    ``starting`` count as not booting. The gate requires a full window and
+    >80% healthy.
+    """
+    latest = sorted(written, key=_execute_sort_key, reverse=True)[:window]
+    samples = []
+    for row in latest:
+        executed = getattr(row, "executed_at", None)
+        samples.append(
+            {
+                "reference_code": (
+                    getattr(getattr(row, "idea", None), "reference_code", None)
+                    or str(getattr(row, "idea_id", ""))
+                ),
+                "executed_at": (
+                    ensure_aware(executed).isoformat() if executed is not None else None
+                ),
+                "state": _verification_state(row),
+            }
+        )
+    total = len(samples)
+    healthy = sum(1 for s in samples if s["state"] == "healthy")
+    rate = round(healthy / total * 100, 1) if total else None
+    return {
+        "window": window,
+        "total": total,
+        "healthy": healthy,
+        "rate_pct": rate,
+        "gate_pct": FIRST_VERIFY_GATE_PCT,
+        "gate_met": total >= window
+        and rate is not None
+        and rate > FIRST_VERIFY_GATE_PCT,
+        "samples": samples,
+    }
+
+
+def collect_report(
+    days: int | None = None, idea_ref: str | None = None, window: int = 10
+) -> dict:
     """Assemble the funnel dict (also the integration-test entry point)."""
     from app.services.model_routing import role_for_action
 
@@ -127,15 +192,6 @@ def collect_report(days: int | None = None, idea_ref: str | None = None) -> dict
     results = SecondaryActionResult.query.filter_by(action_type="BUILD_CODE").all()
     written = [r for r in results if (r.result_data or {}).get("written")]
 
-    def _verification_state(row) -> str:
-        data = row.result_data or {}
-        verification = data.get("verification")
-        if isinstance(verification, dict) and verification.get("state"):
-            return str(verification["state"])
-        if data.get("verification_status") or data.get("boot_status"):
-            return "recorded"
-        return "none"
-
     verification_by_state = Counter(_verification_state(r) for r in written)
     with_verification = sum(
         count
@@ -159,6 +215,7 @@ def collect_report(days: int | None = None, idea_ref: str | None = None) -> dict
         "written_total": len(written),
         "written_with_verification": with_verification,
         "written_verification_by_state": dict(verification_by_state),
+        "rolling_first_verify": rolling_first_verify(written, window=window),
         "managed_apps_by_state": dict(Counter(a.state for a in apps)),
         "idea_tests_by_status": dict(Counter(t.status.value for t in tests)),
         "worst_ideas_by_failed_builds": [
@@ -179,6 +236,17 @@ def format_report(report: dict) -> str:
         f"{report['written_with_verification']} with recorded verification "
         f"(by state: {report.get('written_verification_by_state', {})})"
     )
+    gate = report.get("rolling_first_verify")
+    if gate:
+        lines.append(
+            f"Rolling first-verify boot (last {gate['window']} written): "
+            f"{gate['healthy']}/{gate['total']} = {gate['rate_pct']}% "
+            f"(gate >{gate['gate_pct']}%: {'MET' if gate['gate_met'] else 'NOT MET'})"
+        )
+        lines.append(
+            "  samples: "
+            + ", ".join(f"{s['reference_code']}={s['state']}" for s in gate["samples"])
+        )
     lines.append(f"Managed apps by state: {report['managed_apps_by_state']}")
     lines.append(f"Idea tests by status: {report['idea_tests_by_status']}")
     lines.append(
@@ -193,12 +261,18 @@ def main() -> int:
         "--days", type=int, default=None, help="Only last N days of runs"
     )
     parser.add_argument("--idea", help="Only this reference code (e.g. IDEA-4794)")
+    parser.add_argument(
+        "--window",
+        type=int,
+        default=10,
+        help="Rolling first-verify window (BUG.115 gate; default 10)",
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON")
     args = parser.parse_args()
 
     app = create_app(init_celery_app=False)
     with app.app_context():
-        report = collect_report(days=args.days, idea_ref=args.idea)
+        report = collect_report(days=args.days, idea_ref=args.idea, window=args.window)
         db.session.remove()
     print(json.dumps(report, indent=2) if args.json else format_report(report))
     return 0

@@ -1,7 +1,9 @@
 """BUG.115 measure-first: failure taxonomy + funnel collection."""
 
 import importlib.util
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 SPEC = importlib.util.spec_from_file_location(
     "build_funnel_report",
@@ -90,6 +92,11 @@ def test_collect_report_funnel_counts(app):
         assert report["written_with_verification"] == 1
         assert report["written_verification_by_state"] == {"healthy": 1}
         assert report["managed_apps_by_state"] == {"failed": 1}
+        assert report["rolling_first_verify"]["total"] == 1
+        assert report["rolling_first_verify"]["healthy"] == 1
+        assert report["rolling_first_verify"]["rate_pct"] == 100.0
+        assert report["rolling_first_verify"]["gate_met"] is False  # needs 10 builds
+        assert "Rolling first-verify boot" in funnel.format_report(report)
 
 
 def test_collect_report_breaks_down_by_model_role(app):
@@ -147,3 +154,47 @@ def test_collect_report_breaks_down_by_model_role(app):
         assert report["runs_by_role"]["analysis"]["success"] == 1
         assert report["runs_by_role"]["analysis"]["failed"] == 1
         assert report["runs_by_role"]["analysis"]["avg_seconds"] == 3.2
+
+
+def _written_row(index, state, base):
+    return SimpleNamespace(
+        idea=SimpleNamespace(reference_code=f"IDEA-{index:04d}"),
+        idea_id=None,
+        executed_at=base - timedelta(hours=index),
+        result_data={
+            "written": True,
+            "verification": {"state": state},
+        },
+    )
+
+
+def test_rolling_first_verify_gate_requires_full_window_and_over_80_pct():
+    """BUG.115: >80% on 10 newest written builds, none/pending count as fail."""
+    base = datetime.now(timezone.utc)
+    rows = [
+        _written_row(i, "healthy" if i <= 8 else "failed", base) for i in range(1, 11)
+    ]
+    gate = funnel.rolling_first_verify(rows, window=10)
+    assert gate["total"] == 10
+    assert gate["healthy"] == 8
+    assert gate["rate_pct"] == 80.0
+    assert gate["gate_met"] is False  # strictly >80%
+
+    rows[9].result_data["verification"]["state"] = "healthy"
+    gate = funnel.rolling_first_verify(rows, window=10)
+    assert gate["healthy"] == 9
+    assert gate["rate_pct"] == 90.0
+    assert gate["gate_met"] is True
+
+    # An older healthy build must not be counted when 11 exist.
+    rows.append(_written_row(11, "healthy", base))
+    gate = funnel.rolling_first_verify(rows, window=10)
+    assert gate["total"] == 10
+    assert gate["healthy"] == 9
+    assert gate["samples"][-1]["reference_code"] == "IDEA-0010"
+
+    # Missing verification counts as not booting.
+    rows[0].result_data["verification"] = {}
+    gate = funnel.rolling_first_verify(rows, window=10)
+    assert gate["healthy"] == 8
+    assert gate["gate_met"] is False

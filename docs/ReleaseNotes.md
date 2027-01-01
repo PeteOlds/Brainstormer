@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.140.8 — 2027-01-02
+
+### Features
+
+- **BUG.115 measurement gate is now automatic.**
+  - **What changed:** `scripts/build_funnel_report.py` adds `rolling_first_verify` (JSON) and a "Rolling first-verify boot" report line with per-build samples: the first-verify healthy rate over the 10 newest written builds (`--window` override), requiring a full window and strictly >80% to pass. Missing or pending verification counts as not booting.
+  - **Why:** BUG.115's only outstanding requirement was a measurable >80% boot-on-first-verify gate over a rolling 10-build window; previously the report gave aggregate verification counts only, so the gate had to be computed by hand.
+  - **What you now see:** `Rolling first-verify boot (last 10 written): 6/10 = 60.0% (gate >80.0%: NOT MET)` plus `IDEA-xxxx=healthy|failed` samples. BUG.115 stays in-progress until ≥10 new written builds pass the gate.
+  - **Migration/configuration:** None (read-only report script).
+  - **Verification:** `tests/unit/test_build_funnel_report.py` covers the 80% boundary, full-window requirement, newest-10 ordering and missing verification; live report run against Postgres.
+
 ## v0.140.7 — 2027-01-01
 
 ### Features
