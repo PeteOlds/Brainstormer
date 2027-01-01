@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.140.3 · **Date:** 2027-01-01 · **Branch:** `fix/opencode-build-capacity`
+**Version:** 0.140.4 · **Date:** 2027-01-01 · **Branch:** `agent/non-technical-app-path`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -52,6 +52,41 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
 
+## R6 — Non-technical app path: visible failures and guided last mile (P0)
+
+Restores the primary objective: a non-technical user can follow one path from Idea to a running app, and any failed step explains itself in plain language with a retry.
+
+| ID | Status | Item | Notes / acceptance |
+| --- | --- | --- | --- |
+| BUG.191 | planned | **Failed actions are invisible on Idea detail** | Show the latest failed `PromptRun` reason in plain language on the affected Brief/Design/Build tab with a Retry button; strip raw `ApiException(...)` strings across handlers. `app/routes/ideas.py:1176-1205`, `flutter/lib/features/ideas/idea_detail_page.dart:1090,1174,1285`. |
+| BUG.192 | planned | **"Build written." claimed before confirm finishes** | Poll confirm-write status instead of showing success on the HTTP 202; show running/failed state with reason. `idea_detail_page.dart:3198-3242`, `app/tasks/ollama_tasks.py:568-591,713-737`. |
+| REQ.155 | planned | **Guided "Create your app" journey** | One checklist through Brief → Design → Build preview → Write files → Verify → Start → Open app; "Run full pipeline" continues to write/verify/start or hands off explicitly; "Open app" launches the URL in a browser tab (or instructs plainly) rather than a copy-only dialog. `app/tasks/ollama_tasks.py:1001`, `idea_detail_page.dart:3023-3047,3844-3873`. Design: `docs/design/REQ.155-guided-app-creation.md`. |
+| REQ.135 | planned | **Running-task indicator on tabs** | Promoted from HOLD into R6: persistent indicator on a tab while a build/action is in flight (complements BUG.192). |
+
+## R7 — Remove hard stalls in the agentic gates (P0)
+
+| ID | Status | Item | Notes / acceptance |
+| --- | --- | --- | --- |
+| BUG.193 | planned | **Orphan reconciler kills slow OpenCode runs** | Raise the 45-minute threshold above `OPENCODE_TIME_LIMIT` (2820 s); derive from config so it cannot drift again. `app/tasks/ollama_tasks.py:2527-2534`, `app/config.py:45-49`. |
+| BUG.194 | planned | **Proof gate hangs on second written build** | Scope `auto-verify` `TestRun` and failed-check counts to the written build version; add a bounded wait with a plain failure instead of looping forever; ignore stale `FAILED` `IdeaTest` rows from earlier versions. `app/tasks/supervision_tasks.py:669-677`, `app/services/release_pipeline.py:580-595,608-627,680-691,933-964`. Design: `docs/design/BUG.194-version-scoped-proof-gate.md`. |
+| BUG.195 | planned | **Scaffold pushes valid preview over 25-file cap** | Exclude server-authored `AGENTS.md` + 4 scaffold files from the 25-file model cap before appending them, so Write files never rejects a valid preview as "corrupt". `app/tasks/ollama_tasks.py:2145-2166`, `app/schemas/ollama_schemas.py:533`. |
+| REQ.156 | planned | **Reliable diff-audit gate** | Skip scaffold in diff context so `USER REQUIREMENTS` and generated tests survive `MAX_AUDIT_CHARS=9000`; remove `audit_final=True` from the release pipeline's first audit; disable Write files while audit is in flight; surface fail-open config errors instead of marking the `PromptRun` SUCCESS. `app/services/build_review_context.py:128-193`, `app/services/build_audit.py:19,71-72`, `app/services/release_pipeline.py:435-449`, `app/tasks/ollama_tasks.py:131-172`. Design: `docs/design/REQ.156-audit-gate-reliability.md`. |
+
+## R8 — Isolate checkpoints and harden agent execution (P1)
+
+| ID | Status | Item | Notes / acceptance |
+| --- | --- | --- | --- |
+| REQ.157 | planned | **Per-target checkpoint isolation** | Replace per-idea `verified-vN` tags / `tag -f` on the shared parent repo with target- and commit-scoped tags; prevent automatic rollback from discarding sibling children's verified work. `app/tasks/supervision_tasks.py:640-661`, `app/services/build_git.py:117-151`, `app/services/release_pipeline.py:686-691`. Design: `docs/design/REQ.157-checkpoint-isolation.md`. |
+| BUG.197 | planned | **Release test gate fails without Docker CLI** | Container-build checks must skip with a plain reason (or run via an available runner) when the worker has no Docker CLI/socket. `app/tasks/test_tasks.py:1063-1122`, `Dockerfile`. |
+| BUG.198 | planned | **OpenCode worktree mode gaps** | Pass `--server` in worktree mode, stop silent `prompt_text[:24000]` truncation, harvest deletions, align `MAX_HARVEST_FILE_CHARS` with `BUILD_MAX_FILE_CHARS`; depends on RM-004 for attach mode. `app/services/opencode_worktree.py:162-197,213,252-260`. Extends `docs/design/REQ.153-opencode-worktree-builds.md`. Design: `docs/design/BUG.198-worktree-mode-gaps.md`. |
+
+## R9 — First-install self-service (P0/P1)
+
+| ID | Status | Item | Notes / acceptance |
+| --- | --- | --- | --- |
+| REQ.158 | planned | **Working defaults on first install** | Auto-pull default role models on startup/first run, grant plain `USER` the permissions needed for Brief/Design/Build/Write, document or mount build-root host paths in stock `docker-compose.yml`, and surface AI settings/build-root prerequisites inside Flutter (no "Admin → AI Settings" screen that does not exist). `app/services/model_routing.py:30-31`, `app/utils/roles.py:11-26`, `docker-compose.yml:38-46`. Design: `docs/design/REQ.158-first-run-self-service.md`. |
+| BUG.115 | in-progress | **Review poor success in generating working apps** | Measurement gate remains in R9: re-run `scripts/build_funnel_report.py` after ~10 new written builds; close when >80% boot on first verify over a rolling 10-build window. |
+
 ## Release Unassigned — no phase
 
 | ID       | Status      | Item                                           | Notes / acceptance                                                                                                                                                                                                                                                                                                                |
@@ -61,12 +96,10 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | BUG.010  | HOLD        | **Spend/budget tab duplication**               | If AI Provider Spend tab is different from AI Providers / Configure / Monthly budgets, then remove the duplication                                                                                                                                                                                                                |
 | BUG.070  | HOLD        | **System settings tile wording**               | On the Admin Panel, update the System settings tile to read "System Settings Platform, location, build location" (old BUG.001 was reused for a different fix)                                                                                                                                                                     |
 | REQ.073  | planned     | **Guardrails**                                 | Guardrails.                                                                                                                                                                                                                                                                                                                       |
-| BUG.115  | in-progress | Review poor success in generating working apps | Slices 1–4 shipped (deps check v0.133.1; verification reliability v0.133.2; provider preflight + boot-repair loop v0.133.3). Remaining: measurement gate only — re-run `scripts/build_funnel_report.py` after ~10 new written builds; close when >80% boot on first verify over a rolling 10-build window.                        |
 | REQ.130  | planned     | **Tags on Ideas**                              | Add support for Tags on Ideas<br>An idea can have 1, 1 or many tags<br>A user can search for tags<br>Tags can selected from existing, or new ones added<br><br>The idea is that Tags can allow the user to group related Ideas (by any arbitrary dimension - by Customer, by forecasted release, priority, functional capability) |
-| REQ.154  | planned     | _(next REQ id — reserve)_                      | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused.                                                                                                                                                                                                                        |
-| BUG.190  | planned     | _(next BUG id — reserve)_                      | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused.                                                                                                                                                                                                                                |
+| REQ.159  | planned     | _(next REQ id — reserve)_                      | Fill this row when a new requirement is planned, then add the next free REQ id here. IDs are never reused.                                                                                                                                                                                                                        |
+| BUG.199  | planned     | _(next BUG id — reserve)_                      | Fill this row when a new bug is planned, then add the next free BUG id here. IDs are never reused.                                                                                                                                                                                                                                |
 | BUG.159  | HOLD        |                                                | Format of all buttons should be consistent - eg Reverify, tail logs, enable one click run are not the same as the other buttons                                                                                                                                                                                                   |
-| REQ.135  | HOLD        |                                                | Need indicator on a tab that a a task (such as a Build) is still running - there is a popup message, but that then disappears after a few seconds.                                                                                                                                                                                |
 | REQ.136  | HOLD        |                                                | An option to allow Instance Administrators to run an AI and assist tuning and setup of:<br>- prompts<br>- jobs (failed, optimal engine, rejection rates, too many similar results)                                                                                                                                                |
 | BUG.188  | planned     |                                                | Using Chat to ask AI a question on IDEA-11892 resulted in an answer being generated - and then being lost without a trace.                                                                                                                                                                                                        |
 
@@ -139,6 +172,20 @@ Guidance applied to both generated apps and brainstormer itself. These are stand
 ## ID index — full descriptions
 
 Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Shipped IDs show the release they landed in; outstanding IDs show the roadmap status. This is an index only — it adds no work items.
+
+- **REQ.155** — Guided "Create your app" journey from Idea to running app, with plain failure states and a real "Open app" action. Design: `docs/design/REQ.155-guided-app-creation.md`. *(planned, R6)*
+- **REQ.156** — Reliable diff-audit gate: scaffold-free context, regeneration allowed on first release audit, in-flight gate state, honest fail-open. Design: `docs/design/REQ.156-audit-gate-reliability.md`. *(planned, R7)*
+- **REQ.157** — Per-target checkpoint isolation on shared build repos, preventing sibling rollback. Design: `docs/design/REQ.157-checkpoint-isolation.md`. *(planned, R8)*
+- **REQ.158** — Working first-install defaults: auto-pulled models, USER permissions, build-root mounts and in-app setup guidance. Design: `docs/design/REQ.158-first-run-self-service.md`. *(planned, R9)*
+- **REQ.159** — _(reserve — next free REQ id.)_ *(outstanding)*
+- **BUG.191** — Failed single-action runs are invisible on Idea detail; raw `ApiException(...)` strings leak into the UI. *(planned, R6)*
+- **BUG.192** — "Build written." shown before confirm-write finishes; must poll actual status. *(planned, R6)*
+- **BUG.193** — 45-minute orphan reconciler falsely fails slow OpenCode runs allowed by the 47-minute ceiling. *(planned, R7)*
+- **BUG.194** — Release proof gate waits forever on the second written build of an idea; auto-verify and stale checks must be version-scoped. Design: `docs/design/BUG.194-version-scoped-proof-gate.md`. *(planned, R7)*
+- **BUG.195** — Server-authored scaffold can push a valid build preview over the 25-file cap. *(planned, R7)*
+- **BUG.197** — Release container-build test gate fails on workers without Docker CLI/socket. *(planned, R8)*
+- **BUG.198** — OpenCode worktree mode gaps (`--server`, silent prompt truncation, deletions, harvest cap). Design: `docs/design/BUG.198-worktree-mode-gaps.md`. *(planned, R8)*
+- **BUG.199** — _(reserve — next free BUG id.)_ *(outstanding)*
 
 - **BUG.001** — BUG.001: clicking an analysis now opens a dialog showing its full content. *(v0.96.1)*
 - **BUG.002** — BUG.002: ideas list now shows a spinner and "analyzing…" while a secondary analysis is running. *(v0.96.1)*
@@ -301,7 +348,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **BUG.158** — `init_db()` repair only counts calls outside the main block, so an `init_db()` call trapped under `if __name__ == '__main__'` gets a module-level call too (IDEA-11233). *(v0.133.30)*
 - **BUG.159** — _(reserve — next free BUG id; fill this row when a new bug is planned, then bump the reserve.)_ *(outstanding)*
 - **REQ.134** — Capability model roles (`code`, `analysis`, `chat`, `utility`) with any configured provider, per-run overrides, provider-agnostic `code` queue/worker, embeddings off the ollama queue and role context caps. Design: `docs/design/REQ.134-model-roles-and-queue-routing.md`. *(v0.133.31–v0.133.33)*
-- **REQ.135** — _(reserve — next free REQ id; fill this row when a new requirement is planned, then bump the reserve.)_ *(outstanding)*
+- **REQ.135** — Persistent running-task indicator on Idea detail tabs while a build or action is in flight. *(planned, R6)*
 - **BUG.154** — Negative-input detection for sample payloads uses the check name (or a description expecting 400/422 without a success code), so derived positive POST checks get valid data. *(v0.133.26)*
 - **BUG.153** — Positive POST/GET API checks send sample payloads derived from the handler's fields (negative checks still send `{}`). *(v0.133.25)*
 - **BUG.152** — API checks without a named expected status require a 2xx/3xx response (404 no longer passes). *(v0.133.24)*
