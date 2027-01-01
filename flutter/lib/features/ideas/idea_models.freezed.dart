@@ -736,6 +736,9 @@ mixin _$ActionFailure {
   String? get provider => throw _privateConstructorUsedError;
   String? get model => throw _privateConstructorUsedError;
   String? get finishedAt => throw _privateConstructorUsedError;
+  bool get hasCurrentResult => throw _privateConstructorUsedError;
+  int? get currentVersion => throw _privateConstructorUsedError;
+  bool get currentVerified => throw _privateConstructorUsedError;
 
   /// Serializes this ActionFailure to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -760,6 +763,9 @@ abstract class $ActionFailureCopyWith<$Res> {
     String? provider,
     String? model,
     String? finishedAt,
+    bool hasCurrentResult,
+    int? currentVersion,
+    bool currentVerified,
   });
 }
 
@@ -783,6 +789,9 @@ class _$ActionFailureCopyWithImpl<$Res, $Val extends ActionFailure>
     Object? provider = freezed,
     Object? model = freezed,
     Object? finishedAt = freezed,
+    Object? hasCurrentResult = null,
+    Object? currentVersion = freezed,
+    Object? currentVerified = null,
   }) {
     return _then(
       _value.copyWith(
@@ -806,6 +815,18 @@ class _$ActionFailureCopyWithImpl<$Res, $Val extends ActionFailure>
                 ? _value.finishedAt
                 : finishedAt // ignore: cast_nullable_to_non_nullable
                       as String?,
+            hasCurrentResult: null == hasCurrentResult
+                ? _value.hasCurrentResult
+                : hasCurrentResult // ignore: cast_nullable_to_non_nullable
+                      as bool,
+            currentVersion: freezed == currentVersion
+                ? _value.currentVersion
+                : currentVersion // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            currentVerified: null == currentVerified
+                ? _value.currentVerified
+                : currentVerified // ignore: cast_nullable_to_non_nullable
+                      as bool,
           )
           as $Val,
     );
@@ -827,6 +848,9 @@ abstract class _$$ActionFailureImplCopyWith<$Res>
     String? provider,
     String? model,
     String? finishedAt,
+    bool hasCurrentResult,
+    int? currentVersion,
+    bool currentVerified,
   });
 }
 
@@ -849,6 +873,9 @@ class __$$ActionFailureImplCopyWithImpl<$Res>
     Object? provider = freezed,
     Object? model = freezed,
     Object? finishedAt = freezed,
+    Object? hasCurrentResult = null,
+    Object? currentVersion = freezed,
+    Object? currentVerified = null,
   }) {
     return _then(
       _$ActionFailureImpl(
@@ -872,6 +899,18 @@ class __$$ActionFailureImplCopyWithImpl<$Res>
             ? _value.finishedAt
             : finishedAt // ignore: cast_nullable_to_non_nullable
                   as String?,
+        hasCurrentResult: null == hasCurrentResult
+            ? _value.hasCurrentResult
+            : hasCurrentResult // ignore: cast_nullable_to_non_nullable
+                  as bool,
+        currentVersion: freezed == currentVersion
+            ? _value.currentVersion
+            : currentVersion // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        currentVerified: null == currentVerified
+            ? _value.currentVerified
+            : currentVerified // ignore: cast_nullable_to_non_nullable
+                  as bool,
       ),
     );
   }
@@ -886,6 +925,9 @@ class _$ActionFailureImpl implements _ActionFailure {
     this.provider,
     this.model,
     this.finishedAt,
+    this.hasCurrentResult = false,
+    this.currentVersion,
+    this.currentVerified = false,
   });
 
   factory _$ActionFailureImpl.fromJson(Map<String, dynamic> json) =>
@@ -901,10 +943,18 @@ class _$ActionFailureImpl implements _ActionFailure {
   final String? model;
   @override
   final String? finishedAt;
+  @override
+  @JsonKey()
+  final bool hasCurrentResult;
+  @override
+  final int? currentVersion;
+  @override
+  @JsonKey()
+  final bool currentVerified;
 
   @override
   String toString() {
-    return 'ActionFailure(actionType: $actionType, error: $error, provider: $provider, model: $model, finishedAt: $finishedAt)';
+    return 'ActionFailure(actionType: $actionType, error: $error, provider: $provider, model: $model, finishedAt: $finishedAt, hasCurrentResult: $hasCurrentResult, currentVersion: $currentVersion, currentVerified: $currentVerified)';
   }
 
   @override
@@ -919,13 +969,28 @@ class _$ActionFailureImpl implements _ActionFailure {
                 other.provider == provider) &&
             (identical(other.model, model) || other.model == model) &&
             (identical(other.finishedAt, finishedAt) ||
-                other.finishedAt == finishedAt));
+                other.finishedAt == finishedAt) &&
+            (identical(other.hasCurrentResult, hasCurrentResult) ||
+                other.hasCurrentResult == hasCurrentResult) &&
+            (identical(other.currentVersion, currentVersion) ||
+                other.currentVersion == currentVersion) &&
+            (identical(other.currentVerified, currentVerified) ||
+                other.currentVerified == currentVerified));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, actionType, error, provider, model, finishedAt);
+  int get hashCode => Object.hash(
+    runtimeType,
+    actionType,
+    error,
+    provider,
+    model,
+    finishedAt,
+    hasCurrentResult,
+    currentVersion,
+    currentVerified,
+  );
 
   /// Create a copy of ActionFailure
   /// with the given fields replaced by the non-null parameter values.
@@ -948,6 +1013,9 @@ abstract class _ActionFailure implements ActionFailure {
     final String? provider,
     final String? model,
     final String? finishedAt,
+    final bool hasCurrentResult,
+    final int? currentVersion,
+    final bool currentVerified,
   }) = _$ActionFailureImpl;
 
   factory _ActionFailure.fromJson(Map<String, dynamic> json) =
@@ -963,6 +1031,12 @@ abstract class _ActionFailure implements ActionFailure {
   String? get model;
   @override
   String? get finishedAt;
+  @override
+  bool get hasCurrentResult;
+  @override
+  int? get currentVersion;
+  @override
+  bool get currentVerified;
 
   /// Create a copy of ActionFailure
   /// with the given fields replaced by the non-null parameter values.

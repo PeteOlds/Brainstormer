@@ -40,6 +40,31 @@ void main() {
       expect(detail.actionFailures, hasLength(1));
       expect(detail.actionFailures.first.actionType, 'BUILD_CODE');
       expect(detail.actionFailures.first.error, contains('Model unavailable'));
+      expect(detail.actionFailures.first.hasCurrentResult, isFalse);
+    });
+
+    test('IDEA-5799: interrupted rebuild reports current healthy artefact', () {
+      final detail = IdeaDetail.fromJson({
+        'idea': {
+          'id': 'abc',
+          'reference_code': 'IDEA-5799',
+          'prompt_title': 'CVS Importer',
+          'status': 'SCALE',
+        },
+        'action_failures': [
+          {
+            'action_type': 'BUILD_CODE',
+            'error': 'The background task was interrupted.',
+            'has_current_result': true,
+            'current_version': 3,
+            'current_verified': true,
+          },
+        ],
+      });
+      final failure = detail.actionFailures.first;
+      expect(failure.hasCurrentResult, isTrue);
+      expect(failure.currentVersion, 3);
+      expect(failure.currentVerified, isTrue);
     });
   });
 }

@@ -811,7 +811,11 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   /// Persistent tab marker (REQ.135 / BUG.191): running, failed or stale.
   String _tabMarker(IdeaDetail detail, String type) {
     if (detail.runningActions.contains(type)) return ' ⟳';
-    if (detail.actionFailures.any((f) => f.actionType == type)) return ' !';
+    if (detail.actionFailures.any(
+      (f) => f.actionType == type && !f.hasCurrentResult,
+    )) {
+      return ' !';
+    }
     return isActionStale(detail, type) ? ' •' : '';
   }
 
@@ -853,11 +857,51 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
   }
 
   /// Plain-language failure with a one-click retry (BUG.191).
+  ///
+  /// IDEA-5799: when a current, non-stale artefact already exists (e.g. a
+  /// healthy written build), a later interrupted rebuild is shown as a calm
+  /// note rather than "Build did not finish" with a prominent Retry button.
   Widget? _actionFailureCard(IdeaDetail detail, String actionType, String label) {
     final failure = detail.actionFailures
         .where((f) => f.actionType == actionType)
         .firstOrNull;
     if (failure == null) return null;
+    final current = detail.actions
+        .where((a) => a.actionType == actionType && a.isCurrent)
+        .firstOrNull;
+    final healthyCurrent = failure.hasCurrentResult &&
+        (current == null || !current.stale) &&
+        (failure.currentVerified || !isActionStale(detail, actionType));
+    if (healthyCurrent) {
+      final versionText = failure.currentVersion != null
+          ? ' v${failure.currentVersion}'
+          : '';
+      return Container(
+        key: Key('action_interrupted_note_$actionType'),
+        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: Colors.amber.shade50,
+          border: Border.all(color: Colors.amber.shade300),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'A later rebuild was interrupted',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Your current $label$versionText is still available'
+              '${failure.currentVerified ? ' and verified healthy' : ''}. '
+              '${failure.error}',
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       key: Key('action_failure_$actionType'),
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),

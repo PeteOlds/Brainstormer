@@ -7,9 +7,11 @@ specific, already-readable reasons (like model preflight suggestions).
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from app.models import PromptRun, PromptRunStatus
+from app.models.types import ensure_aware
 
 _NOISE_PREFIXES = (
     "ProviderError: ",
@@ -72,24 +74,69 @@ def friendly_action_error(raw: str | None) -> str:
     return message or "This step stopped unexpectedly. Try running it again."
 
 
+def _aware(value: Any) -> datetime | None:
+    """Normalise naive SQLite datetimes to aware UTC for comparisons."""
+    if value is None:
+        return None
+    dt = ensure_aware(value)
+    return dt if isinstance(dt, datetime) else datetime.min.replace(tzinfo=timezone.utc)
+
+
 def action_failures_for_idea(idea: Any) -> list[dict[str, Any]]:
-    """Latest friendly failure per action type for an idea (BUG.191)."""
+    """Unresolved friendly failures per action type for an idea (BUG.191).
+
+    A failed run is suppressed when a *later successful run* of the same
+    action type resolved it. Each remaining failure also reports whether a
+    current artefact exists, so the UI can distinguish "no working build"
+    from "a later rebuild was interrupted but your current build is fine"
+    (IDEA-5799).
+    """
+    from app.models import SecondaryActionResult
+
     runs = (
         PromptRun.query.filter(
             PromptRun.idea_id == idea.id,
-            PromptRun.status == PromptRunStatus.FAILED,
+            PromptRun.status.in_([PromptRunStatus.FAILED, PromptRunStatus.SUCCESS]),
             PromptRun.action_type.isnot(None),
         )
         .order_by(PromptRun.finished_at.desc(), PromptRun.created_at.desc())
         .all()
     )
+    current = {
+        (
+            row.action_type.value
+            if hasattr(row.action_type, "value")
+            else str(row.action_type)
+        ): row
+        for row in SecondaryActionResult.query.filter_by(
+            idea_id=idea.id, is_current=True
+        ).all()
+    }
+    last_success: dict[str, Any] = {}
+    for run in runs:
+        key = str(run.action_type)
+        stamp = _aware(run.finished_at) or _aware(run.created_at)
+        if run.status == PromptRunStatus.SUCCESS and stamp is not None:
+            if key not in last_success or stamp > last_success[key]:
+                last_success[key] = stamp
+
     seen: set[str] = set()
     out: list[dict[str, Any]] = []
     for run in runs:
+        if run.status != PromptRunStatus.FAILED:
+            continue
         key = str(run.action_type)
         if key in seen:
             continue
+        stamp = _aware(run.finished_at) or _aware(run.created_at)
+        success_at = last_success.get(key)
+        if success_at is not None and (stamp is None or stamp <= success_at):
+            continue
         seen.add(key)
+        row = current.get(key)
+        verification = (
+            (row.result_data or {}).get("verification") if row is not None else None
+        )
         out.append(
             {
                 "action_type": key,
@@ -98,6 +145,12 @@ def action_failures_for_idea(idea: Any) -> list[dict[str, Any]]:
                 "model": run.model,
                 "finished_at": (
                     run.finished_at.isoformat() if run.finished_at else None
+                ),
+                "has_current_result": row is not None,
+                "current_version": int(row.version) if row is not None else None,
+                "current_verified": (
+                    isinstance(verification, dict)
+                    and verification.get("state") == "healthy"
                 ),
             }
         )

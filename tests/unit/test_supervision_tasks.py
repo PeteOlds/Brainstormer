@@ -317,6 +317,30 @@ def test_stop_marks_a_still_live_app_failed(app, monkeypatch):
     db.session.commit.assert_called()
 
 
+def test_stop_explains_foreign_listener_when_pid_is_stale(app, monkeypatch):
+    """IDEA-5799: a port held outside supervision gets an honest reason."""
+    from app.models import PromptRunStatus
+
+    row = _row(pid=None, spec={})
+    run = MagicMock()
+    run.status = PromptRunStatus.PENDING
+    _patch_db(monkeypatch, row, run, run_id_supplied=True)
+    runner = MagicMock()
+    _patch_runner(monkeypatch, runner)
+    monkeypatch.setattr("app.services.runner.poll_health", lambda url: True)
+
+    with app.app_context():
+        supervision_tasks.stop_managed_app.run(
+            "123e4567-e89b-12d3-a456-426614174000",
+            "223e4567-e89b-12d3-a456-426614174000",
+        )
+
+    assert row.state == "failed"
+    assert "outside this app's supervision" in row.last_error
+    assert "Start" in row.last_error
+    run.mark_failed.assert_called_once()
+
+
 def test_stop_success_when_the_port_is_quiet(app, monkeypatch):
     row = _row(pid=100, spec={})
     db = _patch_db(monkeypatch, row)
