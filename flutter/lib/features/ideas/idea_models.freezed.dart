@@ -725,11 +725,259 @@ abstract class _IdeaSummary implements IdeaSummary {
       throw _privateConstructorUsedError;
 }
 
+ActionFailure _$ActionFailureFromJson(Map<String, dynamic> json) {
+  return _ActionFailure.fromJson(json);
+}
+
+/// @nodoc
+mixin _$ActionFailure {
+  String get actionType => throw _privateConstructorUsedError;
+  String get error => throw _privateConstructorUsedError;
+  String? get provider => throw _privateConstructorUsedError;
+  String? get model => throw _privateConstructorUsedError;
+  String? get finishedAt => throw _privateConstructorUsedError;
+
+  /// Serializes this ActionFailure to a JSON map.
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+
+  /// Create a copy of ActionFailure
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $ActionFailureCopyWith<ActionFailure> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $ActionFailureCopyWith<$Res> {
+  factory $ActionFailureCopyWith(
+    ActionFailure value,
+    $Res Function(ActionFailure) then,
+  ) = _$ActionFailureCopyWithImpl<$Res, ActionFailure>;
+  @useResult
+  $Res call({
+    String actionType,
+    String error,
+    String? provider,
+    String? model,
+    String? finishedAt,
+  });
+}
+
+/// @nodoc
+class _$ActionFailureCopyWithImpl<$Res, $Val extends ActionFailure>
+    implements $ActionFailureCopyWith<$Res> {
+  _$ActionFailureCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of ActionFailure
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? actionType = null,
+    Object? error = null,
+    Object? provider = freezed,
+    Object? model = freezed,
+    Object? finishedAt = freezed,
+  }) {
+    return _then(
+      _value.copyWith(
+            actionType: null == actionType
+                ? _value.actionType
+                : actionType // ignore: cast_nullable_to_non_nullable
+                      as String,
+            error: null == error
+                ? _value.error
+                : error // ignore: cast_nullable_to_non_nullable
+                      as String,
+            provider: freezed == provider
+                ? _value.provider
+                : provider // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            model: freezed == model
+                ? _value.model
+                : model // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            finishedAt: freezed == finishedAt
+                ? _value.finishedAt
+                : finishedAt // ignore: cast_nullable_to_non_nullable
+                      as String?,
+          )
+          as $Val,
+    );
+  }
+}
+
+/// @nodoc
+abstract class _$$ActionFailureImplCopyWith<$Res>
+    implements $ActionFailureCopyWith<$Res> {
+  factory _$$ActionFailureImplCopyWith(
+    _$ActionFailureImpl value,
+    $Res Function(_$ActionFailureImpl) then,
+  ) = __$$ActionFailureImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({
+    String actionType,
+    String error,
+    String? provider,
+    String? model,
+    String? finishedAt,
+  });
+}
+
+/// @nodoc
+class __$$ActionFailureImplCopyWithImpl<$Res>
+    extends _$ActionFailureCopyWithImpl<$Res, _$ActionFailureImpl>
+    implements _$$ActionFailureImplCopyWith<$Res> {
+  __$$ActionFailureImplCopyWithImpl(
+    _$ActionFailureImpl _value,
+    $Res Function(_$ActionFailureImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of ActionFailure
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? actionType = null,
+    Object? error = null,
+    Object? provider = freezed,
+    Object? model = freezed,
+    Object? finishedAt = freezed,
+  }) {
+    return _then(
+      _$ActionFailureImpl(
+        actionType: null == actionType
+            ? _value.actionType
+            : actionType // ignore: cast_nullable_to_non_nullable
+                  as String,
+        error: null == error
+            ? _value.error
+            : error // ignore: cast_nullable_to_non_nullable
+                  as String,
+        provider: freezed == provider
+            ? _value.provider
+            : provider // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        model: freezed == model
+            ? _value.model
+            : model // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        finishedAt: freezed == finishedAt
+            ? _value.finishedAt
+            : finishedAt // ignore: cast_nullable_to_non_nullable
+                  as String?,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$ActionFailureImpl implements _ActionFailure {
+  const _$ActionFailureImpl({
+    required this.actionType,
+    required this.error,
+    this.provider,
+    this.model,
+    this.finishedAt,
+  });
+
+  factory _$ActionFailureImpl.fromJson(Map<String, dynamic> json) =>
+      _$$ActionFailureImplFromJson(json);
+
+  @override
+  final String actionType;
+  @override
+  final String error;
+  @override
+  final String? provider;
+  @override
+  final String? model;
+  @override
+  final String? finishedAt;
+
+  @override
+  String toString() {
+    return 'ActionFailure(actionType: $actionType, error: $error, provider: $provider, model: $model, finishedAt: $finishedAt)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$ActionFailureImpl &&
+            (identical(other.actionType, actionType) ||
+                other.actionType == actionType) &&
+            (identical(other.error, error) || other.error == error) &&
+            (identical(other.provider, provider) ||
+                other.provider == provider) &&
+            (identical(other.model, model) || other.model == model) &&
+            (identical(other.finishedAt, finishedAt) ||
+                other.finishedAt == finishedAt));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode =>
+      Object.hash(runtimeType, actionType, error, provider, model, finishedAt);
+
+  /// Create a copy of ActionFailure
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$ActionFailureImplCopyWith<_$ActionFailureImpl> get copyWith =>
+      __$$ActionFailureImplCopyWithImpl<_$ActionFailureImpl>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$ActionFailureImplToJson(this);
+  }
+}
+
+abstract class _ActionFailure implements ActionFailure {
+  const factory _ActionFailure({
+    required final String actionType,
+    required final String error,
+    final String? provider,
+    final String? model,
+    final String? finishedAt,
+  }) = _$ActionFailureImpl;
+
+  factory _ActionFailure.fromJson(Map<String, dynamic> json) =
+      _$ActionFailureImpl.fromJson;
+
+  @override
+  String get actionType;
+  @override
+  String get error;
+  @override
+  String? get provider;
+  @override
+  String? get model;
+  @override
+  String? get finishedAt;
+
+  /// Create a copy of ActionFailure
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$ActionFailureImplCopyWith<_$ActionFailureImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
 /// @nodoc
 mixin _$IdeaDetail {
   IdeaSummary get idea => throw _privateConstructorUsedError;
   List<ActionResult> get actions => throw _privateConstructorUsedError;
   List<String> get runningActions => throw _privateConstructorUsedError;
+  List<ActionFailure> get actionFailures => throw _privateConstructorUsedError;
   List<Map<String, dynamic>> get editHistory =>
       throw _privateConstructorUsedError;
 
@@ -751,6 +999,7 @@ abstract class $IdeaDetailCopyWith<$Res> {
     IdeaSummary idea,
     List<ActionResult> actions,
     List<String> runningActions,
+    List<ActionFailure> actionFailures,
     List<Map<String, dynamic>> editHistory,
   });
 
@@ -775,6 +1024,7 @@ class _$IdeaDetailCopyWithImpl<$Res, $Val extends IdeaDetail>
     Object? idea = null,
     Object? actions = null,
     Object? runningActions = null,
+    Object? actionFailures = null,
     Object? editHistory = null,
   }) {
     return _then(
@@ -791,6 +1041,10 @@ class _$IdeaDetailCopyWithImpl<$Res, $Val extends IdeaDetail>
                 ? _value.runningActions
                 : runningActions // ignore: cast_nullable_to_non_nullable
                       as List<String>,
+            actionFailures: null == actionFailures
+                ? _value.actionFailures
+                : actionFailures // ignore: cast_nullable_to_non_nullable
+                      as List<ActionFailure>,
             editHistory: null == editHistory
                 ? _value.editHistory
                 : editHistory // ignore: cast_nullable_to_non_nullable
@@ -824,6 +1078,7 @@ abstract class _$$IdeaDetailImplCopyWith<$Res>
     IdeaSummary idea,
     List<ActionResult> actions,
     List<String> runningActions,
+    List<ActionFailure> actionFailures,
     List<Map<String, dynamic>> editHistory,
   });
 
@@ -848,6 +1103,7 @@ class __$$IdeaDetailImplCopyWithImpl<$Res>
     Object? idea = null,
     Object? actions = null,
     Object? runningActions = null,
+    Object? actionFailures = null,
     Object? editHistory = null,
   }) {
     return _then(
@@ -864,6 +1120,10 @@ class __$$IdeaDetailImplCopyWithImpl<$Res>
             ? _value._runningActions
             : runningActions // ignore: cast_nullable_to_non_nullable
                   as List<String>,
+        actionFailures: null == actionFailures
+            ? _value._actionFailures
+            : actionFailures // ignore: cast_nullable_to_non_nullable
+                  as List<ActionFailure>,
         editHistory: null == editHistory
             ? _value._editHistory
             : editHistory // ignore: cast_nullable_to_non_nullable
@@ -880,9 +1140,11 @@ class _$IdeaDetailImpl implements _IdeaDetail {
     required this.idea,
     final List<ActionResult> actions = const [],
     final List<String> runningActions = const [],
+    final List<ActionFailure> actionFailures = const [],
     final List<Map<String, dynamic>> editHistory = const [],
   }) : _actions = actions,
        _runningActions = runningActions,
+       _actionFailures = actionFailures,
        _editHistory = editHistory;
 
   @override
@@ -905,6 +1167,15 @@ class _$IdeaDetailImpl implements _IdeaDetail {
     return EqualUnmodifiableListView(_runningActions);
   }
 
+  final List<ActionFailure> _actionFailures;
+  @override
+  @JsonKey()
+  List<ActionFailure> get actionFailures {
+    if (_actionFailures is EqualUnmodifiableListView) return _actionFailures;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_actionFailures);
+  }
+
   final List<Map<String, dynamic>> _editHistory;
   @override
   @JsonKey()
@@ -916,7 +1187,7 @@ class _$IdeaDetailImpl implements _IdeaDetail {
 
   @override
   String toString() {
-    return 'IdeaDetail(idea: $idea, actions: $actions, runningActions: $runningActions, editHistory: $editHistory)';
+    return 'IdeaDetail(idea: $idea, actions: $actions, runningActions: $runningActions, actionFailures: $actionFailures, editHistory: $editHistory)';
   }
 
   @override
@@ -931,6 +1202,10 @@ class _$IdeaDetailImpl implements _IdeaDetail {
               _runningActions,
             ) &&
             const DeepCollectionEquality().equals(
+              other._actionFailures,
+              _actionFailures,
+            ) &&
+            const DeepCollectionEquality().equals(
               other._editHistory,
               _editHistory,
             ));
@@ -942,6 +1217,7 @@ class _$IdeaDetailImpl implements _IdeaDetail {
     idea,
     const DeepCollectionEquality().hash(_actions),
     const DeepCollectionEquality().hash(_runningActions),
+    const DeepCollectionEquality().hash(_actionFailures),
     const DeepCollectionEquality().hash(_editHistory),
   );
 
@@ -959,6 +1235,7 @@ abstract class _IdeaDetail implements IdeaDetail {
     required final IdeaSummary idea,
     final List<ActionResult> actions,
     final List<String> runningActions,
+    final List<ActionFailure> actionFailures,
     final List<Map<String, dynamic>> editHistory,
   }) = _$IdeaDetailImpl;
 
@@ -968,6 +1245,8 @@ abstract class _IdeaDetail implements IdeaDetail {
   List<ActionResult> get actions;
   @override
   List<String> get runningActions;
+  @override
+  List<ActionFailure> get actionFailures;
   @override
   List<Map<String, dynamic>> get editHistory;
 

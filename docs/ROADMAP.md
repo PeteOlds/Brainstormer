@@ -52,17 +52,6 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
 
-## R6 — Non-technical app path: visible failures and guided last mile (P0)
-
-Restores the primary objective: a non-technical user can follow one path from Idea to a running app, and any failed step explains itself in plain language with a retry.
-
-| ID | Status | Item | Notes / acceptance |
-| --- | --- | --- | --- |
-| BUG.191 | planned | **Failed actions are invisible on Idea detail** | Show the latest failed `PromptRun` reason in plain language on the affected Brief/Design/Build tab with a Retry button; strip raw `ApiException(...)` strings across handlers. `app/routes/ideas.py:1176-1205`, `flutter/lib/features/ideas/idea_detail_page.dart:1090,1174,1285`. |
-| BUG.192 | planned | **"Build written." claimed before confirm finishes** | Poll confirm-write status instead of showing success on the HTTP 202; show running/failed state with reason. `idea_detail_page.dart:3198-3242`, `app/tasks/ollama_tasks.py:568-591,713-737`. |
-| REQ.155 | planned | **Guided "Create your app" journey** | One checklist through Brief → Design → Build preview → Write files → Verify → Start → Open app; "Run full pipeline" continues to write/verify/start or hands off explicitly; "Open app" launches the URL in a browser tab (or instructs plainly) rather than a copy-only dialog. `app/tasks/ollama_tasks.py:1001`, `idea_detail_page.dart:3023-3047,3844-3873`. Design: `docs/design/REQ.155-guided-app-creation.md`. |
-| REQ.135 | planned | **Running-task indicator on tabs** | Promoted from HOLD into R6: persistent indicator on a tab while a build/action is in flight (complements BUG.192). |
-
 ## R7 — Remove hard stalls in the agentic gates (P0)
 
 | ID | Status | Item | Notes / acceptance |
@@ -173,13 +162,13 @@ Guidance applied to both generated apps and brainstormer itself. These are stand
 
 Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Shipped IDs show the release they landed in; outstanding IDs show the roadmap status. This is an index only — it adds no work items.
 
-- **REQ.155** — Guided "Create your app" journey from Idea to running app, with plain failure states and a real "Open app" action. Design: `docs/design/REQ.155-guided-app-creation.md`. *(planned, R6)*
+- **REQ.155** — Guided "Create your app" journey from Idea to running app, with plain failure states and a real "Open app" action. Design: `docs/design/REQ.155-guided-app-creation.md`. *(v0.140.4)*
 - **REQ.156** — Reliable diff-audit gate: scaffold-free context, regeneration allowed on first release audit, in-flight gate state, honest fail-open. Design: `docs/design/REQ.156-audit-gate-reliability.md`. *(planned, R7)*
 - **REQ.157** — Per-target checkpoint isolation on shared build repos, preventing sibling rollback. Design: `docs/design/REQ.157-checkpoint-isolation.md`. *(planned, R8)*
 - **REQ.158** — Working first-install defaults: auto-pulled models, USER permissions, build-root mounts and in-app setup guidance. Design: `docs/design/REQ.158-first-run-self-service.md`. *(planned, R9)*
 - **REQ.159** — _(reserve — next free REQ id.)_ *(outstanding)*
-- **BUG.191** — Failed single-action runs are invisible on Idea detail; raw `ApiException(...)` strings leak into the UI. *(planned, R6)*
-- **BUG.192** — "Build written." shown before confirm-write finishes; must poll actual status. *(planned, R6)*
+- **BUG.191** — Failed single-action runs are invisible on Idea detail; raw `ApiException(...)` strings leak into the UI. *(v0.140.4)*
+- **BUG.192** — "Build written." shown before confirm-write finishes; now polls actual status. *(v0.140.4)*
 - **BUG.193** — 45-minute orphan reconciler falsely fails slow OpenCode runs allowed by the 47-minute ceiling. *(planned, R7)*
 - **BUG.194** — Release proof gate waits forever on the second written build of an idea; auto-verify and stale checks must be version-scoped. Design: `docs/design/BUG.194-version-scoped-proof-gate.md`. *(planned, R7)*
 - **BUG.195** — Server-authored scaffold can push a valid build preview over the 25-file cap. *(planned, R7)*
@@ -348,7 +337,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **BUG.158** — `init_db()` repair only counts calls outside the main block, so an `init_db()` call trapped under `if __name__ == '__main__'` gets a module-level call too (IDEA-11233). *(v0.133.30)*
 - **BUG.159** — _(reserve — next free BUG id; fill this row when a new bug is planned, then bump the reserve.)_ *(outstanding)*
 - **REQ.134** — Capability model roles (`code`, `analysis`, `chat`, `utility`) with any configured provider, per-run overrides, provider-agnostic `code` queue/worker, embeddings off the ollama queue and role context caps. Design: `docs/design/REQ.134-model-roles-and-queue-routing.md`. *(v0.133.31–v0.133.33)*
-- **REQ.135** — Persistent running-task indicator on Idea detail tabs while a build or action is in flight. *(planned, R6)*
+- **REQ.135** — Persistent running-task indicator on Idea detail tabs while a build or action is in flight. *(v0.140.4)*
 - **BUG.154** — Negative-input detection for sample payloads uses the check name (or a description expecting 400/422 without a success code), so derived positive POST checks get valid data. *(v0.133.26)*
 - **BUG.153** — Positive POST/GET API checks send sample payloads derived from the handler's fields (negative checks still send `{}`). *(v0.133.25)*
 - **BUG.152** — API checks without a named expected status require a 2xx/3xx response (404 no longer passes). *(v0.133.24)*

@@ -96,12 +96,33 @@ class IdeaSummary with _$IdeaSummary {
   }
 }
 
+/// BUG.191: latest plain-language failure for an action type.
+@freezed
+class ActionFailure with _$ActionFailure {
+  const factory ActionFailure({
+    required String actionType,
+    required String error,
+    String? provider,
+    String? model,
+    String? finishedAt,
+  }) = _ActionFailure;
+
+  factory ActionFailure.fromJson(Map<String, dynamic> json) => ActionFailure(
+        actionType: (json['action_type'] ?? '').toString(),
+        error: (json['error'] ?? '').toString(),
+        provider: json['provider']?.toString(),
+        model: json['model']?.toString(),
+        finishedAt: json['finished_at']?.toString(),
+      );
+}
+
 @freezed
 class IdeaDetail with _$IdeaDetail {
   const factory IdeaDetail({
     required IdeaSummary idea,
     @Default([]) List<ActionResult> actions,
     @Default([]) List<String> runningActions,
+    @Default([]) List<ActionFailure> actionFailures,
     @Default([]) List<Map<String, dynamic>> editHistory,
   }) = _IdeaDetail;
 
@@ -110,6 +131,11 @@ class IdeaDetail with _$IdeaDetail {
     for (final a in _asList(json['actions'])) {
       final map = _asMap(a);
       if (map != null) actions.add(ActionResult.fromJson(map));
+    }
+    final failures = <ActionFailure>[];
+    for (final f in _asList(json['action_failures'])) {
+      final map = _asMap(f);
+      if (map != null) failures.add(ActionFailure.fromJson(map));
     }
     final edits = <Map<String, dynamic>>[];
     for (final e in _asList(json['edit_history'])) {
@@ -122,6 +148,7 @@ class IdeaDetail with _$IdeaDetail {
       runningActions: [
         for (final a in _asList(json['running_actions'])) a.toString(),
       ],
+      actionFailures: failures,
       editHistory: edits,
     );
   }

@@ -25,6 +25,40 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.140.4 — 2027-01-01
+
+### Features
+
+- **REQ.155 — Guided "Create your app" journey.**
+  - **What changed:** Added a "Create your app" checklist on the Idea tab covering Brief → Design → Build preview → Write files → Verify → Start → Open app, with one primary action per step; "Open app" now launches the app URL in a browser tab via `openExternalUrl` and shows a copy-and-paste fallback; "Run full pipeline" now tells the user to follow the checklist to write, verify and open the app. Design: `docs/design/REQ.155-guided-app-creation.md`.
+  - **Why:** The primary objective is for a non-technical user to turn an Idea into a working app, but the pipeline previously stopped at an unwritten preview and "Open app" only showed a copyable URL dialog.
+  - **What you now see:** A numbered checklist at the top of the Idea tab with clear done/next states and plain step labels, and a real browser launch for the finished app.
+  - **Migration/configuration:** None.
+  - **Verification:** `flutter analyze`, full `flutter test` suite, web bundle build and `check_web_bundle.py --require` pass.
+
+- **REQ.135 — Persistent running-task indicator on tabs.**
+  - **What changed:** Added a persistent "Working on it" banner visible on every Idea detail tab while an action is running, plus a `⟳` marker on the active Brief/Design/Build tab.
+  - **Why:** The previous transient popup disappeared after a few seconds, leaving users unsure whether a build was still running.
+  - **What you now see:** A spinner and plain status message that persists across the 5-second polls until the task finishes.
+  - **Migration/configuration:** None.
+  - **Verification:** `flutter analyze` and `flutter test` pass.
+
+### Bug fixes
+
+- **BUG.191 — Failed actions are invisible on Idea detail.**
+  - **What changed:** Root cause — failed `PromptRun` errors were stored raw and only visible in Admin → Activity, and handlers interpolated `ApiException(...)` into snackbars. Added `friendly_action_error()` / `action_failures_for_idea()` on the backend, exposed `action_failures` in the idea detail payload and a plain `error` in the run-status endpoint, and added `friendlyError()` plus a failure card with a one-click Try again button on Brief/Design/Build tabs.
+  - **Why:** A failed Brief/Design/Build left the tab saying "No ... yet" with no reason or retry, forcing non-technical users to ask a developer to read logs.
+  - **What you now see:** A red "… did not finish" card with the plain reason and a Try again button, a `!` marker on the affected tab, and no raw `ApiException` or traceback text in error banners.
+  - **Migration/configuration:** None.
+  - **Verification:** `tests/integration/test_action_failures.py` and `flutter/test/action_failure_ui_test.dart` added; full `pytest` and `flutter test` pass.
+
+- **BUG.192 — "Build written." claimed before confirm finishes.**
+  - **What changed:** `_writeBuildFiles()` now polls `/api/v1/ideas/<id>/actions/<run_id>/status` until the confirm-write task reaches SUCCESS or FAILED, disables the button with "Writing files…" while in flight, and reports the plain failure reason if the write fails.
+  - **Why:** The HTTP 202 only queues the task; the previous UI claimed success immediately even when lint, runbook derivation or audit failed asynchronously.
+  - **What you now see:** "Writing files…" followed by "Build written." only when the task actually succeeded, or a plain reason with retry.
+  - **Migration/configuration:** None.
+  - **Verification:** `flutter analyze` and `flutter test` pass.
+
 ## v0.140.3 — 2027-01-01
 
 ### Bug fixes
