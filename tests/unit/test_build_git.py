@@ -10,6 +10,7 @@ from app.services.build_git import (
     ensure_local_repo,
     rollback_to_verified,
     tag_verified,
+    verified_tag_name,
     verified_versions,
 )
 
@@ -96,3 +97,32 @@ def test_paths_outside_build_roots_are_refused(repo, tmp_path):
     outside.mkdir(exist_ok=True)
     assert checkpoint_write(str(outside), "IDEA-1", 1) is None
     assert rollback_to_verified(str(outside)) is False
+
+
+def test_target_scoped_checkpoints_do_not_overwrite_siblings(repo):
+    """REQ.157: sibling children sharing a build root keep separate checkpoints."""
+    from app.services.build_git import _run
+
+    target_a = "target-aaaa"
+    target_b = "target-bbbb"
+    checkpoint_write(str(repo), "IDEA-A", 1)
+    tag_a = tag_verified(str(repo), 1, target_id=target_a)
+    assert tag_a and tag_a.startswith("verified/target-aaaa/v1-")
+
+    (repo / "app.py").write_text("print('child B')\n")
+    checkpoint_write(str(repo), "IDEA-B", 1)
+    tag_b = tag_verified(str(repo), 1, target_id=target_b)
+    assert tag_b and tag_b.startswith("verified/target-bbbb/v1-")
+    assert tag_a != tag_b
+
+    assert verified_versions(str(repo), target_id=target_a) == [1]
+    assert verified_versions(str(repo), target_id=target_b) == [1]
+    assert verified_tag_name(str(repo), target_id=target_a) == tag_a
+    # Target B's latest ref still points at B's own commit.
+    assert "verified/target-bbbb/latest" in _run(["tag", "-l"], str(repo))
+
+    (repo / "app.py").write_text("print('broken B')\n")
+    assert rollback_to_verified(str(repo), target_id=target_b) is True
+    assert (repo / "app.py").read_text() == "print('child B')\n"
+    # Target A has no checkpoint if never tagged; never falls back to B.
+    assert rollback_to_verified(str(repo), target_id="target-missing") is False

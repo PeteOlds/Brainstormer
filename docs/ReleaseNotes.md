@@ -25,6 +25,33 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.140.6 — 2027-01-01
+
+### Features
+
+- **REQ.157 — Per-target checkpoint isolation.**
+  - **What changed:** Replaced the shared `verified-vN` tag namespace with target-scoped, commit-pinned tags `verified/<target>/v<N>-<sha>` plus a per-target `latest` ref; manual rollback is scoped to that target with legacy `verified-vN` fallback, and automatic rollback across sibling children is disabled. Design: `docs/design/REQ.157-checkpoint-isolation.md`.
+  - **Why:** Sibling children sharing one build root overwrote each other's `verified-vN` tags; an automatic rollback could restore another child's tree and discard verified work.
+  - **What you now see:** Each child keeps its own verified checkpoint; a failed release proof says "proof failed; use Restore on the Build tab" instead of silently reverting the shared repo.
+  - **Migration/configuration:** No schema change. Existing `verified-vN` tags remain readable for manual recovery; new healthy verifications write target-scoped tags alongside them.
+  - **Verification:** `tests/unit/test_build_git.py` (shared-repo isolation), `tests/unit/test_release_proof_gate.py` (no auto rollback).
+
+### Bug fixes
+
+- **BUG.197 — Release test gate failed without Docker CLI.**
+  - **What changed:** `_docker_available()` checks for the Docker CLI and daemon before container checks; when absent, the check is marked `SKIPPED` with a plain reason instead of FAILED.
+  - **Why:** Worker images have no Docker CLI/socket, so generated "container builds" checks failed even when the app booted and passed all HTTP checks.
+  - **What you now see:** "Docker isn't available in this environment, so the container check was skipped. The app still boots and passes HTTP checks."
+  - **Migration/configuration:** None.
+  - **Verification:** `tests/unit/test_worktree_gaps.py`.
+
+- **BUG.198 — OpenCode worktree mode gaps.**
+  - **What changed:** Passes `--server` in attach mode, raises the prompt cap to 60,000 chars with ordered section dropping (preserving `USER REQUIREMENTS`, Design contract and audit feedback), harvests deletions via `deleted_paths` on `BuildCodeOutput` and applies them on confirm-write, and aligns `MAX_HARVEST_FILE_CHARS` with `BUILD_MAX_FILE_CHARS` (15,000). Design: `docs/design/BUG.198-worktree-mode-gaps.md`.
+  - **Why:** Attached runs silently fell back to local mode, long prompts truncated requirements without warning, deleted files lingered, and oversized harvested files were rejected at Write files.
+  - **What you now see:** Attached worktree runs use the configured server; requirements and audit feedback survive; deleted files disappear from the written app; oversized files produce a plain rejection reason.
+  - **Migration/configuration:** Optional `WORKTREE_MAX_PROMPT_CHARS` env override (default 60000); `deleted_paths` is an optional JSON manifest field with no DB migration.
+  - **Verification:** `tests/unit/test_worktree_gaps.py`.
+
 ## v0.140.5 — 2027-01-01
 
 ### Bug fixes

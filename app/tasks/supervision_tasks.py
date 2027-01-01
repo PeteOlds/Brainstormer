@@ -639,7 +639,7 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         _maybe_queue_boot_repair(idea, target, version_row, verification)
     if state == "healthy":
         # REQ.152: tag the healthy tree so failures can roll back to it.
-        from app.services.build_git import tag_verified, verified_versions
+        from app.services.build_git import tag_verified, verified_tag_name
 
         safe_root = None
         try:
@@ -649,11 +649,9 @@ def verify_build(self: Any, idea_id: str, target_id: str) -> str:
         except Exception:
             logger.warning("build_tag_invalid_root", target_id=str(target.id))
         if safe_root:
-            tag_verified(safe_root, version_row.version or 1)
-            versions = verified_versions(safe_root)
-            verification["last_verified"] = (
-                f"verified-v{versions[0]}" if versions else None
-            )
+            tid = str(target.id)
+            tag_verified(safe_root, version_row.version or 1, target_id=tid)
+            verification["last_verified"] = verified_tag_name(safe_root, target_id=tid)
             version_row.result_data = {
                 **(version_row.result_data or {}),
                 "verification": verification,

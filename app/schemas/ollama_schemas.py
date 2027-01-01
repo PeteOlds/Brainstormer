@@ -531,6 +531,23 @@ class BuildCodeOutput(BaseModel):
 
     summary: str = Field(..., min_length=20)
     files: List[BuildFile] = Field(..., min_length=1, max_length=BUILD_MAX_FILES)
+    # BUG.198: agentic worktree slices may remove a file from the target.
+    deleted_paths: List[str] = Field(default_factory=list)
+
+    @field_validator("deleted_paths", mode="before")
+    @classmethod
+    def _safe_deleted_paths(cls, value):
+        if not isinstance(value, list):
+            return []
+        out = []
+        for item in value[:BUILD_MAX_FILES]:
+            try:
+                out.append(
+                    BuildFile.model_validate({"path": item, "content": "x"}).path
+                )
+            except Exception:
+                continue
+        return out
 
     @field_validator("files", mode="before")
     @classmethod

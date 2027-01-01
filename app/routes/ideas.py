@@ -993,7 +993,7 @@ def build_verification(user, idea_id):
     payload["app_id"] = str(app_row.id) if app_row is not None else None
     payload["open_url"] = app_row.open_url if app_row is not None else None
     try:
-        from app.services.build_git import verified_versions
+        from app.services.build_git import verified_tag_name
         from app.services.build_service import resolve_target
         from app.services.build_targets import resolve_build_target
 
@@ -1001,8 +1001,10 @@ def build_verification(user, idea_id):
             idea, explicit_id=row.target_id, allow_create=False
         )
         if target is not None:
-            versions = verified_versions(resolve_target(target))
-            payload["last_verified"] = f"verified-v{versions[0]}" if versions else None
+            root = resolve_target(target)
+            payload["last_verified"] = verified_tag_name(
+                root, target_id=str(target.id)
+            ) or verified_tag_name(root)
     except Exception:
         payload["last_verified"] = None
     return api_ok(payload)
@@ -1013,7 +1015,11 @@ def build_verification(user, idea_id):
 def rollback_build(user, idea_id):
     """Restore the last verified local git checkpoint for this build repo."""
     from app.models import SecondaryActionResult
-    from app.services.build_git import rollback_to_verified, verified_versions
+    from app.services.build_git import (
+        rollback_to_verified,
+        verified_tag_name,
+        verified_versions,
+    )
     from app.services.build_service import BuildError, resolve_target
     from app.services.build_targets import resolve_build_target
     from app.utils.decorators import _membership_allows_admin
@@ -1038,14 +1044,28 @@ def rollback_build(user, idea_id):
         build_root = resolve_target(target)
     except BuildError as exc:
         return api_error(str(exc), status_code=400)
-    versions = verified_versions(build_root)
+    tid = str(target.id)
+    versions = verified_versions(build_root, target_id=tid)
+    scoped = bool(versions)
+    if not versions:
+        # Legacy verified-vN checkpoints from before REQ.157.
+        versions = verified_versions(build_root)
     if not versions:
         return api_error(
             "No verified checkpoint yet — verify a healthy build first.",
             status_code=400,
         )
-    tag = f"verified-v{versions[0]}"
-    if not rollback_to_verified(build_root):
+    tag = (
+        verified_tag_name(build_root, target_id=tid)
+        if scoped
+        else f"verified-v{versions[0]}"
+    )
+    restored = (
+        rollback_to_verified(build_root, target_id=tid)
+        if scoped
+        else rollback_to_verified(build_root)
+    )
+    if not restored:
         return api_error(
             "Rollback failed — check that git is available on the worker.",
             status_code=500,

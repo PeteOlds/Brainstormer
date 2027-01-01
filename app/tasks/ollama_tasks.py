@@ -577,6 +577,7 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     from app.services.build_service import (
         BuildError,
         existing_repo_files,
+        join_target_path,
         server_path,
         write_manifest,
     )
@@ -611,14 +612,23 @@ def _write_confirmed_build(idea, build_target, build_root, run_id):
     try:
         manifest_files = [f.model_dump() for f in manifest.files]
         manifest_paths = [f["path"] for f in manifest_files]
+        # BUG.198: apply deletions from an agentic worktree slice inside the
+        # target build root and exclude them from runtime derivation.
+        deleted_paths = set(getattr(manifest, "deleted_paths", None) or [])
+        for rel in sorted(deleted_paths):
+            full = join_target_path(str(build_root), rel)
+            if os.path.isfile(full):
+                os.remove(full)
         # The preview is usually incremental: it only contains files the
         # model changed. Merge it over the repo on disk so runtime and
         # runbook derivation see the Dockerfile/compose/entry points that
         # already exist. The manifest still wins on conflicts.
-        context = _merge_files(
-            existing_repo_files(str(build_root)),
-            manifest_files,
-        )
+        existing = [
+            entry
+            for entry in existing_repo_files(str(build_root))
+            if str(entry.get("path") or "") not in deleted_paths
+        ]
+        context = _merge_files(existing, manifest_files)
         runtime = _extract_runtime_info(context, preferred_paths=manifest_paths)
         # Port check + compose/source rewrite happen BEFORE writing so the
         # on-disk files already publish a free host port. Ports already

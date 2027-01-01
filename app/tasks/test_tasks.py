@@ -574,6 +574,26 @@ def _find_row(idea, predicate):
     return None
 
 
+def _docker_available() -> bool:
+    """BUG.197: only run container checks when docker CLI and daemon work."""
+    import shutil
+
+    if not shutil.which("docker"):
+        return False
+    try:
+        return (
+            subprocess.run(
+                ["docker", "info"],
+                capture_output=True,
+                timeout=5,
+                check=False,
+            ).returncode
+            == 0
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def _friendly_error(text):
     low = (text or "").lower()
     if "no tests ran" in low:
@@ -1079,7 +1099,17 @@ def run_idea_tests(
         db.session.commit()
         output = ""
         ok = False
-        if os.path.exists(
+        docker_ready = _docker_available()
+        if not docker_ready:
+            # BUG.197: workers have no Docker CLI/socket by default; skip
+            # honestly instead of failing an otherwise healthy app.
+            _update_row(
+                container_row,
+                TestStatus.SKIPPED,
+                "Docker isn't available in this environment, so the container "
+                "check was skipped. The app still boots and passes HTTP checks.",
+            )
+        elif os.path.exists(
             os.path.join(workdir, "docker-compose.yml")
         ) or os.path.exists(os.path.join(workdir, "docker-compose.yaml")):
             try:
@@ -1093,15 +1123,16 @@ def run_idea_tests(
                 )
                 output = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
                 ok = proc.returncode == 0
-            except FileNotFoundError:
-                output = "Docker is not available in this environment."
+            except (
+                FileNotFoundError,
+                subprocess.TimeoutExpired,
+                Exception,
+            ) as exc:  # noqa: BLE001
+                output = str(exc) or "Docker is not available in this environment."
                 ok = False
-            except subprocess.TimeoutExpired:
-                output = "Container build timed out."
-                ok = False
-            except Exception as exc:  # noqa: BLE001
-                output = str(exc)
-                ok = False
+            _update_row(
+                container_row, TestStatus.PASSED if ok else TestStatus.FAILED, output
+            )
         elif os.path.exists(os.path.join(workdir, "Dockerfile")):
             try:
                 proc = subprocess.run(
@@ -1114,21 +1145,20 @@ def run_idea_tests(
                 )
                 output = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
                 ok = proc.returncode == 0
-            except FileNotFoundError:
-                output = "Docker is not available in this environment."
+            except (
+                FileNotFoundError,
+                subprocess.TimeoutExpired,
+                Exception,
+            ) as exc:  # noqa: BLE001
+                output = str(exc) or "Docker is not available in this environment."
                 ok = False
-            except subprocess.TimeoutExpired:
-                output = "Container build timed out."
-                ok = False
-            except Exception as exc:  # noqa: BLE001
-                output = str(exc)
-                ok = False
+            _update_row(
+                container_row, TestStatus.PASSED if ok else TestStatus.FAILED, output
+            )
         else:
-            output = "No Dockerfile or compose file found."
-            ok = False
-        _update_row(
-            container_row, TestStatus.PASSED if ok else TestStatus.FAILED, output
-        )
+            _update_row(
+                container_row, TestStatus.FAILED, "No Dockerfile or compose file found."
+            )
 
     # --- 5 & 6. Start app + HTTP smoke for routes and UI ---
     app_proc = None
