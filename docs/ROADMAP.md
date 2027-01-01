@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.140.2 · **Date:** 2026-12-31 · **Branch:** `fix/opencode-error-surfacing`
+**Version:** 0.140.3 · **Date:** 2027-01-01 · **Branch:** `fix/opencode-build-capacity`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
