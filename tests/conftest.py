@@ -20,6 +20,42 @@ def _isolated_release_notes(tmp_path_factory):
     os.environ.pop("RELEASE_NOTES_DIR", None)
 
 
+@pytest.fixture(autouse=True)
+def _reap_supervised_processes(monkeypatch):
+    """Reap supervised app process groups spawned during a test.
+
+    Leaked Flask listeners from past pytest runs occupied host ports (5000,
+    5007, 8001, ...), causing live managed apps to fail on Stop with "port
+    is still answering". Track `start_new_session=True` launches in
+    `app.services.runner` and terminate their process groups on teardown.
+    """
+    import signal
+    import subprocess as real_subprocess
+    import types
+
+    spawned: list[int] = []
+    real_popen = real_subprocess.Popen
+
+    def tracking_popen(*args, **kwargs):
+        proc = real_popen(*args, **kwargs)
+        if kwargs.get("start_new_session"):
+            spawned.append(proc.pid)
+        return proc
+
+    proxy = types.SimpleNamespace(
+        Popen=tracking_popen,
+        **{k: v for k, v in vars(real_subprocess).items() if k != "Popen"},
+    )
+    monkeypatch.setattr("app.services.runner.subprocess", proxy)
+    yield
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for pid in spawned:
+            try:
+                os.killpg(pid, sig)
+            except (ProcessLookupError, PermissionError, OSError):
+                pass
+
+
 @pytest.fixture(scope="function")
 def app():
     """Fresh app + empty :memory: DB per test.

@@ -280,6 +280,7 @@ def stop_managed_app(self, app_id: str, run_id: str | None = None):
     for pid in spec.get("pids") or []:
         if pid not in pids:
             pids.append(pid)
+    had_pid = any(pid is not None for pid in pids)
     for pid in pids:
         try:
             runner.stop(pid)
@@ -289,13 +290,27 @@ def stop_managed_app(self, app_id: str, run_id: str | None = None):
             )
     app_row.state = "stopped"
     app_row.pid = None
+    # Container pids are namespace-local and go stale when a worker is
+    # recreated; clear them so Start can re-derive a live spec.
+    if spec.get("frontend_pid") is not None or spec.get("pids"):
+        app_row.spec = {**spec, "frontend_pid": None, "pids": []}
     app_row.stopped_at = _now()
     if poll_health(app_row.health_url) is True:
         app_row.state = "failed"
-        app_row.last_error = (
-            "The app did not shut down — its port is still answering. "
-            "Press Stop again, or stop the program using that port."
-        )
+        port = app_row.port
+        if had_pid:
+            app_row.last_error = (
+                f"The app did not shut down — port {port} is still answering "
+                "after stopping its process group. Press Stop again, or stop "
+                "the program using that port."
+            )
+        else:
+            app_row.last_error = (
+                f"Port {port} is still answering from a process outside this "
+                "app's supervision (a leftover process on the host or another "
+                "app). Press Start to move this app to a free port, or stop "
+                "that program first."
+            )
         if run is not None:
             run.mark_failed(app_row.last_error)
     else:

@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 
 from app.extensions import db
-from app.models import Idea, PromptRun, PromptRunStatus
+from app.models import Idea, PromptRun, PromptRunStatus, SecondaryActionResult
 from app.services.action_errors import action_failures_for_idea, friendly_action_error
 
 
@@ -108,3 +108,63 @@ def test_detail_and_run_status_expose_friendly_errors(app, auth_headers):
     )
     assert status.status_code == 200
     assert "too long" in status.get_json()["data"]["error"]
+
+
+def test_failure_reports_current_artefact_context(app):
+    """IDEA-5799: a resolved failure is hidden; an interrupted rebuild after
+    a healthy written build is reported with current-artefact context."""
+    from datetime import timedelta
+
+    now = datetime.now(timezone.utc)
+    with app.app_context():
+        idea = Idea(
+            instance_id=None,
+            reference_code="IDEA-5799",
+            prompt_title="CVS Importer",
+            raw_content="Build importer",
+        )
+        db.session.add(idea)
+        db.session.flush()
+        db.session.add(
+            SecondaryActionResult(
+                idea_id=idea.id,
+                action_type="BUILD_CODE",
+                model_used="qwen2.5-coder:7b-instruct",
+                provider_used="ollama",
+                version=3,
+                is_current=True,
+                executed_at=now - timedelta(days=10),
+                result_data={"written": True, "verification": {"state": "healthy"}},
+            )
+        )
+        db.session.add(
+            PromptRun(
+                idea_id=idea.id,
+                action_type="BUILD_CODE",
+                status=PromptRunStatus.FAILED,
+                triggered_by="manual",
+                job_type="ai",
+                error="Orphaned: no live job (worker restarted or queue purged)",
+                finished_at=now - timedelta(days=3),
+            )
+        )
+        db.session.commit()
+        failures = action_failures_for_idea(idea)
+        assert len(failures) == 1
+        assert failures[0]["has_current_result"] is True
+        assert failures[0]["current_version"] == 3
+        assert failures[0]["current_verified"] is True
+
+        # A later successful run resolves the failure completely.
+        db.session.add(
+            PromptRun(
+                idea_id=idea.id,
+                action_type="BUILD_CODE",
+                status=PromptRunStatus.SUCCESS,
+                triggered_by="manual",
+                job_type="ai",
+                finished_at=now - timedelta(hours=1),
+            )
+        )
+        db.session.commit()
+        assert action_failures_for_idea(idea) == []

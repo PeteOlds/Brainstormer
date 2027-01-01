@@ -25,6 +25,24 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.140.9 — 2027-01-02
+
+### Bug fixes
+
+- **IDEA-5799 — False "Build did not finish" card on a healthy written build.**
+  - **What changed:** Root cause — `action_failures_for_idea()` returned the latest FAILED `PromptRun` per action type without any context about the current stored artefact, so an interrupted 28 Dec rebuild obscured the healthy, written v3 build from 21 Dec. Failures now include `has_current_result`, `current_version` and `current_verified`, are suppressed when a later SUCCESS run resolved them, and the Flutter Build tab shows a calm "A later rebuild was interrupted — Your current Build v3 is still available and verified healthy" note instead of a red "Build did not finish" card with a prominent Retry button; no `!` tab marker when the current artefact is intact.
+  - **Why:** A non-technical user saw a failed-build warning and Retry on an idea whose app was already built and verified, while their actual problem was that Stop could not shut down a port held by a foreign process.
+  - **What you now see:** Current healthy artefacts stay clearly available; interrupted later attempts are explained without a misleading Retry.
+  - **Migration/configuration:** None.
+  - **Verification:** `tests/integration/test_action_failures.py`, `flutter/test/action_failure_ui_test.dart`, full `pytest` (1205 passed, 12 skipped, 81.03%), `flutter analyze` and `flutter test`.
+
+- **IDEA-5799 — "The app did not shutdown" on a port held outside supervision.**
+  - **What changed:** Root cause — 27 Flask processes leaked from 30 Dec pytest runs occupied host ports 5000–5018 and 8001, including IDEA-5799's port 5007. Those leaked host processes were terminated; `stop_managed_app()` now clears stale container-local pids and, when no live pid was stopped but the port still answers, gives a plain reason naming the port ("Port 5007 is still answering from a process outside this app's supervision … Press Start to move this app to a free port, or stop that program first") instead of "Press Stop again". Added an autouse pytest fixture that reaps supervised app process groups on teardown so tests cannot leak listeners again.
+  - **Why:** Workers have host networking but a private PID namespace, so Stop cannot signal a host process it did not spawn; telling the user to press Stop again could never succeed.
+  - **What you now see:** Stop either succeeds or explains exactly which port is held and what will fix it; test runs leave no listeners behind.
+  - **Migration/configuration:** None (host cleanup was a one-off operation on the server).
+  - **Verification:** `tests/unit/test_supervision_tasks.py`, full `pytest` with 0 leaked listeners afterwards.
+
 ## v0.140.8 — 2027-01-02
 
 ### Features

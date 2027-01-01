@@ -105,6 +105,9 @@ class ActionFailure with _$ActionFailure {
     String? provider,
     String? model,
     String? finishedAt,
+    @Default(false) bool hasCurrentResult,
+    int? currentVersion,
+    @Default(false) bool currentVerified,
   }) = _ActionFailure;
 
   factory ActionFailure.fromJson(Map<String, dynamic> json) => ActionFailure(
@@ -113,6 +116,9 @@ class ActionFailure with _$ActionFailure {
         provider: json['provider']?.toString(),
         model: json['model']?.toString(),
         finishedAt: json['finished_at']?.toString(),
+        hasCurrentResult: json['has_current_result'] == true,
+        currentVersion: _asInt(json['current_version']),
+        currentVerified: json['current_verified'] == true,
       );
 }
 

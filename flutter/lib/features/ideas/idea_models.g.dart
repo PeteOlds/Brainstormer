@@ -75,6 +75,9 @@ _$ActionFailureImpl _$$ActionFailureImplFromJson(Map<String, dynamic> json) =>
       provider: json['provider'] as String?,
       model: json['model'] as String?,
       finishedAt: json['finishedAt'] as String?,
+      hasCurrentResult: json['hasCurrentResult'] as bool? ?? false,
+      currentVersion: (json['currentVersion'] as num?)?.toInt(),
+      currentVerified: json['currentVerified'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$$ActionFailureImplToJson(_$ActionFailureImpl instance) =>
@@ -84,6 +87,9 @@ Map<String, dynamic> _$$ActionFailureImplToJson(_$ActionFailureImpl instance) =>
       'provider': instance.provider,
       'model': instance.model,
       'finishedAt': instance.finishedAt,
+      'hasCurrentResult': instance.hasCurrentResult,
+      'currentVersion': instance.currentVersion,
+      'currentVerified': instance.currentVerified,
     };
 
 _$ActionResultImpl _$$ActionResultImplFromJson(Map<String, dynamic> json) =>
