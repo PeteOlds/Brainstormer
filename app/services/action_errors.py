@@ -102,3 +102,4 @@ def action_failures_for_idea(idea: Any) -> list[dict[str, Any]]:
             }
         )
     return out
+
