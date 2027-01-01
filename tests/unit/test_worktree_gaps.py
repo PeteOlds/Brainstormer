@@ -36,6 +36,8 @@ def test_worktree_generate_passes_server_in_attach_mode(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENCODE_BUILD_ROOTS", str(tmp_path))
     (tmp_path / "app.py").write_text("print('v1')\n")
     argv_seen = {}
+    monkeypatch.setattr("app.services.opencode_backend._binary", lambda: "opencode")
+    monkeypatch.setattr(ow.shutil, "which", lambda name: "/opt/opencode/opencode")
 
     class Proc:
         def __init__(self, cwd):
