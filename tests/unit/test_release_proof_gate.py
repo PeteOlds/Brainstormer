@@ -206,7 +206,8 @@ def test_process_test_waits_then_passes_and_rolls_back_on_failure(
         assert entry["test"] == "done"
         assert entry["reason"] is None
 
-        # A failing check reverts the child and rolls back to verified-v1.
+        # REQ.157: a failing check reports honestly without auto-rolling back
+        # the shared repo (sibling children's work must stay intact).
         (tmp_path / "app.py").write_text("print('broken')\n")
         _add_check(child, "Contract: GET /api/items", TestStatus.FAILED)
         entry["build"] = "verifying"
@@ -215,8 +216,9 @@ def test_process_test_waits_then_passes_and_rolls_back_on_failure(
         assert entry["build"] == "failed"
         assert entry["test"] == "failed"
         assert "1 check(s) failed" in entry["reason"]
-        assert entry["rolled_back"] is True
-        assert (tmp_path / "app.py").read_text() == "print('v1')\n"
+        assert not entry.get("rolled_back")
+        assert (tmp_path / "app.py").read_text() == "print('broken')\n"
+        assert any("Restore on the Build tab" in line for line in state["report"])
 
 
 def test_build_review_context_cites_real_verification_and_test_evidence(app, tmp_path):

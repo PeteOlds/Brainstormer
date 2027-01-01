@@ -21,6 +21,21 @@ from app.services.build_service import BuildError, resolve_target_path
 logger = structlog.get_logger()
 
 _VERIFIED_TAG = re.compile(r"^verified-v(\d+)$")
+# REQ.157: target-scoped, commit-pinned tags avoid sibling children
+# overwriting each other's checkpoints in a shared build root.
+_SAFE_SLUG = re.compile(r"[^A-Za-z0-9_-]+")
+
+
+def _target_slug(target_id: str) -> str:
+    return _SAFE_SLUG.sub("-", str(target_id)).strip("-") or "target"
+
+
+def _scoped_version_pattern(slug: str) -> re.Pattern[str]:
+    return re.compile(rf"^verified/{re.escape(slug)}/v(\d+)-[0-9a-f]{{7,}}$")
+
+
+def _scoped_latest(slug: str) -> str:
+    return f"verified/{slug}/latest"
 
 
 class BuildGitError(RuntimeError):
@@ -96,30 +111,71 @@ def checkpoint_write(
         return None
 
 
-def verified_versions(build_root: str) -> list[int]:
+def verified_versions(build_root: str, *, target_id: str | None = None) -> list[int]:
     """Verified tag numbers in descending order (empty when none or no git)."""
     try:
         root = resolve_target_path(build_root)
         if not os.path.isdir(os.path.join(root, ".git")):
             return []
-        tags = _run(["tag", "-l", "verified-v*"], root).splitlines()
+        slug = _target_slug(target_id) if target_id else None
+        pattern = _scoped_version_pattern(slug) if slug else _VERIFIED_TAG
+        prefix = f"verified/{slug}/v*" if slug else "verified-v*"
+        tags = _run(["tag", "-l", prefix], root).splitlines()
     except (BuildError, BuildGitError, OSError) as exc:
         logger.warning("build_verified_tags_failed", error=str(exc)[:200])
         return []
     versions = []
     for tag in tags:
-        match = _VERIFIED_TAG.match(tag.strip())
+        match = pattern.match(tag.strip())
         if match:
             versions.append(int(match.group(1)))
-    return sorted(versions, reverse=True)
+    return sorted(set(versions), reverse=True)
 
 
-def tag_verified(build_root: str, version: int) -> str | None:
-    """Tag the current HEAD as verified-v{version}; None when git fails."""
+def verified_tag_name(build_root: str, *, target_id: str | None = None) -> str | None:
+    """Full tag name of the latest verified checkpoint for this target."""
+    versions = verified_versions(build_root, target_id=target_id)
+    if not versions:
+        return None
+    if not target_id:
+        return f"verified-v{versions[0]}"
+    try:
+        root = resolve_target_path(build_root)
+        slug = _target_slug(target_id)
+        pattern = _scoped_version_pattern(slug)
+        tags = _run(
+            ["tag", "-l", f"verified/{slug}/v{versions[0]}-*"], root
+        ).splitlines()
+        for tag in tags:
+            if pattern.match(tag.strip()):
+                return tag.strip()
+    except (BuildError, BuildGitError, OSError):
+        pass
+    return None
+
+
+def tag_verified(
+    build_root: str, version: int, *, target_id: str | None = None
+) -> str | None:
+    """Tag the current HEAD; None when git fails.
+
+    With ``target_id``, writes an immutable commit-pinned tag plus a
+    per-target ``latest`` ref so sibling targets never overwrite each other.
+    Without it, preserves the legacy ``verified-vN`` behaviour.
+    """
     tag = f"verified-v{version}"
     try:
         root = resolve_target_path(build_root)
         ensure_local_repo(root)
+        if target_id:
+            slug = _target_slug(target_id)
+            sha = _short_sha(root)
+            if not sha:
+                return None
+            tag = f"verified/{slug}/v{version}-{sha}"
+            _run(["tag", tag], root)
+            _run(["tag", "-f", _scoped_latest(slug), tag], root)
+            return tag
         _run(["tag", "-f", tag], root)
         return tag
     except (BuildError, BuildGitError, OSError) as exc:
@@ -127,19 +183,29 @@ def tag_verified(build_root: str, version: int) -> str | None:
         return None
 
 
-def rollback_to_verified(build_root: str) -> bool:
-    """Restore the last verified-vN tree, keeping .git and ignored files.
+def rollback_to_verified(build_root: str, *, target_id: str | None = None) -> bool:
+    """Restore the last verified tree for this target, keeping .git and ignored files.
 
+    With ``target_id``, restores only that target's ``latest`` ref and refuses
+    when it is absent (never falls back to another target's checkpoint).
+    Without it, preserves the legacy highest ``verified-vN`` behaviour.
     Unverified edits made since that tag are discarded; ignored paths such
     as `.venv/`, `__pycache__/` and logs are left alone by `git clean -fd`.
     Returns False when there is no verified checkpoint or git fails.
     """
     try:
         root = resolve_target_path(build_root)
-        versions = verified_versions(root)
-        if not versions:
-            return False
-        tag = f"verified-v{versions[0]}"
+        if target_id:
+            slug = _target_slug(target_id)
+            tag = _scoped_latest(slug)
+            existing = _run(["tag", "-l", tag], root).splitlines()
+            if tag not in existing:
+                return False
+        else:
+            versions = verified_versions(root)
+            if not versions:
+                return False
+            tag = f"verified-v{versions[0]}"
         # reset --hard keeps HEAD on `main` while restoring tracked files to
         # the tagged tree; clean -fd removes untracked non-ignored files.
         _run(["reset", "--hard", tag], root)

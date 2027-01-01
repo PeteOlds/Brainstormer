@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.140.5 · **Date:** 2027-01-01 · **Branch:** `fix/agentic-gate-stalls`
+**Version:** 0.140.6 · **Date:** 2027-01-01 · **Branch:** `fix/checkpoint-isolation`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -51,14 +51,6 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
-
-## R8 — Isolate checkpoints and harden agent execution (P1)
-
-| ID | Status | Item | Notes / acceptance |
-| --- | --- | --- | --- |
-| REQ.157 | planned | **Per-target checkpoint isolation** | Replace per-idea `verified-vN` tags / `tag -f` on the shared parent repo with target- and commit-scoped tags; prevent automatic rollback from discarding sibling children's verified work. `app/tasks/supervision_tasks.py:640-661`, `app/services/build_git.py:117-151`, `app/services/release_pipeline.py:686-691`. Design: `docs/design/REQ.157-checkpoint-isolation.md`. |
-| BUG.197 | planned | **Release test gate fails without Docker CLI** | Container-build checks must skip with a plain reason (or run via an available runner) when the worker has no Docker CLI/socket. `app/tasks/test_tasks.py:1063-1122`, `Dockerfile`. |
-| BUG.198 | planned | **OpenCode worktree mode gaps** | Pass `--server` in worktree mode, stop silent `prompt_text[:24000]` truncation, harvest deletions, align `MAX_HARVEST_FILE_CHARS` with `BUILD_MAX_FILE_CHARS`; depends on RM-004 for attach mode. `app/services/opencode_worktree.py:162-197,213,252-260`. Extends `docs/design/REQ.153-opencode-worktree-builds.md`. Design: `docs/design/BUG.198-worktree-mode-gaps.md`. |
 
 ## R9 — First-install self-service (P0/P1)
 
@@ -155,7 +147,7 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 
 - **REQ.155** — Guided "Create your app" journey from Idea to running app, with plain failure states and a real "Open app" action. Design: `docs/design/REQ.155-guided-app-creation.md`. *(v0.140.4)*
 - **REQ.156** — Reliable diff-audit gate: scaffold-free context, regeneration allowed on first release audit, in-flight gate state, honest fail-open. Design: `docs/design/REQ.156-audit-gate-reliability.md`. *(v0.140.5)*
-- **REQ.157** — Per-target checkpoint isolation on shared build repos, preventing sibling rollback. Design: `docs/design/REQ.157-checkpoint-isolation.md`. *(planned, R8)*
+- **REQ.157** — Per-target checkpoint isolation on shared build repos, preventing sibling rollback. Design: `docs/design/REQ.157-checkpoint-isolation.md`. *(v0.140.6)*
 - **REQ.158** — Working first-install defaults: auto-pulled models, USER permissions, build-root mounts and in-app setup guidance. Design: `docs/design/REQ.158-first-run-self-service.md`. *(planned, R9)*
 - **REQ.159** — _(reserve — next free REQ id.)_ *(outstanding)*
 - **BUG.191** — Failed single-action runs are invisible on Idea detail; raw `ApiException(...)` strings leak into the UI. *(v0.140.4)*
@@ -163,8 +155,8 @@ Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Ship
 - **BUG.193** — 45-minute orphan reconciler falsely fails slow OpenCode runs allowed by the 47-minute ceiling. *(v0.140.5)*
 - **BUG.194** — Release proof gate waits forever on the second written build of an idea; auto-verify and stale checks are version-scoped. Design: `docs/design/BUG.194-version-scoped-proof-gate.md`. *(v0.140.5)*
 - **BUG.195** — Server-authored scaffold can push a valid build preview over the 25-file cap. *(v0.140.5)*
-- **BUG.197** — Release container-build test gate fails on workers without Docker CLI/socket. *(planned, R8)*
-- **BUG.198** — OpenCode worktree mode gaps (`--server`, silent prompt truncation, deletions, harvest cap). Design: `docs/design/BUG.198-worktree-mode-gaps.md`. *(planned, R8)*
+- **BUG.197** — Release container-build test gate fails on workers without Docker CLI/socket; now skipped with a plain reason. *(v0.140.6)*
+- **BUG.198** — OpenCode worktree mode gaps (`--server`, silent prompt truncation, deletions, harvest cap). Design: `docs/design/BUG.198-worktree-mode-gaps.md`. *(v0.140.6)*
 - **BUG.199** — _(reserve — next free BUG id.)_ *(outstanding)*
 
 - **BUG.001** — BUG.001: clicking an analysis now opens a dialog showing its full content. *(v0.96.1)*

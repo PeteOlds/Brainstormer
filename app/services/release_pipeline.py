@@ -660,26 +660,17 @@ def _proof_state(child, build_row):
 
 
 def _rollback_failed_child(release, child, state):
-    """Restore the last verified tree for a child that failed its proof gate."""
-    from app.services.build_git import rollback_to_verified
-    from app.services.build_service import resolve_target
+    """REQ.157: never auto-rollback a shared repo across sibling children.
 
-    target, _reason = _resolve_target(release, child)
-    if target is None:
-        return False
-    try:
-        restored = rollback_to_verified(resolve_target(target))
-    except Exception as exc:
-        logger.warning(
-            "release_rollback_error", idea_id=str(child.id), error=str(exc)[:200]
-        )
-        return False
-    if restored:
-        state["children"][str(child.id)]["rolled_back"] = True
-        _report(
-            state, f"{child.reference_code}: rolled back to last verified checkpoint"
-        )
-    return restored
+    Restore is a deliberate, target-scoped action on the Build tab so one
+    failing child cannot discard another child's verified work.
+    """
+    _report(
+        state,
+        f"{child.reference_code}: proof failed; use Restore on the Build tab "
+        "to return this target to its last verified checkpoint",
+    )
+    return False
 
 
 def _process_test(release, children, state):

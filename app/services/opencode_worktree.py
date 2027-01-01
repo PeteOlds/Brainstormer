@@ -25,8 +25,13 @@ from app.services.llm_backends import GenerationResult
 
 logger = structlog.get_logger()
 
-MAX_HARVEST_FILE_CHARS = 100000
+from app.schemas.ollama_schemas import BUILD_MAX_FILE_CHARS
+
+# BUG.198: harvested files must obey the same cap as BuildFile.content so
+# a worktree preview is never rejected at Write files.
+MAX_HARVEST_FILE_CHARS = BUILD_MAX_FILE_CHARS
 MAX_HARVEST_FILES = 25
+DEFAULT_WORKTREE_PROMPT_CHARS = 60000
 
 
 class WorktreeUnavailable(RuntimeError):
@@ -177,10 +182,14 @@ def harvest_worktree(worktree: str) -> list[dict]:
             continue
         try:
             if os.path.getsize(full) > MAX_HARVEST_FILE_CHARS:
-                continue
+                raise WorktreeUnavailable(
+                    f"Worktree file '{rel}' exceeds the {MAX_HARVEST_FILE_CHARS}-"
+                    "character per-file limit; split or shrink it."
+                )
             with open(full, "r", encoding="utf-8", errors="replace") as fh:
                 content = fh.read()
-        except OSError:
+        except OSError as exc:
+            logger.warning("worktree_harvest_read_failed", path=rel, error=str(exc))
             continue
         # Server-authored REQ.149 scaffold added by prepare_build_worktree is
         # not an agent edit and must not be harvested back into the manifest.
@@ -197,8 +206,66 @@ def harvest_worktree(worktree: str) -> list[dict]:
     return files
 
 
-def worktree_prompt(prompt_text: str) -> str:
+def harvest_deletions(worktree: str) -> list[str]:
+    """BUG.198: return repo-relative paths deleted in the worktree."""
+    status = _git(["status", "--porcelain", "--untracked-files=all"], worktree)
+    deleted: list[str] = []
+    for line in status.splitlines():
+        if len(line) < 4:
+            continue
+        code, rel = line[:2], line[3:].strip()
+        if "D" not in code:
+            continue
+        rel = rel.strip('"').replace("\\", "/")
+        if rel.startswith(".git/") or rel.startswith(".opencode/worktrees/"):
+            continue
+        if rel in SCAFFOLD_FILES or rel == "AGENTS.md":
+            continue
+        deleted.append(rel)
+    return sorted(set(deleted))
+
+
+_ESSENTIAL_HEADERS = (
+    "USER REQUIREMENTS",
+    "Design contract",
+    "audit feedback",
+    "Generated tests",
+)
+
+
+def _budget_prompt(text: str, limit: int) -> tuple[str, list[str]]:
+    """Drop low-priority sections before truncating essential contract text."""
+    if len(text) <= limit:
+        return text, []
+    blocks = text.split("\n\n")
+    essential = [
+        b for b in blocks if any(h.lower() in b.lower() for h in _ESSENTIAL_HEADERS)
+    ]
+    droppable = [b for b in blocks if b not in essential]
+    dropped: list[str] = []
+    kept = list(blocks)
+    for block in droppable:
+        if sum(len(b) + 2 for b in kept) <= limit:
+            break
+        kept.remove(block)
+        dropped.append(block.splitlines()[0][:80] if block.strip() else "blank")
+    result = "\n\n".join(kept)
+    if len(result) > limit:
+        # Last resort: trim non-essential blocks, then the tail with a marker.
+        marker = "\n\n[...prompt truncated; requirements and contract kept...]"
+        result = result[: max(0, limit - len(marker))].rstrip() + marker
+        dropped.append("prompt tail")
+    return result, dropped
+
+
+def worktree_prompt(prompt_text: str, *, max_chars: int | None = None) -> str:
     """Wrap the single-shot JSON prompt as a role-separated agentic slice."""
+    limit = int(
+        max_chars or _config("WORKTREE_MAX_PROMPT_CHARS", DEFAULT_WORKTREE_PROMPT_CHARS)
+    )
+    body, dropped = _budget_prompt(prompt_text, max(0, limit - 1200))
+    if dropped:
+        logger.warning("worktree_prompt_trimmed", dropped=dropped, limit=limit)
     return (
         "Work only inside this isolated git worktree. Follow AGENTS.md and "
         "opencode.json (read-only @explorer and @reviewer subagents).\n"
@@ -209,8 +276,7 @@ def worktree_prompt(prompt_text: str) -> str:
         "3. Run the derived fast test command if available.\n"
         "4. Use @reviewer on `git diff` and fix any blocking findings.\n"
         "5. Return a short summary of what you changed. The harness harvests "
-        "the changed files from the worktree — do not emit a JSON manifest.\n\n"
-        + prompt_text[:24000]
+        "the changed files from the worktree — do not emit a JSON manifest.\n\n" + body
     )
 
 
@@ -231,12 +297,21 @@ def opencode_worktree_generate(
     from app.schemas.ollama_schemas import BuildCodeOutput
     from app.services.llm_backends import ProviderError
     from app.services.opencode_backend import (
+        _attach_url,
         _binary,
         _clean_env,
         _compose_message,
         _kill_group,
         _parse_events,
     )
+
+    attach = bool(_config("OPENCODE_WORKTREE_ATTACH", False)) or bool(endpoint)
+    attach_url = _attach_url(endpoint) if attach else None
+    if attach and not attach_url:
+        raise WorktreeUnavailable(
+            "Attached OpenCode worktree mode needs a reachable OpenCode server "
+            "endpoint. Set OPENCODE_SERVER_URL or check the instance endpoint."
+        )
 
     binary = _binary()
     resolved = shutil.which(binary)
@@ -256,6 +331,7 @@ def opencode_worktree_generate(
             "json",
             "--model",
             model,
+            *(["--server", attach_url] if attach_url else []),
             _compose_message(worktree_prompt(prompt_text), system),
         ]
         try:
@@ -285,7 +361,8 @@ def opencode_worktree_generate(
                 retryable=True,
             )
         harvested = harvest_worktree(wt)
-        if not harvested:
+        deletions = harvest_deletions(wt)
+        if not harvested and not deletions:
             raise WorktreeUnavailable("worktree run produced no changed files")
         summary = " ".join(text.split())[:600] or (
             f"Agentic worktree build of {os.path.basename(build_root)}."
@@ -298,6 +375,7 @@ def opencode_worktree_generate(
                 "files": [
                     {"path": f["path"], "content": f["content"]} for f in harvested
                 ],
+                "deleted_paths": deletions,
                 "tests": [],
                 "target_path": server_path(build_root),
             }
