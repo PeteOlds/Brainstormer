@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.140.4 · **Date:** 2027-01-01 · **Branch:** `agent/non-technical-app-path`
+**Version:** 0.140.5 · **Date:** 2027-01-01 · **Branch:** `fix/agentic-gate-stalls`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -51,15 +51,6 @@ Applies to two targets: apps **generated** by brainstormer, and the brainstormer
 
 | ID | Status | Item | Notes / acceptance |
 | --- | --- | --- | --- |
-
-## R7 — Remove hard stalls in the agentic gates (P0)
-
-| ID | Status | Item | Notes / acceptance |
-| --- | --- | --- | --- |
-| BUG.193 | planned | **Orphan reconciler kills slow OpenCode runs** | Raise the 45-minute threshold above `OPENCODE_TIME_LIMIT` (2820 s); derive from config so it cannot drift again. `app/tasks/ollama_tasks.py:2527-2534`, `app/config.py:45-49`. |
-| BUG.194 | planned | **Proof gate hangs on second written build** | Scope `auto-verify` `TestRun` and failed-check counts to the written build version; add a bounded wait with a plain failure instead of looping forever; ignore stale `FAILED` `IdeaTest` rows from earlier versions. `app/tasks/supervision_tasks.py:669-677`, `app/services/release_pipeline.py:580-595,608-627,680-691,933-964`. Design: `docs/design/BUG.194-version-scoped-proof-gate.md`. |
-| BUG.195 | planned | **Scaffold pushes valid preview over 25-file cap** | Exclude server-authored `AGENTS.md` + 4 scaffold files from the 25-file model cap before appending them, so Write files never rejects a valid preview as "corrupt". `app/tasks/ollama_tasks.py:2145-2166`, `app/schemas/ollama_schemas.py:533`. |
-| REQ.156 | planned | **Reliable diff-audit gate** | Skip scaffold in diff context so `USER REQUIREMENTS` and generated tests survive `MAX_AUDIT_CHARS=9000`; remove `audit_final=True` from the release pipeline's first audit; disable Write files while audit is in flight; surface fail-open config errors instead of marking the `PromptRun` SUCCESS. `app/services/build_review_context.py:128-193`, `app/services/build_audit.py:19,71-72`, `app/services/release_pipeline.py:435-449`, `app/tasks/ollama_tasks.py:131-172`. Design: `docs/design/REQ.156-audit-gate-reliability.md`. |
 
 ## R8 — Isolate checkpoints and harden agent execution (P1)
 
@@ -163,15 +154,15 @@ Guidance applied to both generated apps and brainstormer itself. These are stand
 Cross-reference of every ID used in `docs/ReleaseNotes.md` or this roadmap. Shipped IDs show the release they landed in; outstanding IDs show the roadmap status. This is an index only — it adds no work items.
 
 - **REQ.155** — Guided "Create your app" journey from Idea to running app, with plain failure states and a real "Open app" action. Design: `docs/design/REQ.155-guided-app-creation.md`. *(v0.140.4)*
-- **REQ.156** — Reliable diff-audit gate: scaffold-free context, regeneration allowed on first release audit, in-flight gate state, honest fail-open. Design: `docs/design/REQ.156-audit-gate-reliability.md`. *(planned, R7)*
+- **REQ.156** — Reliable diff-audit gate: scaffold-free context, regeneration allowed on first release audit, in-flight gate state, honest fail-open. Design: `docs/design/REQ.156-audit-gate-reliability.md`. *(v0.140.5)*
 - **REQ.157** — Per-target checkpoint isolation on shared build repos, preventing sibling rollback. Design: `docs/design/REQ.157-checkpoint-isolation.md`. *(planned, R8)*
 - **REQ.158** — Working first-install defaults: auto-pulled models, USER permissions, build-root mounts and in-app setup guidance. Design: `docs/design/REQ.158-first-run-self-service.md`. *(planned, R9)*
 - **REQ.159** — _(reserve — next free REQ id.)_ *(outstanding)*
 - **BUG.191** — Failed single-action runs are invisible on Idea detail; raw `ApiException(...)` strings leak into the UI. *(v0.140.4)*
 - **BUG.192** — "Build written." shown before confirm-write finishes; now polls actual status. *(v0.140.4)*
-- **BUG.193** — 45-minute orphan reconciler falsely fails slow OpenCode runs allowed by the 47-minute ceiling. *(planned, R7)*
-- **BUG.194** — Release proof gate waits forever on the second written build of an idea; auto-verify and stale checks must be version-scoped. Design: `docs/design/BUG.194-version-scoped-proof-gate.md`. *(planned, R7)*
-- **BUG.195** — Server-authored scaffold can push a valid build preview over the 25-file cap. *(planned, R7)*
+- **BUG.193** — 45-minute orphan reconciler falsely fails slow OpenCode runs allowed by the 47-minute ceiling. *(v0.140.5)*
+- **BUG.194** — Release proof gate waits forever on the second written build of an idea; auto-verify and stale checks are version-scoped. Design: `docs/design/BUG.194-version-scoped-proof-gate.md`. *(v0.140.5)*
+- **BUG.195** — Server-authored scaffold can push a valid build preview over the 25-file cap. *(v0.140.5)*
 - **BUG.197** — Release container-build test gate fails on workers without Docker CLI/socket. *(planned, R8)*
 - **BUG.198** — OpenCode worktree mode gaps (`--server`, silent prompt truncation, deletions, harvest cap). Design: `docs/design/BUG.198-worktree-mode-gaps.md`. *(planned, R8)*
 - **BUG.199** — _(reserve — next free BUG id.)_ *(outstanding)*

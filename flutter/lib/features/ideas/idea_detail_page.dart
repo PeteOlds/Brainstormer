@@ -1321,6 +1321,8 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
     final buildPreview = selected?.output?['output']?['files'] as List?;
     final staleBanner = _staleBanner(selected, 'BUILD_CODE', 'Build');
     final buildFailureCard = _actionFailureCard(detail, 'BUILD_CODE', 'Build');
+    final auditFailureCard =
+        _actionFailureCard(detail, 'BUILD_AUDIT', 'Audit check');
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -1374,6 +1376,10 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         ],
         if (buildFailureCard != null) ...[
           buildFailureCard,
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (auditFailureCard != null) ...[
+          auditFailureCard,
           const SizedBox(height: AppSpacing.sm),
         ],
         if (isRunning)
@@ -1451,19 +1457,28 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
                 // of leaving a button that silently does nothing.
                 final files = selected.output?['files'];
                 final findings = selected.output?['audit_findings'];
+                final verdict = findings is Map ? findings['verdict'] : null;
                 final blocked = selected.output?['audit_blocked'] == true ||
-                    (findings is Map && findings['verdict'] == 'block');
+                    verdict == 'block' ||
+                    verdict == 'unavailable';
+                final auditRunning =
+                    detail.runningActions.contains('BUILD_AUDIT');
                 final valid = files is List &&
                     files.isNotEmpty &&
                     !blocked &&
+                    !auditRunning &&
                     !_writingBuild;
                 final reason = _writingBuild
                     ? 'Writing files…'
-                    : !valid
-                        ? (blocked
-                            ? 'Blocked by audit — rebuild to fix the findings.'
-                            : 'No preview files to write — run Build first.')
-                        : 'Write files';
+                    : auditRunning
+                        ? 'Checking the build…'
+                        : !valid
+                            ? (verdict == 'unavailable'
+                                ? 'Audit check did not finish — try again.'
+                                : blocked
+                                    ? 'Blocked by audit — rebuild to fix the findings.'
+                                    : 'No preview files to write — run Build first.')
+                            : 'Write files';
                 return Tooltip(
                   message: valid ? '' : reason,
                   child: FilledButton(
@@ -3479,6 +3494,11 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
         final appState = (app?['live']?['state'] ?? app?['state'] ?? '')
             .toString();
         final openUrl = app?['open_url']?.toString();
+        // REQ.155: only reveal steps unlocked by the current lifecycle stage
+        // so a non-technical user is never offered an action the server gates.
+        final status = detail.idea.status.toUpperCase();
+        final canDesign = {'MAP', 'SHIP', 'SCALE', 'FREEZE'}.contains(status);
+        final canBuild = {'SHIP', 'SCALE', 'FREEZE'}.contains(status);
         final steps = <({String label, bool done, String? action, VoidCallback? onTap})>[
           (
             label: '1. Write a Brief',
@@ -3486,49 +3506,53 @@ class _IdeaTabsWidgetState extends ConsumerState<_IdeaTabsWidget>
             action: hasBrief ? null : 'Run Brief',
             onTap: () => _regenerateAction('PRD_DOC', 'Brief'),
           ),
-          (
-            label: '2. Create a Design',
-            done: hasDesign,
-            action: hasDesign ? null : 'Run Design',
-            onTap: () => _regenerateAction('DESIGN_DOC', 'Design'),
-          ),
-          (
-            label: '3. Generate a Build preview',
-            done: hasPreview,
-            action: hasPreview ? null : 'Run Build',
-            onTap: () => _regenerateAction('BUILD_CODE', 'Build'),
-          ),
-          (
-            label: '4. Write the app files',
-            done: isWritten,
-            action: isWritten || !hasPreview ? null : 'Review & write',
-            onTap: () => _switchToTab(detail, 'Build'),
-          ),
-          (
-            label: '5. Check that the app starts',
-            done: verified,
-            action: !isWritten ? null : (verified ? null : 'Verify'),
-            onTap: () => _switchToTab(detail, 'Build'),
-          ),
-          (
-            label: '6. Start the app',
-            done: appState == 'running',
-            action: !verified || app == null
-                ? null
-                : (appState == 'running' ? null : 'Start'),
-            onTap: app != null && detail.idea.instanceId != null
-                ? () => _startManagedApp(
-                    detail.idea.instanceId!,
-                    app['id'].toString(),
-                  )
-                : null,
-          ),
-          (
-            label: '7. Open your app',
-            done: false,
-            action: openUrl != null && appState == 'running' ? 'Open app' : null,
-            onTap: openUrl != null ? () => _openAppUrl(openUrl) : null,
-          ),
+          if (hasBrief && canDesign) ...[
+            (
+              label: '2. Create a Design',
+              done: hasDesign,
+              action: hasDesign ? null : 'Run Design',
+              onTap: () => _regenerateAction('DESIGN_DOC', 'Design'),
+            ),
+          ],
+          if (hasDesign && canBuild) ...[
+            (
+              label: '3. Generate a Build preview',
+              done: hasPreview,
+              action: hasPreview ? null : 'Run Build',
+              onTap: () => _regenerateAction('BUILD_CODE', 'Build'),
+            ),
+            (
+              label: '4. Write the app files',
+              done: isWritten,
+              action: isWritten || !hasPreview ? null : 'Review & write',
+              onTap: () => _switchToTab(detail, 'Build'),
+            ),
+            (
+              label: '5. Check that the app starts',
+              done: verified,
+              action: !isWritten ? null : (verified ? null : 'Verify'),
+              onTap: () => _switchToTab(detail, 'Build'),
+            ),
+            (
+              label: '6. Start the app',
+              done: appState == 'running',
+              action: !verified || app == null
+                  ? null
+                  : (appState == 'running' ? null : 'Start'),
+              onTap: app != null && detail.idea.instanceId != null
+                  ? () => _startManagedApp(
+                      detail.idea.instanceId!,
+                      app['id'].toString(),
+                    )
+                  : null,
+            ),
+            (
+              label: '7. Open your app',
+              done: false,
+              action: openUrl != null && appState == 'running' ? 'Open app' : null,
+              onTap: openUrl != null ? () => _openAppUrl(openUrl) : null,
+            ),
+          ],
         ];
         return Card(
           key: const Key('create_app_checklist'),

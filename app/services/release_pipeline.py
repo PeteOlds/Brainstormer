@@ -439,7 +439,6 @@ def _process_build(release, children, state, pending: list):
                 "audit_context": context,
                 "preview_id": str(preview.id) if preview is not None else None,
                 "target_id": str(target.id),
-                "audit_final": True,
             },
         )
         entry["run_ids"]["audit"] = launch["run_id"]
@@ -548,6 +547,24 @@ def _seed_build_tests(child) -> int:
     return stats["created"] + stats["updated"] + stats["removed"] + (0 if tests else 1)
 
 
+def _proof_wait_or_timeout(written_at, evidence):
+    """Bound the proof wait so a release never ticks forever (BUG.194)."""
+    from datetime import datetime, timezone
+
+    from flask import current_app
+
+    wait_seconds = int(current_app.config.get("RELEASE_PROOF_WAIT_SECONDS", 3600))
+    elapsed = (datetime.now(timezone.utc) - written_at).total_seconds()
+    if elapsed > wait_seconds:
+        return (
+            "failed",
+            "Proof timed out waiting for verification and automatic tests. "
+            "Run tests or Re-verify on the Build tab, then resume the release.",
+            evidence,
+        )
+    return "waiting", None, evidence
+
+
 def _proof_state(child, build_row):
     """Observable proof for a written build: verification + auto test run.
 
@@ -562,6 +579,7 @@ def _proof_state(child, build_row):
     data = build_row.result_data if isinstance(build_row.result_data, dict) else {}
     verification = data.get("verification") or {}
     vstate = str(verification.get("state") or "pending")
+    written_at = ensure_aware(build_row.executed_at)
     evidence: dict = {
         "verification": vstate,
         "verification_message": str(verification.get("message") or "")[:300],
@@ -575,24 +593,33 @@ def _proof_state(child, build_row):
             evidence,
         )
     if vstate != "healthy":
-        return "waiting", None, evidence
+        return _proof_wait_or_timeout(written_at, evidence)
 
-    written_at = ensure_aware(build_row.executed_at)
+    # BUG.194: prefer runs linked to this exact written version; fall back to
+    # legacy timestamp matching only when no version-scoped run exists.
     runs = (
-        TestRun.query.filter_by(idea_id=child.id, triggered_by="auto-verify")
+        TestRun.query.filter_by(
+            idea_id=child.id,
+            triggered_by="auto-verify",
+            build_version_id=build_row.id,
+        )
         .order_by(TestRun.started_at.desc())
         .all()
     )
-    run = next(
-        (
+    if not runs:
+        runs = [
             r
-            for r in runs
-            if r.started_at is None or ensure_aware(r.started_at) >= written_at
-        ),
-        None,
-    )
+            for r in TestRun.query.filter_by(
+                idea_id=child.id, triggered_by="auto-verify"
+            )
+            .order_by(TestRun.started_at.desc())
+            .all()
+            if r.build_version_id is None
+            and (r.started_at is None or ensure_aware(r.started_at) >= written_at)
+        ]
+    run = runs[0] if runs else None
     if run is None:
-        return "waiting", None, evidence
+        return _proof_wait_or_timeout(written_at, evidence)
     run_status = run.status.value if hasattr(run.status, "value") else str(run.status)
     evidence["test_run"] = run_status
     evidence["test_message"] = str(run.message or "")[:300]
@@ -603,9 +630,14 @@ def _proof_state(child, build_row):
             evidence,
         )
     if run_status != TestRunStatus.COMPLETED.value:
-        return "waiting", None, evidence
+        return _proof_wait_or_timeout(written_at, evidence)
 
-    rows = IdeaTest.query.filter_by(idea_id=child.id).all()
+    # Ignore failed checks left over from an earlier written version.
+    rows = [
+        r
+        for r in IdeaTest.query.filter_by(idea_id=child.id).all()
+        if r.last_run_at is None or ensure_aware(r.last_run_at) >= written_at
+    ]
     counts = {
         state.value: sum(1 for r in rows if r.status == state)
         for state in (
@@ -687,7 +719,10 @@ def _process_test(release, children, state):
             entry["build"] = "failed"
             entry["test"] = "failed"
             entry["reason"] = reason
-            _rollback_failed_child(release, child, state)
+            # BUG.194: a proof timeout is not a known-bad tree; do not
+            # roll back across sibling children on an inconclusive wait.
+            if not str(reason or "").startswith("Proof timed out"):
+                _rollback_failed_child(release, child, state)
             continue
         # Proof passed: seed checks (idempotent) and mark both phases done.
         if entry["build"] == "verifying":

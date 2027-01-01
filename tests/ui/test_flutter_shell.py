@@ -817,10 +817,11 @@ def test_expired_token_restore_keeps_site_admin_actions(
     _wait_text(page, "Refine Idea started.", timeout=25)
 
     # run-full is admin-only and used the same instance-scoped check.
+    # REQ.155: dialog and confirmation now use the guided journey wording.
     _click_text(page, "Run full pipeline")
-    _wait_any(page, "Run full pipeline?")
+    _wait_any(page, "Create your app?")
     _click_dialog_run(page)
-    _wait_text(page, "Full pipeline queued.", timeout=25)
+    _wait_text(page, "Brief, Design and Build preview queued.", timeout=25)
 
     text = _text(page)
     assert "Admin access required" not in text, text

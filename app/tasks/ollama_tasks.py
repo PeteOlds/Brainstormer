@@ -128,12 +128,31 @@ def max_build_lint_retries(provider: str | None) -> int:
     return 1 if str(provider or "").lower() == "opencode" else 2
 
 
+def check_scaffold_file_cap(app_file_count: int) -> None:
+    """BUG.195: model files plus required scaffold must fit BUILD_MAX_FILES."""
+    from app.schemas.ollama_schemas import BUILD_MAX_FILES
+    from app.services.build_manifest_checks import BuildManifestError
+    from app.services.build_opencode_config import SCAFFOLD_FILES
+
+    reserved = len(SCAFFOLD_FILES) + 1  # AGENTS.md + deterministic guardrails
+    if app_file_count + reserved > BUILD_MAX_FILES:
+        raise BuildManifestError(
+            f"too many app files ({app_file_count}); "
+            f"maximum is {BUILD_MAX_FILES - reserved} after "
+            "required guardrail files — combine or omit files"
+        )
+
+
 def _audit_fail_open(idea, extra_context, run_id, model, provider, reason):
-    """REQ.151: audit timeout/provider failure degrades to warn findings."""
+    """REQ.151 / REQ.156: surface audit config/provider failure honestly.
+
+    Never mark a failed audit as SUCCESS; record ``verdict=unavailable`` on
+    the preview and FAILED on the audit PromptRun so the UI offers a retry.
+    """
     from app.models import PromptRun, SecondaryActionResult
 
     db.session.rollback()
-    note = f"Audit unavailable (failed open): {str(reason)[:220]}"
+    note = f"Audit check did not run: {str(reason)[:220]}"
     logger.warning("build_audit_fail_open", idea_id=str(idea.id), error=note)
     preview_id = (extra_context or {}).get("preview_id")
     try:
@@ -150,7 +169,7 @@ def _audit_fail_open(idea, extra_context, run_id, model, provider, reason):
             store_audit_findings(
                 preview,
                 {
-                    "verdict": "warn",
+                    "verdict": "unavailable",
                     "regressions": [],
                     "hazards": [],
                     "test_gaps": [],
@@ -165,7 +184,7 @@ def _audit_fail_open(idea, extra_context, run_id, model, provider, reason):
         try:
             run = db.session.get(PromptRun, uuid.UUID(str(run_id)))
             if run is not None:
-                run.mark_success(idea.id)
+                run.mark_failed(note)
                 db.session.commit()
         except Exception:
             db.session.rollback()
@@ -2145,6 +2164,8 @@ def run_secondary_action(
                     for f in draft.files
                     if f.path != "AGENTS.md" and f.path not in SCAFFOLD_FILES
                 ]
+                # BUG.195: cap model files before appending server scaffold.
+                check_scaffold_file_cap(len(app_files))
                 draft.files = (
                     app_files
                     + [
@@ -2369,9 +2390,14 @@ def run_secondary_action(
                 data = dict(preview.result_data or {})
                 if findings["verdict"] == "block":
                     reasons = audit_block_reasons(findings)
-                    if (extra_context or {}).get("audit_final") or (
-                        extra_context or {}
-                    ).get("audit_retry"):
+                    # REQ.156: when the release pipeline supplies audit_context
+                    # it owns the single regeneration cap (entry["audit_retries"]);
+                    # do not also regenerate inside the audit task.
+                    if (
+                        (extra_context or {}).get("audit_final")
+                        or (extra_context or {}).get("audit_retry")
+                        or (extra_context or {}).get("audit_context")
+                    ):
                         data["audit_blocked"] = True
                         preview.result_data = data
                         db.session.commit()
@@ -2521,12 +2547,20 @@ def check_due_prompts():
     now = datetime.now(timezone.utc)
 
     # Reconcile orphans: runs whose worker died or whose job was lost stay
-    # PENDING/RUNNING forever and lie on the dashboard. A healthy run is
-    # picked up in seconds and finishes within the task time limit.
+    # PENDING/RUNNING forever and lie on the dashboard. BUG.193: derive the
+    # threshold from the OpenCode task ceiling so slow attached runs are
+    # never falsely failed mid-flight (60 min by default).
+    from flask import current_app
+
+    orphan_after = timedelta(
+        seconds=max(
+            3600, int(current_app.config.get("OPENCODE_TIME_LIMIT", 2820)) + 600
+        )
+    )
     try:
         stale_pending = PromptRun.query.filter(
             PromptRun.status.in_([PromptRunStatus.PENDING, PromptRunStatus.RUNNING]),
-            PromptRun.created_at < now - timedelta(minutes=45),
+            PromptRun.created_at < now - orphan_after,
         ).all()
         for stale in stale_pending:
             stale.mark_failed(
