@@ -23,7 +23,6 @@ Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Deci
 | R4 | [#291](https://github.com/PeteOlds/Brainstormer/issues/291) | RM-004 | OpenCode attach-mode auth | planned | P1 | — |
 | Backlog | [#300](https://github.com/PeteOlds/Brainstormer/issues/300) | BUG.115 | Review poor success in generating working apps | in-progress | P0 | — |
 | Backlog | [#304](https://github.com/PeteOlds/Brainstormer/issues/304) | BUG.188 | Chat answer lost on IDEA-11892 | planned | P1 | — |
-| Backlog | [#311](https://github.com/PeteOlds/Brainstormer/issues/311) | BUG.199 | OpenCode dropdown displays model names but submits them as IDs | in-progress | P1 | — |
 | Backlog | [#301](https://github.com/PeteOlds/Brainstormer/issues/301) | REQ.130 | Tags on Ideas | planned | P2 | docs/design/REQ.130-tags-on-ideas.md |
 | Deferred | [#297](https://github.com/PeteOlds/Brainstormer/issues/297) | BUG.010 | Spend/budget tab duplication | hold | P2 | — |
 | Deferred | [#298](https://github.com/PeteOlds/Brainstormer/issues/298) | BUG.070 | System settings tile wording | hold | P2 | — |
