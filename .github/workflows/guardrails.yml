@@ -31,6 +31,10 @@ jobs:
           python scripts/check_no_credentials_in_config.py
           python scripts/check_dependencies.py
           python scripts/check_version_sync.py
+      - name: Roadmap generated from GitHub issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/generate_roadmap.py --check
       - name: Flutter gates
         uses: subosito/flutter-action@v2
         with:

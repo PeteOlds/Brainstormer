@@ -73,7 +73,14 @@ git tag v0.102.0-stable && git push --tags
 
 ## 5. Release bookkeeping
 
-Every build bumps `VERSION` (patch, minor or major), adds a `docs/ReleaseNotes.md` section, and removes shipped items from `docs/ROADMAP.md`. The roadmap holds outstanding work only; the ID index in it maps shipped abbreviations back to full descriptions. On deploy, run `./scripts/deploy.sh` (or the steps in `docs/install-config.md`): `flutter/build/` is git-ignored, so rebuilding the Flutter web bundle with `./scripts/build_web.sh` and checking `python scripts/check_web_bundle.py --require` is mandatory before declaring the release live.
+Every build bumps `VERSION` (patch, minor or major) and adds a `docs/ReleaseNotes.md` section. GitHub owns outstanding work: `Closes #N` in the PR body closes the issue as `completed`, `scripts/generate_roadmap.py` regenerates `docs/ROADMAP.md` from open issues, and the `release` workflow creates the `vX.Y.Z` tag and GitHub Release on merge to `main`. Do not hand-edit the roadmap table. On deploy, run `./scripts/deploy.sh` (or the steps in `docs/install-config.md`): `flutter/build/` is git-ignored, so rebuilding the Flutter web bundle with `./scripts/build_web.sh` and checking `python scripts/check_web_bundle.py --require` is mandatory before declaring the release live.
+
+## 6. Issue statuses, abandonment and secrets
+
+- **GitHub Issues are the single source of truth.** Titles are `<LEGACY-ID> — Short title` (e.g. `BUG.188 — Chat answer lost`). Type (`type:bug`, `type:enhancement`, `type:task`, `type:question`), status (`status:planned`, `status:in-progress`, `status:blocked`, `status:hold`, `status:deferred`), `phase:*` and `priority:*` are orthogonal. `hold` is a status, never a type, and requires a hold reason / revival trigger in the issue body.
+- **Abandoning work:** close with `gh issue close N --reason "not planned"` (or `"duplicate"`), leaving a comment explaining why. Never delete issues and never park dead items on `status:hold`.
+- **Design gate:** requirements touching schema/migrations, a new screen or a cross-cutting flow get `design-required` plus `docs/design/REQ.xxx-<slug>.md` before implementation (`scripts/check_issue_traceability.py` enforces this).
+- **Secrets:** `.env` and `certs/` are git-ignored; pre-commit and CI run `check_no_secrets.py`, `check_no_credentials_in_config.py` and `gitleaks`; GitHub Secret Scanning + Push Protection are enabled on this public repo. Never paste raw logs or tokens into issues/PRs. If a secret reaches GitHub, rotate it first, then clean history.
 
 ## Notes
 

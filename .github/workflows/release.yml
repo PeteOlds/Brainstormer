@@ -1,0 +1,36 @@
+name: release
+
+# Create a GitHub Release and tag whenever VERSION changes on main.
+# docs/ReleaseNotes.md remains the curated plain-language change log.
+
+on:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create tag and GitHub Release for VERSION
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="$(cat VERSION)"
+          TAG="v${VERSION}"
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "Release ${TAG} already exists."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${TAG}" -m "Brainstormer ${TAG}"
+          git push origin "${TAG}"
+          gh release create "${TAG}" --generate-notes \
+            --title "Brainstormer ${TAG}" \
+            --notes "Plain-language changes: https://github.com/PeteOlds/Brainstormer/blob/${TAG}/docs/ReleaseNotes.md#$(echo "v${VERSION}" | tr '.' '-' | tr '[:upper:]' '[:lower:]')"
