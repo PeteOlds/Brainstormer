@@ -183,4 +183,5 @@ def test_enqueue_action_uses_role_provider_and_model(app):
         assert run.provider == "openai"
         assert run.model == "gpt-4o"
         assert run.queue == "ollama"
+        assert run.job_id == "task-1"  # BUG.200: correlate with Celery task
         assert enqueue.call_args.args[3] == "openai"

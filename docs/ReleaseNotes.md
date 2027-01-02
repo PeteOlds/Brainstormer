@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.141.6 — 2027-01-02
+
+### Bug fixes
+
+- **BUG.200 — Deploy kills in-flight runs and fast-queue orphans wait 60 minutes.**
+  - **What changed:** `scripts/deploy.sh` now calls `scripts/celery_drain.py` to wait for active and reserved Celery tasks to finish before restarting workers (bounded by `DEPLOY_DRAIN_TIMEOUT`, default 600 s; aborts instead of killing work); `_enqueue_action` records the Celery `job_id` on `PromptRun`; the orphan reconciler uses a 20-minute threshold for `ollama`/`code`/`default` queues while keeping the 60-minute ceiling for `opencode`.
+  - **Why:** During the v0.141.5 deploy, IDEA-5799's BUILD_REVIEW started at 09:04:10 UTC and `brainstormer-worker-ollama` restarted 28 s later, leaving `PromptRun 470028df…` stuck as `RUNNING` with no live task for 26+ minutes (the reconciler's 60-minute ceiling was set for slow OpenCode runs).
+  - **What you now see:** Deploys wait for in-flight work; an interrupted fast-queue run is marked `Orphaned: no live job (worker restarted or queue purged)` within ~20 minutes instead of an hour, and its tracking row carries the Celery task ID.
+  - **Migration/configuration:** Optional `DEPLOY_DRAIN_TIMEOUT` env var (seconds, default 600) bounds the pre-restart drain. No schema or migration changes.
+  - **Verification:** `tests/unit/test_celery_drain.py`, `tests/unit/test_agentic_gate_stalls.py`, `tests/integration/test_model_roles.py` cover drain, queue-aware thresholds and `job_id`; full `pytest`, web bundle and guardrail scripts pass. Stale IDEA-5799 BUILD_REVIEW cleared and re-run after deploy.
+
 ## v0.141.5 — 2027-01-02
 
 ### Bug fixes

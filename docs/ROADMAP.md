@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Generated from GitHub issues** by `scripts/generate_roadmap.py`. Do not hand-edit the table; open or close an issue instead. Shipped work is in [docs/ReleaseNotes.md](docs/ReleaseNotes.md) and GitHub Releases.
-**Version:** 0.141.5 · [Open issues](https://github.com/PeteOlds/Brainstormer/issues)
+**Version:** 0.141.6 · [Open issues](https://github.com/PeteOlds/Brainstormer/issues)
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
@@ -23,6 +23,7 @@ Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Deci
 | R4 | [#291](https://github.com/PeteOlds/Brainstormer/issues/291) | RM-004 | OpenCode attach-mode auth | planned | P1 | — |
 | Backlog | [#300](https://github.com/PeteOlds/Brainstormer/issues/300) | BUG.115 | Review poor success in generating working apps | in-progress | P0 | — |
 | Backlog | [#304](https://github.com/PeteOlds/Brainstormer/issues/304) | BUG.188 | Chat answer lost on IDEA-11892 | planned | P1 | — |
+| Backlog | [#314](https://github.com/PeteOlds/Brainstormer/issues/314) | BUG.200 | Deploy kills in-flight runs and fast-queue orphans wait 60 minutes | in-progress | P1 | — |
 | Backlog | [#301](https://github.com/PeteOlds/Brainstormer/issues/301) | REQ.130 | Tags on Ideas | planned | P2 | docs/design/REQ.130-tags-on-ideas.md |
 | Deferred | [#297](https://github.com/PeteOlds/Brainstormer/issues/297) | BUG.010 | Spend/budget tab duplication | hold | P2 | — |
 | Deferred | [#298](https://github.com/PeteOlds/Brainstormer/issues/298) | BUG.070 | System settings tile wording | hold | P2 | — |

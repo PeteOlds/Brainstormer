@@ -43,7 +43,13 @@ docker exec brainstormer-web flask backup-site --output "$BACKUP"
 ./scripts/build_web.sh
 "$PYTHON" scripts/check_web_bundle.py --require
 
-# 5. Restart web and workers so Python changes take effect.
+# 5. Drain in-flight Celery tasks before restarting workers (BUG.200).
+#    Otherwise a restart kills active tasks and leaves their PromptRun rows
+#    stuck as RUNNING ("Orphaned: no live job") until the reconciler fires.
+docker exec brainstormer-web python3 scripts/celery_drain.py \
+  --timeout "${DEPLOY_DRAIN_TIMEOUT:-600}"
+
+# 6. Restart web and workers so Python changes take effect.
 curl -sk --max-time 5 https://127.0.0.1:8000/api/ready >/dev/null
 docker restart brainstormer-web \
   brainstormer-worker-default \
@@ -52,7 +58,7 @@ docker restart brainstormer-web \
   brainstormer-worker-opencode \
   brainstormer-beat
 
-# 6. Verify backend, DB head and the actual served JS bundle.
+# 7. Verify backend, DB head and the actual served JS bundle.
 sleep 8
 curl -sk --max-time 5 https://127.0.0.1:8000/api/ready
 docker exec brainstormer-web cat /app/VERSION

@@ -207,6 +207,10 @@ def _enqueue_action(idea, action_type, extra=None, triggered_by="manual"):
         provider,
         queue=queue,
     )
+    # BUG.200: correlate the tracking row with its Celery task so an
+    # interrupted run can be diagnosed without guessing from timestamps.
+    run.job_id = str(result.id) if result is not None and result.id else None
+    db.session.commit()
     return result.id, str(run.id), None
 
 
