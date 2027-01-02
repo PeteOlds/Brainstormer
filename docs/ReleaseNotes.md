@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.141.1 — 2027-01-02
+
+### Features
+
+- **GitHub issue-driven roadmap — Step 2: seeded issues and generated roadmap.**
+  - **What changed:** Migrated the 16 outstanding roadmap items to GitHub Issues #290–#305 (titles `<ID> — Title`, orthogonal type/status/phase/priority labels, milestones, design file and hold/revival fields); added `scripts/migrate_roadmap_to_issues.py` (one-off, idempotent, writes `docs/roadmap-issue-map.json`) and `scripts/generate_roadmap.py [--check]`; replaced the 470-line hand-maintained `docs/ROADMAP.md` with a ~85-line generated dashboard of open issues by phase, ID reserve register, design rules, agentic notes and standing decisions D-01…D-13.
+  - **Why:** Removes the duplicated ID index and shipped bullet list that drifted from GitHub, and makes "no completed items in the roadmap" automatic through `Closes #N`.
+  - **What you now see:** `docs/ROADMAP.md` links every open row to its GitHub issue; closing an issue regenerates the roadmap in CI; shipped work stays in `docs/ReleaseNotes.md` and GitHub Releases.
+  - **Migration/configuration:** None for users; `python scripts/generate_roadmap.py --check` is wired into CI in Step 3. `QST.001` (#305) is flagged `needs-scope` for clarification.
+  - **Verification:** 16 issues created and mapped, `generate_roadmap.py --check` passes, `tests/unit/test_github_roadmap.py`, full `pytest`, web bundle and guardrail scripts pass.
+
 ## v0.141.0 — 2027-01-02
 
 ### Features
