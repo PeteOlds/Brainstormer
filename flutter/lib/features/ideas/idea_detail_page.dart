@@ -19,6 +19,7 @@ import '../../core/pipeline/pipeline_status_provider.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/utils/log_parser.dart';
+import '../../core/utils/model_options.dart';
 import '../../core/utils/result_markdown.dart';
 import '../chat/chat_repository.dart';
 import 'friendly_errors.dart';
@@ -4739,7 +4740,7 @@ class _RunActionDialogState extends ConsumerState<_RunActionDialog> {
   String? _provider;
   String _model = '';
   final _modelText = TextEditingController();
-  List<String> _models = const [];
+  List<ModelOption> _models = const [];
   bool _loadingModels = false;
 
   @override
@@ -4761,10 +4762,7 @@ class _RunActionDialogState extends ConsumerState<_RunActionDialog> {
           .read(apiClientProvider)
           .get('/api/v1/ollama/models', query: {'provider': provider});
       final list = ((data as Map<String, dynamic>)['models'] as List? ?? []);
-      final models = [
-        for (final e in list)
-          (e is Map ? (e['name'] ?? e['model'] ?? e).toString() : e.toString()),
-      ];
+      final models = parseModelOptions(list);
       if (mounted) {
         setState(() {
           _models = models;
@@ -4825,7 +4823,7 @@ class _RunActionDialogState extends ConsumerState<_RunActionDialog> {
                     child: Text('Default (role model)'),
                   ),
                   for (final m in _models)
-                    DropdownMenuItem(value: m, child: Text(m)),
+                    DropdownMenuItem(value: m.id, child: Text(m.label)),
                 ],
                 onChanged: (v) => setState(() => _model = v ?? ''),
               )

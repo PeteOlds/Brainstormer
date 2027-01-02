@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.141.4 — 2027-01-02
+
+### Bug fixes
+
+- **BUG.199 — OpenCode dropdown displays model names but submits them as IDs.**
+  - **What changed:** The run dialog now shows the server's friendly model name ("Hy4.1 flash Free") while submitting its catalogue ID (`opencode/hy4-flash-free`); prompt and admin model pickers use the same helper so they no longer display raw `{id: ..., name: ...}` maps. `resolve_model()` resolves bare OpenCode display names against the server catalogue before falling back to slugification, and leaves unknown names bare so preflight can report valid options. Added backend and Flutter regression tests.
+  - **Why:** On IDEA-5799, selecting "Hy4.1 flash" from the OpenCode dropdown and running Build failed in Recent runs with `Model 'opencode/hy4.1-flash-free' is not available on the OpenCode server (available: ..., opencode/hy4-flash-free, ...)`. The display name was slugified into an ID that does not exist before the catalogue could be checked.
+  - **What you now see:** Picking any OpenCode model in the run dialog submits a valid model ID, so Build and other runs start instead of failing immediately with "not available". Existing Ollama and allowlist string models are unchanged.
+  - **Migration/configuration:** None; the server catalogue is read with the existing OpenCode endpoint and credentials.
+  - **Verification:** `tests/unit/test_model_routing.py` and `flutter/test/model_options_test.dart` cover the `Hy4.1 flash Free` → `opencode/hy4-flash-free` case; full `pytest`, `flutter analyze`, `flutter test`, guardrail scripts and web bundle check pass.
+
 ## v0.141.3 — 2027-01-02
 
 ### Maintenance
