@@ -35,6 +35,7 @@ LABELS = [
     ("phase:R8", "c2e0c6", "R8 — Checkpoint isolation and agent hardening"),
     ("phase:R9", "c2e0c6", "R9 — First-install self-service"),
     ("phase:Backlog", "f1e05a", "No assigned phase yet"),
+    ("phase:Deferred", "ededed", "Deferred / HOLD items"),
     ("priority:P0", "b60205", "Blocks the primary non-technical user goal"),
     ("priority:P1", "fbca04", "High impact"),
     ("priority:P2", "0e8a16", "Normal / optional"),
