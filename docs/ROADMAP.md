@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Generated from GitHub issues** by `scripts/generate_roadmap.py`. Do not hand-edit the table; open or close an issue instead. Shipped work is in [docs/ReleaseNotes.md](docs/ReleaseNotes.md) and GitHub Releases.
-**Version:** 0.141.3 · [Open issues](https://github.com/PeteOlds/Brainstormer/issues)
+**Version:** 0.141.4 · [Open issues](https://github.com/PeteOlds/Brainstormer/issues)
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 

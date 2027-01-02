@@ -57,6 +57,46 @@ class ModelRoute:
     queue: str
 
 
+def _resolve_opencode_catalog_model(model: str, instance_id: Any) -> str:
+    """Resolve a bare OpenCode display name to its real catalogue id (BUG.199).
+
+    The server's display names do not always match their ids (e.g.
+    "Hy4.1 flash Free" is "opencode/hy4-flash-free"). Slugifying the display
+    name invents a non-existent model id, so check the server catalogue first
+    and fall back to the legacy slug heuristic only when it is unavailable.
+    """
+    from app.models import InstanceAIConfig
+    from app.services.opencode_backend import list_server_models
+
+    endpoint = None
+    if instance_id is not None:
+        cfg = InstanceAIConfig.query.filter_by(
+            instance_id=instance_id, provider="opencode"
+        ).first()
+        endpoint = cfg.endpoint if cfg is not None else None
+    if not endpoint:
+        try:
+            endpoint = current_app.config.get("OPENCODE_SERVER_URL") or None
+        except RuntimeError:
+            endpoint = None
+
+    slug_fallback = f"opencode/{model.strip().lower().replace(' ', '-')}"
+    if not endpoint:
+        return slug_fallback
+    catalog = list_server_models(endpoint, provider="opencode")
+    if not catalog:
+        return slug_fallback
+    wanted = model.strip().casefold()
+    for entry in catalog:
+        name = str(entry.get("name") or "")
+        eid = str(entry.get("id") or "")
+        if wanted in (name.casefold(), eid.casefold()):
+            return eid if "/" in eid else f"opencode/{eid}"
+    # Catalogue is authoritative: leave an unknown display name bare so
+    # opencode_preflight can report the real available models.
+    return model.strip()
+
+
 def role_for_action(action_type: Any) -> str:
     """Model role for a secondary action key (defaults to analysis)."""
     if not action_type:
@@ -183,7 +223,7 @@ def resolve_model(
         provider = DEFAULT_PROVIDER
     model = str(model_override or merged.get("model_name") or DEFAULT_MODEL).strip()
     if provider == "opencode" and model and "/" not in model:
-        model = "opencode/" + model.lower().replace(" ", "-")
+        model = _resolve_opencode_catalog_model(model, instance_id)
     merged["provider"] = provider
     merged["model_name"] = model
     return ModelRoute(

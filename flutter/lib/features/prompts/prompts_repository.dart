@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth_helpers.dart';
 import '../../core/network/api_client.dart';
 import '../../core/providers.dart';
+import '../../core/utils/model_options.dart';
 import 'prompt_models.dart';
 
 class PromptsRepository {
@@ -49,10 +50,7 @@ class PromptsRepository {
   Future<List<String>> ollamaModels() async {
     final data = await api.get('/api/v1/ollama/models');
     final list = ((data as Map<String, dynamic>)['models'] as List? ?? []);
-    return [
-      for (final e in list)
-        (e is Map ? (e['name'] ?? e['model'] ?? e).toString() : e.toString()),
-    ];
+    return parseModelOptions(list).map((m) => m.id).toList();
   }
 
   Future<List<String>> providerModels(String provider) async {
@@ -61,7 +59,7 @@ class PromptsRepository {
       query: {'provider': provider},
     );
     final list = ((data as Map<String, dynamic>)['models'] as List? ?? []);
-    return [for (final e in list) e.toString()];
+    return parseModelOptions(list).map((m) => m.id).toList();
   }
 
   /// One prompt with its body and generation settings (admin fields only).

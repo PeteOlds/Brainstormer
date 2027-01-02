@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/utils/model_options.dart';
 import '../../core/utils/upload_picker_stub.dart'
     if (dart.library.html) '../../core/utils/upload_picker_web.dart';
 import '../../core/widgets/app_shell.dart';
@@ -334,7 +335,7 @@ class _ProviderDialogState extends ConsumerState<_ProviderDialog> {
       final list = ((data as Map<String, dynamic>)['models'] as List? ?? []);
       if (mounted) {
         setState(() {
-          _models = [for (final e in list) e.toString()];
+          _models = parseModelOptions(list).map((m) => m.id).toList();
           _loadingModels = false;
         });
       }

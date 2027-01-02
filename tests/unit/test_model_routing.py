@@ -204,6 +204,71 @@ def test_role_context_and_chat_output_caps():
     )
 
 
+def test_opencode_display_name_resolves_via_catalogue(app, monkeypatch):
+    """BUG.199: "Hy4.1 flash Free" is opencode/hy4-flash-free, not a slug."""
+    import app.services.opencode_backend as ob
+    from app.models import InstanceAIConfig
+
+    catalog = [
+        {"id": "opencode/hy4-flash-free", "name": "Hy4.1 flash Free"},
+        {"id": "opencode/big-pickle", "name": "Big Pickle"},
+    ]
+    monkeypatch.setattr(
+        ob, "list_server_models", lambda url, provider="opencode": catalog
+    )
+    with app.app_context():
+        user, prompt, idea = _world(app)
+        db.session.add(
+            InstanceAIConfig(
+                instance_id=idea.instance_id,
+                provider="opencode",
+                endpoint="http://opencode.example:4096",
+            )
+        )
+        db.session.commit()
+        route = resolve_model(
+            idea=idea,
+            action_type="BUILD_CODE",
+            provider_override="opencode",
+            model_override="Hy4.1 flash Free",
+        )
+        assert route.provider == "opencode"
+        assert route.model == "opencode/hy4-flash-free"
+        # Fully qualified ids pass through untouched.
+        assert (
+            resolve_model(
+                idea=idea,
+                action_type="BUILD_CODE",
+                provider_override="opencode",
+                model_override="opencode/big-pickle",
+            ).model
+            == "opencode/big-pickle"
+        )
+        # Unknown display names are left bare for preflight to reject clearly.
+        assert (
+            resolve_model(
+                idea=idea,
+                action_type="BUILD_CODE",
+                provider_override="opencode",
+                model_override="Hy9.9 imaginary Free",
+            ).model
+            == "Hy9.9 imaginary Free"
+        )
+        # No catalogue: keep the legacy slug fallback.
+        monkeypatch.setattr(
+            ob, "list_server_models", lambda url, provider="opencode": []
+        )
+        assert (
+            resolve_model(
+                idea=idea,
+                action_type="BUILD_CODE",
+                provider_override="opencode",
+                model_override="Hy4.1 flash Free",
+            ).model
+            == "opencode/hy4.1-flash-free"
+        )
+
+
 def test_detached_idea_falls_back_cleanly(app):
     """BUG.169: a detached Idea must not break route resolution."""
     with app.app_context():
