@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.141.7 — 2027-01-02
+
+### Bug fixes
+
+- **BUG.200 follow-up — clear stale orphan errors when a redelivered run succeeds.**
+  - **What changed:** `PromptRun.mark_success()` now clears `error` and `error_category`.
+  - **Why:** With `acks_late`/`task_reject_on_worker_lost`, IDEA-5799's deploy-interrupted BUILD_REVIEW was redelivered 60 minutes later, after the orphan reconciler had marked it `Orphaned: no live job`. The retry succeeded but left the stale orphan error and category on a `SUCCESS` row, where the admin activity backfill and build funnel could still read them.
+  - **What you now see:** Successful runs carry no stale failure text or category.
+  - **Migration/configuration:** None.
+  - **Verification:** `tests/unit/test_prompt_run.py` regression, full `pytest`, web bundle and guardrail scripts pass.
+
 ## v0.141.6 — 2027-01-02
 
 ### Bug fixes

@@ -30,6 +30,32 @@ def test_mark_running_sets_start_time_when_unset(app):
         assert run.started_at is not None
 
 
+def test_mark_success_clears_stale_orphan_error(app):
+    """BUG.200: redelivered task succeeding after orphan mark has no stale error."""
+    with app.app_context():
+        run = PromptRun(status=PromptRunStatus.RUNNING)
+        db.session.add(run)
+        db.session.commit()
+        run.mark_failed("Orphaned: no live job (worker restarted or queue purged)")
+        db.session.commit()
+        assert run.error and run.error_category
+
+        run.mark_success()
+        db.session.commit()
+        assert run.status == PromptRunStatus.SUCCESS
+        assert run.error is None
+        assert run.error_category is None
+
+        # Pipeline no-op SUCCESS uses error/error_category for "skipped":
+        # that intentional note must survive mark_success().
+        run.error = "skipped: PRD_DOC already generated"
+        run.error_category = "skipped"
+        run.mark_success()
+        db.session.commit()
+        assert run.error == "skipped: PRD_DOC already generated"
+        assert run.error_category == "skipped"
+
+
 def test_duration_is_wall_clock_across_reentry(app):
     with app.app_context():
         original = datetime.now(timezone.utc) - timedelta(minutes=10)

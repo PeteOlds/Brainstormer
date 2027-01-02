@@ -80,6 +80,14 @@ class PromptRun(db.Model):
         now = datetime.now(timezone.utc)
         self.status = PromptRunStatus.SUCCESS
         self.finished_at = now
+        # BUG.200: a Celery redelivery can succeed after the orphan
+        # reconciler transiently marked the run FAILED; clear only that
+        # stale orphan reason. `error`/`error_category` also carry
+        # intentional SUCCESS notes (e.g. pipeline "skipped"), so preserve
+        # anything else.
+        if (self.error or "").startswith("Orphaned: no live job"):
+            self.error = None
+            self.error_category = None
         if idea_id is not None:
             self.idea_id = idea_id
         if self.started_at:
