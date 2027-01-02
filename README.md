@@ -79,8 +79,7 @@ worktrees and lands via squash-merged PRs — see
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
-- [ERD](docs/erd.md)
+- [Design baseline](docs/Design.md)
 - [Install & configuration](docs/install-config.md)
 - [User guide](docs/user-guide.md)
 - [OpenCode workflow](docs/opencode-workflow.md)

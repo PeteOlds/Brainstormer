@@ -40,6 +40,6 @@ Code must be designed to run locally on SQLite for rapid development and on Post
 When generating code, analyzing schemas, or proposing data structural changes, AI agents must observe the following constraints:
 
 * **Stop and Ask:** Before generating any migration file or executing CLI commands that alter the database state, you must explicitly detail the proposed schema changes and wait for human approval.
-* **Review BS Baseline:** Always check the BS baseline (`AGENTS.md` "Architecture Notes" and "Lessons Learned", `docs/erd.md`) for domain-specific requirements regarding data limits, acceptable null states, or relational mapping before designing a new table.
+* **Review BS Baseline:** Always check the BS baseline (`AGENTS.md` "Architecture Notes" and "Lessons Learned", `docs/Design.md` §4) for domain-specific requirements regarding data limits, acceptable null states, or relational mapping before designing a new table.
 * **Enforce Typing:** When generating models or APIs, strictly map database types to the corresponding TypeScript/Python/Dart types, ensuring nullability in the database matches optionality in the code.
 * **No Speculative Indexing:** Do not generate complex composite indexes unless directly instructed or required to resolve an identified performance bottleneck. Stick to indexing foreign keys and uniquely constrained columns.
