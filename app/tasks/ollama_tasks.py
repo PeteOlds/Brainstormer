@@ -2555,21 +2555,33 @@ def check_due_prompts():
     now = datetime.now(timezone.utc)
 
     # Reconcile orphans: runs whose worker died or whose job was lost stay
-    # PENDING/RUNNING forever and lie on the dashboard. BUG.193: derive the
-    # threshold from the OpenCode task ceiling so slow attached runs are
-    # never falsely failed mid-flight (60 min by default).
+    # PENDING/RUNNING forever and lie on the dashboard. BUG.193: attached
+    # OpenCode runs need the long ceiling (60 min by default). BUG.200:
+    # ollama/code/default runs finish in minutes, so use a much shorter
+    # threshold for them — a deploy-interrupted BUILD_REVIEW must not sit
+    # as RUNNING for an hour.
     from flask import current_app
 
-    orphan_after = timedelta(
-        seconds=max(
-            3600, int(current_app.config.get("OPENCODE_TIME_LIMIT", 2820)) + 600
-        )
+    from app.models.types import ensure_aware
+
+    opencode_after = max(
+        3600, int(current_app.config.get("OPENCODE_TIME_LIMIT", 2820)) + 600
     )
+    fast_after = int(current_app.config.get("ORPHAN_FAST_QUEUE_SECONDS", 1200))
     try:
-        stale_pending = PromptRun.query.filter(
-            PromptRun.status.in_([PromptRunStatus.PENDING, PromptRunStatus.RUNNING]),
-            PromptRun.created_at < now - orphan_after,
-        ).all()
+        stale_pending = []
+        for run in PromptRun.query.filter(
+            PromptRun.status.in_([PromptRunStatus.PENDING, PromptRunStatus.RUNNING])
+        ).all():
+            if run.created_at is None:
+                continue
+            limit = (
+                opencode_after
+                if (run.queue == "opencode" or run.provider == "opencode")
+                else fast_after
+            )
+            if ensure_aware(run.created_at) < now - timedelta(seconds=limit):
+                stale_pending.append(run)
         for stale in stale_pending:
             stale.mark_failed(
                 "Orphaned: no live job (worker restarted or queue purged)"

@@ -36,6 +36,8 @@ def test_orphan_reconciler_threshold_exceeds_opencode_ceiling(app):
             status=PromptRunStatus.RUNNING,
             triggered_by="manual",
             job_type="ai",
+            provider="opencode",
+            queue="opencode",
             created_at=_now() - timedelta(minutes=50),
         )
         ancient = PromptRun(
@@ -44,6 +46,8 @@ def test_orphan_reconciler_threshold_exceeds_opencode_ceiling(app):
             status=PromptRunStatus.RUNNING,
             triggered_by="manual",
             job_type="ai",
+            provider="opencode",
+            queue="opencode",
             created_at=_now() - timedelta(minutes=70),
         )
         db.session.add_all([recent, ancient])
@@ -53,6 +57,39 @@ def test_orphan_reconciler_threshold_exceeds_opencode_ceiling(app):
         db.session.refresh(ancient)
         assert recent.status == PromptRunStatus.RUNNING
         assert ancient.status == PromptRunStatus.FAILED
+
+
+def test_fast_queue_orphan_reconciles_within_twenty_minutes(app):
+    """BUG.200: ollama/code orphans must not wait the 60-min OpenCode ceiling."""
+    with app.app_context():
+        recent = PromptRun(
+            idea_id=None,
+            action_type="BUILD_REVIEW",
+            status=PromptRunStatus.RUNNING,
+            triggered_by="manual",
+            job_type="ai",
+            provider="ollama",
+            queue="ollama",
+            created_at=_now() - timedelta(minutes=10),
+        )
+        stale = PromptRun(
+            idea_id=None,
+            action_type="BUILD_REVIEW",
+            status=PromptRunStatus.RUNNING,
+            triggered_by="manual",
+            job_type="ai",
+            provider="ollama",
+            queue="ollama",
+            created_at=_now() - timedelta(minutes=25),
+        )
+        db.session.add_all([recent, stale])
+        db.session.commit()
+        ollama_tasks.check_due_prompts()
+        db.session.refresh(recent)
+        db.session.refresh(stale)
+        assert recent.status == PromptRunStatus.RUNNING
+        assert stale.status == PromptRunStatus.FAILED
+        assert "Orphaned" in (stale.error or "")
 
 
 def test_proof_scopes_auto_verify_and_ignores_stale_checks(app, tmp_path):
