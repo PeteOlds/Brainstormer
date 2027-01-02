@@ -1,0 +1,62 @@
+name: Enhancement / requirement
+description: Record a feature or improvement (use the legacy REQ.xxx / RM-xxx ID when migrating)
+title: "REQ.xxx — Short description"
+labels: ["type:enhancement", "status:planned", "priority:P2"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One issue = one slice = one PR (`Closes #N`). A feature is not done
+        until a non-technical user can use it in the app (D-13).
+  - type: input
+    id: legacy_id
+    attributes:
+      label: Legacy ID
+      description: Existing `REQ.xxx` / `RM-xxx` ID, or leave blank for new work.
+      placeholder: REQ.130
+    validations:
+      required: false
+  - type: textarea
+    id: value
+    attributes:
+      label: User value
+      description: What a non-technical user can now do that they could not before.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Phase / milestone
+      options: ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "Backlog", "Deferred"]
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options: ["P0", "P1", "P2"]
+    validations:
+      required: true
+  - type: input
+    id: design_file
+    attributes:
+      label: Design file
+      description: Required for schema/migration, new screen or cross-cutting flow (docs/design/README.md).
+      placeholder: docs/design/REQ.130-tags-on-ideas.md
+    validations:
+      required: false
+  - type: textarea
+    id: hold_reason
+    attributes:
+      label: Hold reason / revival trigger (only if status is hold)
+      placeholder: Deferred — design recorded only; revive when ...
+    validations:
+      required: false

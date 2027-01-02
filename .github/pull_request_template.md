@@ -1,4 +1,4 @@
-Closes #<issue number>
+Closes #<issue number>  <!-- or `Refs #N` for docs-only PRs -->
 
 ## What changed
 
@@ -20,8 +20,8 @@ Closes #<issue number>
 
 ## Release bookkeeping
 
-- [ ] `VERSION` bumped (patch / minor / major)
+- [ ] `VERSION` bumped (patch / minor / major) and `flutter/lib/core/theme/tokens.dart` in sync
 - [ ] `docs/ReleaseNotes.md` updated with the version and date
-- [ ] Shipped items removed from `docs/ROADMAP.md`
+- [ ] `python scripts/generate_roadmap.py --check` passes (roadmap regenerated from open issues)
 
-Merge with squash once `guardrails` and `drill` are green.
+Merge with squash once `guardrails`, `drill` and `fast-checks` are green; `Closes #N` closes the issue automatically.

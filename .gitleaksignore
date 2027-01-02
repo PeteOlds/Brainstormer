@@ -1,0 +1,12 @@
+# Historical self-signed TLS key committed before RM-066 (certs/ is now ignored).
+# Rotated: the live server key's public fingerprint is
+# 16b35bc95ed9ebcc46cfeb5b55d35796d6ce1dcf9846b81851c0435ea3cf51a7,
+# distinct from this retired key (b3ca61cdada402e253723fbd5ed58b115c6db7d4b359b3229a45e922615de58d).
+62ae1a2230311c236fb6f0b2c5b1e8929d9d232a:certs/server.key:private-key:1
+# CI-only dummy secrets in .github/workflows/guardrails.yml (not real credentials).
+84488cb582326bec56607c06862a105fd91f58a9:.github/workflows/guardrails.yml:generic-api-key:40
+84488cb582326bec56607c06862a105fd91f58a9:.github/workflows/guardrails.yml:generic-api-key:41
+84488cb582326bec56607c06862a105fd91f58a9:.github/workflows/guardrails.yml:generic-api-key:42
+a7b0be77bbff3157ce75ba8069da421dbe5e71b2:.github/workflows/guardrails.yml:generic-api-key:52
+a7b0be77bbff3157ce75ba8069da421dbe5e71b2:.github/workflows/guardrails.yml:generic-api-key:53
+a7b0be77bbff3157ce75ba8069da421dbe5e71b2:.github/workflows/guardrails.yml:generic-api-key:54

@@ -1,0 +1,63 @@
+name: Bug report
+description: Record a defect in Brainstormer (use the legacy BUG.xxx ID when migrating)
+title: "BUG.xxx — Short description"
+labels: ["type:bug", "status:planned", "priority:P1"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One issue = one slice = one PR (`Closes #N`). Use plain language: a
+        non-technical user must be able to tell what broke and what to do next.
+  - type: input
+    id: legacy_id
+    attributes:
+      label: Legacy ID
+      description: Existing `BUG.xxx` / `RM-xxx` ID from docs/ROADMAP.md, or leave blank for a new bug.
+      placeholder: BUG.188
+    validations:
+      required: false
+  - type: textarea
+    id: impact
+    attributes:
+      label: What happened (user impact)
+      description: What the user saw, and which step of Idea → working app it affected.
+      placeholder: On IDEA-11892, a Chat answer was generated and then disappeared.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable outcomes a reviewer can check in the UI or API.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Phase / milestone
+      options: ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "Backlog", "Deferred"]
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options: ["P0", "P1", "P2"]
+    validations:
+      required: true
+  - type: input
+    id: idea_refs
+    attributes:
+      label: Related IDEA references
+      placeholder: IDEA-11892
+    validations:
+      required: false
+  - type: textarea
+    id: hold_reason
+    attributes:
+      label: Hold reason / revival trigger (only if status is hold)
+      placeholder: Parked pending X; revive when Y.
+    validations:
+      required: false
