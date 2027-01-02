@@ -71,6 +71,7 @@ Enum values (`ideastatus`, `actiontype`) need `ALTER TYPE ... ADD VALUE` via psq
 - `tests/ui/` contains API tests plus `test_flutter_shell.py`, a headless Chromium smoke suite that runs in CI `guardrails` after `./scripts/build_web.sh` (it skips when `flutter/build/web` is absent). An HTTP 200 is not UI proof.
 - Pagination is server-side: use `total`/`pages`, never re-slice.
 - Do not touch real Redis in tests.
+- Model-picker fixtures must use display names whose slug differs from the real ID (e.g. `Hy4.1 flash Free` → `opencode/hy4-flash-free`), and tests must cover the whole chain (API catalogue → Flutter option → `resolve_model` → `opencode_preflight`). See `tests/integration/test_opencode_model_selection.py`; fixtures where name and ID match hide blind-slugification bugs (BUG.199).
 
 ## Architecture gotchas
 
