@@ -24,7 +24,6 @@ Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Deci
 | Backlog | [#300](https://github.com/PeteOlds/Brainstormer/issues/300) | BUG.115 | Review poor success in generating working apps | in-progress | P0 | — |
 | Backlog | [#304](https://github.com/PeteOlds/Brainstormer/issues/304) | BUG.188 | Chat answer lost on IDEA-11892 | planned | P1 | — |
 | Backlog | [#305](https://github.com/PeteOlds/Brainstormer/issues/305) | QST.001 | Clarify value question | planned | P2 | — |
-| Backlog | [#299](https://github.com/PeteOlds/Brainstormer/issues/299) | REQ.073 | Guardrails | planned | P2 | — |
 | Backlog | [#301](https://github.com/PeteOlds/Brainstormer/issues/301) | REQ.130 | Tags on Ideas | planned | P2 | docs/design/REQ.130-tags-on-ideas.md |
 | Deferred | [#297](https://github.com/PeteOlds/Brainstormer/issues/297) | BUG.010 | Spend/budget tab duplication | hold | P2 | — |
 | Deferred | [#298](https://github.com/PeteOlds/Brainstormer/issues/298) | BUG.070 | System settings tile wording | hold | P2 | — |
