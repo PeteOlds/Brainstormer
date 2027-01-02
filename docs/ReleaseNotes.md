@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.141.3 — 2027-01-02
+
+### Maintenance
+
+- **Retire dated historical documents and scratch files.**
+  - **What changed:** Removed `docs/archive/` (v0.26.9 app documentation, v0.21 TODOS, Sep 2026 screenshot), `docs/reviews/`, `docs/plans/REQ-066-075-rollout-2026-12-04.md`, `docs/PARITY.md`, `docs/UI_REVIEW_2026-10-25.md`, root `Bugs.md`, `AIUsageRequirements.md`, `docs/architecture.md`, `docs/erd.md`, `BUILD_COUNT`, three pasted screenshots and local scratch (`server.log`, `.coverage`). Updated the dead links in `README.md`, `docs/Design.md` and `guidelines/Guide_Database.md`. Closed #305 (QST.001) as not planned.
+  - **Why:** Reduce confusion for anyone reading the code by keeping only current specs and live files. The retired documents described deleted Jinja templates, closed gates and superseded V1 architecture; git history remains the archive (no history rewrite).
+  - **What you now see:** Documentation links point at `docs/Design.md`, `Guardrail.md`, `AGENTS.md`, `docs/ROADMAP.md` and `docs/ReleaseNotes.md`; no stale archive tree or screenshot clutter in the repo root.
+  - **Migration/configuration:** None. `docs/release-notes/` is unchanged — it is a live runtime output directory for generated app releases.
+  - **Verification:** `git grep` shows no dangling references outside historical release notes; full `pytest`, guardrail scripts and web bundle check pass.
+
 ## v0.141.2 — 2027-01-02
 
 ### Features

@@ -5,8 +5,7 @@
 **Decisions locked:** LiteLLM proxy · Riverpod state management ·
 defence-in-depth Postgres RLS · Docker volume / filesystem backups ·
 fresh mermaid diagrams (this document replaces the missing status image).
-**Baseline:** v0.27.1. Related: `docs/architecture.md` (V1, stale),
-`docs/erd.md` (V1, stale — §4 supersedes it for V2), `Guardrail.md`,
+**Baseline:** v0.27.1. Related: `Guardrail.md`, `AGENTS.md`, `docs/ROADMAP.md`,
 `guidelines/` (SocialLogin + MultiTenantAIConnectivity Adopted-for-V2).
 
 > Conventions (from `AGENTS.md`, non-negotiable in build): GUID PKs
