@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: System design baseline
+    url: https://github.com/PeteOlds/Brainstormer/blob/main/docs/Design.md
+    about: Architecture and standing decisions before raising a requirement.
+  - name: Design file template
+    url: https://github.com/PeteOlds/Brainstormer/blob/main/docs/design/README.md
+    about: Required for schema, new screen or cross-cutting flow changes.
+  - name: Release notes
+    url: https://github.com/PeteOlds/Brainstormer/blob/main/docs/ReleaseNotes.md
+    about: Plain-language record of shipped versions and changes.

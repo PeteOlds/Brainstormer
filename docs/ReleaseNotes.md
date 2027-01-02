@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.141.0 — 2027-01-02
+
+### Features
+
+- **GitHub issue-driven roadmap — Step 1: templates, labels, milestones and secret protection.**
+  - **What changed:** Added `.github/ISSUE_TEMPLATE/{bug,enhancement,config}.yml` with plain-language impact, acceptance criteria, phase/priority, design-file and hold/trigger fields; added `scripts/setup_github.py` to create 26 orthogonal labels (`type:*`, `status:*`, `phase:*`, `priority:*`, flags) and 11 milestones idempotently; updated the PR template to require `Closes #N` (or `Refs #N` for docs-only) and the generated roadmap check; enabled GitHub Secret Scanning + Push Protection on the public repo and added `.gitleaksignore` for reviewed historical findings. Closed stale issue #264 (BUG.189 shipped v0.135.2) and tagged `v0.140.9`.
+  - **Why:** `docs/ROADMAP.md` had drifted from GitHub (one stale open issue, no templates/milestones, PRs without `Closes #N`). `hold` is a **status**, never a type; type and status stay orthogonal so filters and milestones work cleanly.
+  - **What you now see:** New issues follow a consistent template with labels and milestones; new PRs must link an issue; pushes containing recognised secrets are blocked by GitHub.
+  - **Migration/configuration:** Run `python scripts/setup_github.py` once per clone/repo (idempotent). Secret scanning and push protection are enabled in repo settings. `gitleaks detect --no-banner --source . --log-opts="--all"` now reports no leaks; the one historical `certs/server.key` was already rotated (live key fingerprint `16b35bc9…` differs from the retired `b3ca61cd…`).
+  - **Verification:** `scripts/setup_github.py` created 26 labels and 11 milestones; full `pytest`, `black`, `isort`, `check_types.py`, guardrail scripts, web bundle and `gitleaks` history scan pass.
+
 ## v0.140.9 — 2027-01-02
 
 ### Bug fixes

@@ -1,7 +1,7 @@
 # Brainstormer — Roadmap
 
 **Single source of truth for outstanding work.** Update on every build: add new items, refine scope, and remove items only when released (record them in `docs/ReleaseNotes.md`).
-**Version:** 0.140.9 · **Date:** 2027-01-02 · **Branch:** `fix/stale-failures-and-stop`
+**Version:** 0.141.0 · **Date:** 2027-01-02 · **Branch:** `feat/github-issue-migration`
 
 Spec baselines: `docs/Design.md`, `Guardrail.md`. Standing decisions: see **Decisions** below.
 
