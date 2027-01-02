@@ -419,15 +419,20 @@ def test_opencode_preflight_missing_binary(monkeypatch):
 def test_opencode_preflight_model_not_in_catalog(monkeypatch):
     monkeypatch.setattr(ob.shutil, "which", lambda binary: "/usr/bin/opencode")
     monkeypatch.setattr(ob, "_attach_url", lambda endpoint=None: "http://server")
+    # BUG.199: use a display name whose slug differs from the real id. A
+    # fixture like "Big Pickle" -> "opencode/big-pickle" would mask blind
+    # slugification of display names.
     monkeypatch.setattr(
         ob,
         "list_server_models",
         lambda url, provider="opencode": [
-            {"id": "opencode/big-pickle", "name": "Big Pickle"}
+            {"id": "opencode/hy4-flash-free", "name": "Hy4.1 flash Free"}
         ],
     )
-    assert ob.opencode_preflight("opencode/big-pickle") is None
-    assert ob.opencode_preflight("Big Pickle") is None  # display name resolves
+    assert ob.opencode_preflight("opencode/hy4-flash-free") is None
+    assert ob.opencode_preflight("Hy4.1 flash Free") is None  # display name resolves
+    slug_err = ob.opencode_preflight("opencode/hy4.1-flash-free")
+    assert slug_err and "not available on the OpenCode server" in slug_err
     err = ob.opencode_preflight("opencode/nope")
     assert err and "not available on the OpenCode server" in err
 

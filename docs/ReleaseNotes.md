@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.141.5 — 2027-01-02
+
+### Bug fixes
+
+- **BUG.199 test hardening — catch display-name / model-ID mismatches across the whole chain.**
+  - **What changed:** Replaced the misleading `"Big Pickle"` → `"opencode/big-pickle"` preflight fixture with real catalogue entries whose display names do NOT slugify to their IDs (`"Hy4.1 flash Free"` → `"opencode/hy4-flash-free"`, `"DeepSeek V4.1 Flash 1214 Free"` → `"opencode/deepseek-v4.1-flash-free"`); added `tests/integration/test_opencode_model_selection.py` covering every real-shaped catalogue entry through `/api/v1/ollama/models`, `resolve_model`, `_enqueue_action` and `opencode_preflight`; strengthened `flutter/test/model_options_test.dart` with the full catalogue shape and a `PromptsRepository.providerModels` wiring test; documented the fixture rule in `AGENTS.md`.
+  - **Why:** BUG.199 passed testing because existing fixtures used display names that slugified to the correct ID and no test checked the picker → resolver → preflight chain together. Testing each layer with a convenient fixture masked the real failure on IDEA-5799.
+  - **What you now see:** No user-visible change (v0.141.4 already fixed the failure); a regression that submits or slugifies a display name now fails CI at both the Flutter and backend layers.
+  - **Migration/configuration:** None.
+  - **Verification:** Live IDEA-5799 BUILD_CODE run accepted with `"Hy4.1 flash Free"` and recorded `model=opencode/hy4-flash-free` (RUNNING, no preflight error); targeted regression tests, full `pytest`, `flutter analyze`, `flutter test` (127 passed), web bundle and guardrail scripts pass.
+
 ## v0.141.4 — 2027-01-02
 
 ### Bug fixes
