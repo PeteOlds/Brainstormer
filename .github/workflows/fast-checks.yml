@@ -26,3 +26,9 @@ jobs:
         run: isort --check-only app tests
       - name: Type check
         run: python scripts/check_types.py
+      - name: GitHub issue traceability and release bookkeeping
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/check_issue_traceability.py
+          python scripts/check_release_bookkeeping.py

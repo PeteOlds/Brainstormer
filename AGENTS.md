@@ -91,7 +91,7 @@ Enum values (`ideastatus`, `actiontype`) need `ALTER TYPE ... ADD VALUE` via psq
 - Bump `VERSION` for every build (semantic: patch for fixes, minor for features, major for breaking) and keep `flutter/lib/core/theme/tokens.dart` in sync (`check_version_sync.py` enforces this).
 - On deploy, run `./scripts/deploy.sh` (see `docs/install-config.md`). `flutter/build/` is git-ignored: always rebuild the web bundle with `./scripts/build_web.sh` and run `python scripts/check_web_bundle.py --require`, then verify the served `main.dart.js` contains `Brainstormer v<VERSION>`.
 - Update `docs/ReleaseNotes.md` on every release: add version/date and list features and bug fixes shipped with what/why/user impact/config+migration/verification. Present each REQ/BUG as its own headed block with labelled bullets (What changed / Why / What you now see / Migration-configuration / Verification) as specified in that file's "How to add an entry" — not one dense paragraph per item.
-- Keep `docs/ROADMAP.md` as outstanding work only — no completed items. Every item must have a unique ID and belong to a phased release; remove items when shipped and record them in `docs/ReleaseNotes.md`.
+- GitHub Issues are the single source of truth for outstanding work; `docs/ROADMAP.md` is generated from open issues by `scripts/generate_roadmap.py --check` (do not hand-edit its table). Every code PR includes `Closes #N`; `docs/ReleaseNotes.md` holds shipped work.
 - Requirements above the design threshold (schema/migration, new screen, cross-cutting flow) need a design file in `docs/design/REQ.xxx-<slug>.md` linked from their roadmap row, written before implementation (template: `docs/design/README.md`). Bug fixes and minor UI/copy changes are roadmap-row only.
 
 ## Git
@@ -100,7 +100,7 @@ Enum values (`ideastatus`, `actiontype`) need `ALTER TYPE ... ADD VALUE` via psq
 - Work on short-lived, issue-scoped branches (`feat/`, `fix/`, `agent/`) in a `git worktree`; one slice per branch, atomic commits at verified checkpoints, squash merge via PR. Tag a stable point before risky refactors.
 - Semantic commit prefixes.
 - Before committing, run lint/checks that apply (`black`, `isort`, `python scripts/check_no_external_calls.py`, and others as relevant; pre-commit is configured in `.pre-commit-config.yaml`).
-- Commit code, tests, migrations, `VERSION`, and release records: include `docs/ReleaseNotes.md` (and `docs/ROADMAP.md` when outstanding work changes) in the release commit. Never commit `.env`, secrets, or private keys (e.g. `certs/`).
+- Commit code, tests, migrations, `VERSION`, and release records: include `docs/ReleaseNotes.md` in the release commit; the `release` workflow creates the `vX.Y.Z` tag and GitHub Release on merge. Never commit `.env`, secrets, or private keys (e.g. `certs/`); GitHub Secret Scanning + Push Protection are enabled.
 - Full session/branch/PR workflow: `docs/opencode-workflow.md`.
 
 ## Verification

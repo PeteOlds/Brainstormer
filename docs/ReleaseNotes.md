@@ -25,6 +25,17 @@ Human-readable record of shipped releases for Brainstormer. **Update this file o
 
 ---
 
+## v0.141.2 — 2027-01-02
+
+### Features
+
+- **GitHub issue-driven roadmap — Step 3: traceability checks, release automation and workflow docs.**
+  - **What changed:** Added `scripts/check_issue_traceability.py` (PR `Closes #N` / `Refs #N`, exactly one `type:*` / `status:*` / `priority:*` label per open issue, unique legacy IDs, `design-required` design-file existence) and `scripts/check_release_bookkeeping.py`; wired `generate_roadmap.py --check` into `guardrails` and traceability + release checks into `fast-checks`; added `.github/workflows/release.yml` to create `vX.Y.Z` tags and GitHub Releases automatically when `VERSION` changes on `main`; updated `AGENTS.md` and `docs/opencode-workflow.md` with the issue-first workflow, `status:hold` vs abandonment (`--reason "not planned"`), and secret rules.
+  - **Why:** Consistency is enforced by CI rather than memory, and releases are published from the version bump without manual tag creation.
+  - **What you now see:** PRs without an issue link or with mislabelled/missing design files fail `fast-checks`; a stale `docs/ROADMAP.md` fails `guardrails`; merging a version bump to `main` creates the GitHub Release automatically.
+  - **Migration/configuration:** None; workflows use the built-in `GITHUB_TOKEN`.
+  - **Verification:** `tests/unit/test_github_traceability.py`, full `pytest`, `generate_roadmap.py --check`, `check_issue_traceability.py`, `check_release_bookkeeping.py`, web bundle and guardrail scripts pass.
+
 ## v0.141.1 — 2027-01-02
 
 ### Features
